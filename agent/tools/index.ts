@@ -50,7 +50,7 @@ export const toolWork: Work[] = [
 
 /** The tools this person may use now. Anything else is never mentioned to them or their AI. */
 export async function toolsFor(db: Database, person: Person, usedBy: Tool["usedBy"]): Promise<Tool[]> {
-  const mine = new Set((await featuresFor(db, person)).filter((each) => each.on).map((each) => each.id));
+  const mine = new Set((await featuresFor(db, person)).filter((each) => each.answer !== "off").map((each) => each.id));
   return toolWork
     .filter(({ tool, action }) => tool.usedBy === usedBy && mine.has(tool.feature) && (!action.roles || action.roles.includes(person.role)))
     .map(({ tool }) => tool);
@@ -58,7 +58,7 @@ export async function toolsFor(db: Database, person: Person, usedBy: Tool["usedB
 
 /** Tools an already made screen may need, including reads of a feature that is now off. */
 export async function toolNamesToOpen(db: Database, person: Person): Promise<string[]> {
-  const mine = new Map((await featuresFor(db, person)).map((each) => [each.id, each.on]));
+  const mine = new Map((await featuresFor(db, person)).map((each) => [each.id, each.answer !== "off"]));
   return toolWork
     .filter(({ tool, action }) => tool.usedBy === "screen" && (!action.roles || action.roles.includes(person.role)))
     .filter(({ tool }) => (tool.kind === "read" ? mine.has(tool.feature) : mine.get(tool.feature)))

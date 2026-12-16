@@ -20,6 +20,8 @@ export const people = pgTable(
     name: text().notNull(),
     role: text({ enum: ["owner", "owner_delegate", "adult", "child", "grandparent"] }).notNull(),
     pausedAt: when("paused_at"),
+    /** No longer part of the household. What they made is kept. */
+    removedAt: when("removed_at"),
     createdAt: when("created_at").notNull().defaultNow(),
   },
   (table) => [index("people_household").on(table.householdId)],
@@ -35,7 +37,26 @@ export const signIns = pgTable(
     device: text().notNull(),
     expiresAt: when("expires_at").notNull(),
     endedAt: when("ended_at"),
+    lastUsedAt: when("last_used_at").notNull().defaultNow(),
+    /** The person has been told about this new device. */
+    toldAt: when("told_at"),
     createdAt: when("created_at").notNull().defaultNow(),
   },
   (table) => [index("sign_ins_person").on(table.personId)],
+).enableRLS();
+
+/** A link made for one person. It works once and expires. Only a hash of its code is kept. */
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    personId: uuid("person_id").notNull().references(() => people.id),
+    codeHash: text("code_hash").notNull().unique(),
+    /** Empty when it was made by the owner-link command. */
+    madeBy: uuid("made_by").references(() => people.id),
+    expiresAt: when("expires_at").notNull(),
+    usedAt: when("used_at"),
+    createdAt: when("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("invitations_person").on(table.personId)],
 ).enableRLS();

@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { env } from "@/config/env";
@@ -16,6 +16,34 @@ const migrationsFolder = path.join(process.cwd(), "drizzle");
 
 export const isPostgresAddress = (url: string) => /^postgres(ql)?:\/\//.test(url);
 
+/**
+ * Two programs opening one in-app database folder would damage it, so the first one leaves a note
+ * beside it saying which program it is.
+ */
+function claim(folder: string) {
+  const note = `${folder.replace(/[\\/]+$/, "")}.in-use`;
+  try {
+    writeFileSync(note, String(process.pid), { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const other = Number(readFileSync(note, "utf8"));
+    if (other !== process.pid && isRunning(other)) {
+      throw new Error("WidToday is already using this database. Stop it first, then try again.");
+    }
+    writeFileSync(note, String(process.pid));
+  }
+  return () => rmSync(note, { force: true });
+}
+
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 /** A Postgres address, a folder for the in-app database, or "memory://". */
 export async function connect(url: string): Promise<Connection> {
   if (isPostgresAddress(url)) {
@@ -29,10 +57,14 @@ export async function connect(url: string): Promise<Connection> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  if (!url.startsWith("memory://")) mkdirSync(url, { recursive: true });
+  let letGo = () => {};
+  if (!url.startsWith("memory://")) {
+    mkdirSync(url, { recursive: true });
+    letGo = claim(url);
+  }
   const client = await PGlite.create(url);
   const db = drizzle(client);
-  return { db, migrate: () => migrate(db, { migrationsFolder }), close: () => client.close() };
+  return { db, migrate: () => migrate(db, { migrationsFolder }), close: () => client.close().finally(letGo) };
 }
 
 // Kept on globalThis because the development server reloads modules, and only one

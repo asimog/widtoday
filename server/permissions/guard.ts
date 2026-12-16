@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { and, eq, gt, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { features } from "@/config/features";
 import { householdPeople, personOf, type Person, type Role, type Session } from "@/server/people";
 import { database, type Database } from "@/server/platform/database";
 import { AskFirst, NotFound, NotValid, OutOfDate, SignedOut } from "./refusals";
-import { approvals, featuresOff, personRules, savedRequests, shares, things } from "./tables";
+import { record } from "./activity";
+import { approvals, featureRules, personRules, savedRequests, shares, things } from "./tables";
 
 export type Access = "see" | "add" | "own";
 
@@ -17,12 +18,23 @@ export type Action<Input> = {
   roles?: readonly Role[];
   /** The existing thing this touches, and the access it needs. */
   touches?: (input: Input, db: Database) => Promise<{ id: string; access: Access } | null>;
+  /** Starts something new with the feature. These wait for a yes while the feature is set to ask. */
+  begins?: {
+    /** Left out when every use of the action starts something new. */
+    when?: (input: Input) => boolean;
+    /** What an adult reads: "Aarav would like to …" */
+    what: (input: Input) => string;
+    /** The other people it would reach. */
+    affects?: (input: Input) => string[];
+  };
 };
 
 export type Context = {
   /** For a save, everything happens inside one transaction. */
   db: Database;
   person: Person;
+  /** The device being used. */
+  signInId: string;
   /** Limits a query to the things this person may use. Every list of records goes through it. */
   mayUse: (thingId: PgColumn, access: Access) => SQL;
   /** Refuses a save that was based on an older version. */
@@ -34,8 +46,11 @@ export type Call = {
   basedOn?: Record<string, number>;
   /** Made once for each press of a button. */
   requestKey?: string;
-  /** Run inside a transaction that is already open. */
-  db?: Database;
+  /**
+   * Set when the AI is doing this for a request. A yes then covers the request in the person's own
+   * words, because the AI may word the details differently the next time.
+   */
+  asked?: { request: string; jobId: string };
 };
 
 const enough: Record<Access, ("see" | "add")[]> = { see: ["see", "add"], add: ["add"], own: [] };
@@ -67,34 +82,61 @@ export async function hasAccess(db: Database, person: Person, id: string, access
   return Boolean(found);
 }
 
+export type Answer = "on" | "ask" | "off";
+
 /** The features this person has. A private feature is absent, not marked as refused. */
 export async function featuresFor(db: Database, person: Person) {
-  const off = await db
-    .select({ feature: featuresOff.feature })
-    .from(featuresOff)
+  const rules = await db
+    .select({ feature: featureRules.feature, personId: featureRules.personId, answer: featureRules.answer })
+    .from(featureRules)
     .where(
       and(
-        eq(featuresOff.householdId, person.household.id),
-        or(isNull(featuresOff.personId), eq(featuresOff.personId, person.id)),
+        eq(featureRules.householdId, person.household.id),
+        or(isNull(featureRules.personId), eq(featureRules.personId, person.id)),
       ),
     );
-  const isOff = new Set(off.map((row) => row.feature));
   return features
     .filter((feature) => !feature.onlyFor || feature.onlyFor.includes(person.role))
-    .map((feature) => ({ ...feature, on: !isOff.has(feature.id) }));
+    .map((feature) => {
+      const all = rules.find((rule) => rule.feature === feature.id && !rule.personId)?.answer;
+      const own = rules.find((rule) => rule.feature === feature.id && rule.personId)?.answer;
+      // Off for the household is off for everyone. Otherwise what was chosen for the person wins.
+      const answer: Answer = feature.always ? "on" : all === "off" ? "off" : (own ?? all ?? "on");
+      return { ...feature, answer };
+    });
 }
 
-const subjectOf = (input: unknown) =>
-  createHash("sha256").update(JSON.stringify(input) ?? "").digest("hex");
+const subjectOf = (input: unknown, asked: Call["asked"]) =>
+  createHash("sha256")
+    .update(asked ? `request:${asked.request.trim().toLowerCase()}` : (JSON.stringify(input) ?? ""))
+    .digest("hex");
+
+/** Puts the question to the adults. Asking again while they haven't answered changes nothing. */
+async function askAnAdult<Input>(db: Database, person: Person, action: Action<Input>, input: Input, asked: Call["asked"]) {
+  const affects = (action.begins?.affects?.(input) ?? []).filter((id) => id !== person.id);
+  await db
+    .insert(approvals)
+    .values({
+      householdId: person.household.id,
+      personId: person.id,
+      action: action.name,
+      feature: action.feature,
+      subject: subjectOf(input, asked),
+      what: action.begins?.what(input) ?? features.find((each) => each.id === action.feature)!.name,
+      request: asked?.request.trim(),
+      affects: [...new Set(affects)],
+    })
+    .onConflictDoNothing();
+}
 
 /** Checks 2 to 6, in the order the permissions doc gives. The first failure stops the request. */
-async function check<Input>(db: Database, person: Person, action: Action<Input>, input: Input) {
+async function check<Input>(db: Database, person: Person, action: Action<Input>, input: Input, asked: Call["asked"]) {
   // 2. Their role allows this kind of action
   if (action.roles && !action.roles.includes(person.role)) throw new NotFound();
 
   // 3. The feature is on. What was already made with it can still be opened.
   const feature = (await featuresFor(db, person)).find((each) => each.id === action.feature);
-  if (!feature || (!feature.on && action.kind === "save")) throw new NotFound();
+  if (!feature || (feature.answer === "off" && action.kind === "save")) throw new NotFound();
 
   // 4. No rule set for them says no
   const [rule] = await db
@@ -104,16 +146,16 @@ async function check<Input>(db: Database, person: Person, action: Action<Input>,
   if (rule?.answer === "no") throw new NotFound();
 
   // 5. If someone must agree first, there is a fresh yes for exactly this
-  if (rule?.answer === "ask") {
+  if (rule?.answer === "ask" || (feature.answer === "ask" && action.begins && (action.begins.when?.(input) ?? true))) {
     const [agreed] = await db
       .update(approvals)
-      .set({ usedAt: new Date() })
+      .set({ usedAt: new Date(), seenAt: new Date(), usedIn: asked?.jobId })
       .where(
         and(
           eq(approvals.personId, person.id),
           eq(approvals.action, action.name),
-          eq(approvals.subject, subjectOf(input)),
-          isNotNull(approvals.approvedBy),
+          eq(approvals.subject, subjectOf(input, asked)),
+          eq(approvals.answer, "yes"),
           isNull(approvals.usedAt),
           gt(approvals.expiresAt, new Date()),
         ),
@@ -148,7 +190,7 @@ export function guarded<Input, Output>(
   handler: (context: Context, input: Input) => Promise<Output>,
 ) {
   const call = async (session: Session, input: Input, options: Call = {}): Promise<Output> => {
-    const outer = options.db ?? (await database());
+    const outer = await database();
     const run = async (db: Database) => {
       const { basedOn } = options;
       const requestKey = action.kind === "save" ? options.requestKey : undefined;
@@ -161,7 +203,7 @@ export function guarded<Input, Output>(
         const earlier = await earlierAnswer(db, person, action.name, requestKey);
         if (earlier) return earlier.answer as Output;
       }
-      await check(db, person, action, input);
+      await check(db, person, action, input, options.asked);
 
       if (requestKey) {
         const [first] = await db
@@ -179,6 +221,7 @@ export function guarded<Input, Output>(
         {
           db,
           person,
+          signInId: session.signInId,
           mayUse: (thingId, access) => inArray(thingId, usableBy(db, person, access)),
           expectVersion: (id, current) => {
             if (basedOn && basedOn[id] !== current) throw new OutOfDate({ [id]: current });
@@ -195,7 +238,16 @@ export function guarded<Input, Output>(
       }
       return output;
     };
-    return action.kind === "save" ? outer.transaction((tx) => run(tx)) : run(outer);
+    try {
+      return await (action.kind === "save" ? outer.transaction((tx) => run(tx)) : run(outer));
+    } catch (error) {
+      if (error instanceof AskFirst) {
+        // After the save was undone, so the question itself is kept.
+        const person = await personOf(outer, session);
+        if (person) await askAnAdult(outer, person, action, input, options.asked);
+      }
+      throw error;
+    }
   };
   return Object.assign(call, { action });
 }
@@ -227,6 +279,7 @@ export async function createThing(
         sharedBy: person.id,
       })),
     );
+    for (const share of others) await record({ db, person }, "shared", { kind, thingId: thing!.id, personId: share.person });
   }
   return thing!.id;
 }

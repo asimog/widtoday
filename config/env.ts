@@ -38,6 +38,8 @@ const schema = z.object({
   DATABASE_URL: z.string().default(".data/db"),
   /** A folder, or an S3 address. */
   FILES_URL: z.string().default(".data/files"),
+  /** Where people open WidToday. Used to write the links a command prints. */
+  APP_ADDRESS: httpAddress.default("http://localhost:3000"),
   LIVE_UPDATES: z.enum(["off", "chats", "shared"]).default("off"),
   MODEL_BASE_URL: httpAddress.optional(),
   MODEL_API_KEY: z.string().optional(),
@@ -72,6 +74,7 @@ export function parseEnv(source: Source) {
   return {
     databaseUrl: s.DATABASE_URL,
     filesUrl: s.FILES_URL,
+    appAddress: s.APP_ADDRESS.replace(/\/+$/, ""),
     liveUpdates: s.LIVE_UPDATES,
     aiRunsFolder: s.AI_RUNS_FOLDER ?? null,
     // Each service is null until everything it needs is set. The app must work without it.

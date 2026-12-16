@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isStepCount, streamText, tool as aiTool, type LanguageModelUsage, type ToolSet } from "ai";
 import { applyEdit, programIn } from "@/agent/edit";
 import { checksFor, gather } from "@/agent/context";
@@ -7,7 +8,8 @@ import { limits } from "@/config/limits";
 import { reserve, setJob, SpendingLimit, startJob } from "@/server/jobs";
 import type { Session } from "@/server/people";
 import { discard } from "@/server/permissions/guard";
-import { NotFound, NotValid, OutOfDate } from "@/server/permissions/refusals";
+import { giveBackYes } from "@/server/permissions/approvals";
+import { AskFirst, NotFound, NotValid, OutOfDate } from "@/server/permissions/refusals";
 import { chooseModel, costOf, ModelsOff, mostItCanCost, type ChosenModel } from "@/server/platform/models";
 import { repairPrice, repairProgram } from "@/server/platform/repair";
 import { openModule, saveModuleChange, saveNewModule } from "@/server/programs";
@@ -47,6 +49,7 @@ type Options = {
 /** A failure with words for the person. */
 class Stopped extends Error {}
 
+const ASKED = "Someone who runs your home needs to say yes first. We've asked them for you.";
 const COULD_NOT = "We couldn't make that. Nothing you already had has changed. Try again?";
 
 function messageFor(error: unknown) {
@@ -70,7 +73,14 @@ export async function ask(session: Session, input: AskInput, options: Options = 
 
   const before = input.moduleId ? await openModule(session, { id: input.moduleId }) : null;
   if (before && !before.mayChange) throw new NotFound();
-  const job = await startJob(session, { request, moduleId: before?.id });
+  const job = { id: randomUUID() };
+  try {
+    await startJob(session, { id: job.id, request, moduleId: before?.id }, { asked: { request, jobId: job.id } });
+  } catch (error) {
+    if (!(error instanceof AskFirst)) throw error;
+    send({ type: "asked", message: ASKED });
+    return null;
+  }
   send({ type: "job", id: job.id });
 
   const made: string[] = [];
@@ -84,6 +94,12 @@ export async function ask(session: Session, input: AskInput, options: Options = 
   } catch (error) {
     // Lists and trackers made for a screen that never appeared would only be clutter.
     for (const id of made) await discard(session, { id }).catch(() => {});
+    if (error instanceof AskFirst) {
+      await setJob(session, { id: job.id, state: "cancelled", message: ASKED }).catch(() => {});
+      send({ type: "asked", message: ASKED });
+      return null;
+    }
+    await giveBackYes(session, { jobId: job.id }).catch(() => {});
     const message = messageFor(error);
     if (message === COULD_NOT && !(error instanceof Stopped)) {
       // The kind of error only. Its text could hold what the family wrote.
@@ -141,6 +157,7 @@ async function work(
 
   const started = Date.now();
   const shares: Share[] = [];
+  let askFirst: AskFirst | undefined;
   let usage: LanguageModelUsage | undefined;
 
   try {
@@ -157,12 +174,14 @@ async function work(
             try {
               const { result } = await runTool(session, "agent", each.name, toolInput, {
                 requestKey: `${jobId}:${toolCallId}`,
+                asked: { request, jobId },
               });
               note.ok = true;
               made.push((result as { id: string }).id);
               shares.push(...((toolInput.share_with as Share[] | undefined) ?? []));
               return result;
             } catch (error) {
+              if (error instanceof AskFirst) askFirst = error;
               return { error: error instanceof NotValid ? error.message : "That isn't possible." };
             }
           },
@@ -187,6 +206,7 @@ async function work(
     let answer = "";
     let shown = "";
     for await (const part of result.stream) {
+      if (askFirst) throw askFirst;
       if (part.type === "start-step") {
         answer = "";
         trace.steps.push({ tools: [] });

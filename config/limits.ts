@@ -34,6 +34,8 @@ const definitions = {
   storageWarningShare: limit("STORAGE_WARNING_SHARE", 0.8, share),
 
   signInDays: limit("SIGN_IN_DAYS", 90, whole),
+  linkHours: limit("LINK_HOURS", 72, whole),
+  approvalHours: limit("APPROVAL_HOURS", 24, whole),
   itemsPerPage: limit("ITEMS_PER_PAGE", 30, whole),
   // A screen counts and adds up the rows it loads, so it needs them all, within reason.
   rowsPerQuery: limit("ROWS_PER_QUERY", 500, whole),

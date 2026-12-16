@@ -13,11 +13,20 @@ type State = (typeof jobs.$inferSelect)["state"];
 export class SpendingLimit extends Error {}
 
 export const startJob = guarded(
-  { name: "ask", feature, kind: "save" },
-  async ({ db, person }, input: { request: string; moduleId?: string }) => {
+  {
+    name: "ask",
+    feature,
+    kind: "save",
+    begins: {
+      when: (input: { id: string; request: string; moduleId?: string }) => !input.moduleId,
+      what: () => "make a module of their own",
+    },
+  },
+  async ({ db, person }, input) => {
     const [job] = await db
       .insert(jobs)
       .values({
+        id: input.id,
         householdId: person.household.id,
         personId: person.id,
         kind: input.moduleId ? "change" : "make",

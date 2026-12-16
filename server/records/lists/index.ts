@@ -33,8 +33,16 @@ export const myLists = guarded(
 );
 
 export const createList = guarded(
-  { name: "create_list", feature: "lists", kind: "save" },
-  async (context, input: { name: string; share_with?: Share[] }) => {
+  {
+    name: "create_list",
+    feature: "lists",
+    kind: "save",
+    begins: {
+      what: (input: { name: string; share_with?: Share[] }) => `make a list called "${input.name}"`,
+      affects: (input) => (input.share_with ?? []).map((share) => share.person),
+    },
+  },
+  async (context, input) => {
     const name = nameFrom(input.name);
     const id = await createThing(context, "list", input.share_with);
     await context.db.insert(lists).values({ id, name });

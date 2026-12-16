@@ -34,12 +34,23 @@ export const myTrackers = guarded(
       .limit(limits().rowsPerQuery),
 );
 
+type NewTracker = {
+  name: string;
+  fields: TrackerField[];
+  share_with?: { person: string; can: "see" | "add" }[];
+};
+
 export const createTracker = guarded(
-  { name: "create_tracker", feature: "trackers", kind: "save" },
-  async (
-    context,
-    input: { name: string; fields: TrackerField[]; share_with?: { person: string; can: "see" | "add" }[] },
-  ) => {
+  {
+    name: "create_tracker",
+    feature: "trackers",
+    kind: "save",
+    begins: {
+      what: (input: NewTracker) => `make a tracker called "${input.name}"`,
+      affects: (input) => (input.share_with ?? []).map((share) => share.person),
+    },
+  },
+  async (context, input) => {
     // Every entry has a date already, so a field asking for it again adds nothing.
     const fields = input.fields.filter((field) => !BUILT_IN_FIELDS.includes(field.key));
     if (!fields.length) throw new NotValid("A tracker needs at least one thing to record besides the date.");

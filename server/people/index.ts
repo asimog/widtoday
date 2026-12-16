@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import type { Database } from "@/server/platform/database";
 import { households, people, signIns } from "./tables";
@@ -16,10 +16,10 @@ export type Person = {
 /** Proof that a sign-in was checked. It holds an id only, so every use is checked again. */
 export type Session = { readonly signInId: string };
 
-const hash = (secret: string) => createHash("sha256").update(secret).digest("hex");
+export const hash = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
 const stillValid = () =>
-  and(isNull(signIns.endedAt), gt(signIns.expiresAt, new Date()), isNull(people.pausedAt));
+  and(isNull(signIns.endedAt), gt(signIns.expiresAt, new Date()), isNull(people.pausedAt), isNull(people.removedAt));
 
 /** Turns a device's secret into a session, or null. */
 export async function openSession(db: Database, secret: string | undefined): Promise<Session | null> {
@@ -29,7 +29,14 @@ export async function openSession(db: Database, secret: string | undefined): Pro
     .from(signIns)
     .innerJoin(people, eq(people.id, signIns.personId))
     .where(and(eq(signIns.secretHash, hash(secret)), stillValid()));
-  return found ? { signInId: found.id } : null;
+  if (!found) return null;
+  // Once an hour is enough to show when a device was last used.
+  const anHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  await db
+    .update(signIns)
+    .set({ lastUsedAt: new Date() })
+    .where(and(eq(signIns.id, found.id), lt(signIns.lastUsedAt, anHourAgo)));
+  return { signInId: found.id };
 }
 
 /** Who this session belongs to right now, or null if it has ended or they are paused. */
@@ -53,7 +60,7 @@ export function householdPeople(db: Database, householdId: string) {
   return db
     .select({ id: people.id, name: people.name, role: people.role })
     .from(people)
-    .where(and(eq(people.householdId, householdId), isNull(people.pausedAt)))
+    .where(and(eq(people.householdId, householdId), isNull(people.pausedAt), isNull(people.removedAt)))
     .orderBy(asc(people.createdAt));
 }
 
@@ -91,7 +98,7 @@ export async function createHousehold(
   });
 }
 
-/** Signs a person in on a device and returns the secret for its cookie. Setup and joining only. */
+/** Signs a person in on a device and returns the secret for its cookie. Only joining calls this. */
 export async function signIn(db: Database, personId: string, device: string) {
   const secret = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + limits().signInDays * 24 * 60 * 60 * 1000);

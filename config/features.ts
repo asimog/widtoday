@@ -9,11 +9,14 @@ export type Feature = {
   id: string;
   name: string;
   onlyFor?: readonly Role[];
+  /** Part of running WidToday itself, so it can't be turned off and isn't listed. */
+  always?: boolean;
   /** Words that must never reach anyone outside `onlyFor`. */
   privateWords?: string[];
 };
 
 export const features: Feature[] = [
+  { id: "household", name: "Running the household", always: true },
   { id: "modules", name: "Make your own modules" },
   { id: "lists", name: "Shared lists" },
   { id: "trackers", name: "Trackers" },

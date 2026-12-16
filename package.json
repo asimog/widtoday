@@ -21,7 +21,11 @@
     "test": "vitest run",
     "test:ai": "npm run build --silent && node --env-file=.env.local --import tsx tests/ai/proof.ts",
     "test:ai:wider": "node --env-file=.env.local --import tsx tests/ai/wider.ts",
-    "test:ai:autofix": "node --env-file=.env.local --import tsx tests/ai/autofix.ts"
+    "test:ai:autofix": "node --env-file=.env.local --import tsx tests/ai/autofix.ts",
+    "migrate": "node --env-file-if-exists=.env.local --import tsx scripts/migrate.ts",
+    "owner-link": "node --env-file-if-exists=.env.local --import tsx scripts/owner-link.ts",
+    "test:postgres": "node scripts/need-postgres.mjs && vitest run tests/server",
+    "test:browser": "npm run build --silent && node --env-file=.env.local --import tsx tests/browser/people.ts"
   },
   "allowScripts": {
     "@openuidev/lang-core": true,
@@ -39,6 +43,7 @@
     "drizzle-orm": "0.45.4",
     "next": "16.5.2",
     "pg": "8.23.1",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

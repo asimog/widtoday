@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, lte } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { namesOf } from "@/server/people";
 import { createThing, guarded, hasAccess, sharedWith, type Context } from "@/server/permissions/guard";
+import { record } from "@/server/permissions/activity";
 import { NotFound } from "@/server/permissions/refusals";
 import type { ModuleView } from "@/shared/programs";
 import { libraryVersion, titleOf, type CheckedProgram } from "./check";
@@ -137,6 +138,7 @@ export const addToHome = guarded(
         .onConflictDoNothing()
         .returning({ module: placements.moduleId });
       if (!placed) continue;
+      if (pageOf !== person.id) await record(context, "added_to_home", { kind: "module", thingId: id, personId: pageOf });
       const page = await homeOf(context, pageOf);
       const modules = [{ module: id, size: "wide" as const }, ...(page ? readPage(page.source) : [])];
       const title = homeTitle(names.get(pageOf)!);
