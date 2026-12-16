@@ -8,7 +8,8 @@ import { features } from "@/config/features";
 import { people, signIns } from "@/server/people/tables";
 import { openSession, personOf } from "@/server/people";
 import { guarded } from "@/server/permissions/guard";
-import { approvals, featuresOff, personRules, shares, things } from "@/server/permissions/tables";
+import { approvals, featureRules, personRules, shares, things } from "@/server/permissions/tables";
+import { decide, waitingForYes } from "@/server/permissions/approvals";
 import { NotFound } from "@/server/permissions/refusals";
 import { checkModule } from "@/server/programs/check";
 import { addItem, createList, itemsOfList, myLists, removeItem, toggleItem } from "@/server/records/lists";
@@ -87,14 +88,14 @@ describe("the checks before that", () => {
     const { db } = home.connection;
     const { id } = await newList();
     const me = (await personOf(db, home.mother))!;
-    await db.insert(featuresOff).values({ householdId: me.household.id, personId: home.id("Father"), feature: "lists" });
+    await db.insert(featureRules).values({ householdId: me.household.id, personId: home.id("Father"), feature: "lists", answer: "off" });
     expect(await itemsOfList(home.father, { list: id })).toEqual([]);
     await expect(addItem(home.father, { list: id, name: "Milk" })).rejects.toThrow(NotFound);
     const father = (await personOf(db, home.father))!;
     expect((await toolsFor(db, father, "screen")).map((tool) => tool.feature)).not.toContain("lists");
     expect(await toolNamesToOpen(db, father)).toContain("list_items");
     expect(await toolNamesToOpen(db, father)).not.toContain("add_item");
-    await db.delete(featuresOff);
+    await db.delete(featureRules);
   });
 
   it("follows a rule set for one person, and uses a yes only once, for exactly that", async () => {
@@ -103,11 +104,9 @@ describe("the checks before that", () => {
     await db.insert(personRules).values({ personId: person, action: "create_list", answer: "ask" });
     await expect(createList(home.son, { name: "Toys" })).rejects.toThrow("ask_first");
 
-    const { createHash } = await import("node:crypto");
-    const subject = createHash("sha256").update(JSON.stringify({ name: "Toys" })).digest("hex");
-    await db.insert(approvals).values({
-      personId: person, action: "create_list", subject, approvedBy: home.id("Mother"), expiresAt: new Date(Date.now() + 60_000),
-    });
+    const [ask] = await waitingForYes(home.mother, {});
+    expect(ask).toMatchObject({ who: "Son", what: 'make a list called "Toys"' });
+    await decide(home.mother, { id: ask!.id, decision: "once" });
     await expect(createList(home.son, { name: "Games" })).rejects.toThrow("ask_first");
     expect(await createList(home.son, { name: "Toys" })).toMatchObject({ name: "Toys" });
     await expect(createList(home.son, { name: "Toys" })).rejects.toThrow("ask_first");
@@ -115,6 +114,7 @@ describe("the checks before that", () => {
     await db.update(personRules).set({ answer: "no" });
     await expect(createList(home.son, { name: "Toys" })).rejects.toThrow("not_found");
     await db.delete(personRules);
+    await db.delete(approvals);
   });
 });
 

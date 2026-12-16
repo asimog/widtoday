@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ask, type Trace } from "@/agent/run";
 import { aiUse, jobs } from "@/server/jobs/tables";
 import type { ChosenModel } from "@/server/platform/models";
+import { decide, waitingForYes } from "@/server/permissions/approvals";
+import { setFeature } from "@/server/permissions/settings";
 import { myModules, openModule } from "@/server/programs";
 import { itemsOfList, myLists } from "@/server/records/lists";
 import type { AskEvent } from "@/shared/programs";
@@ -123,6 +125,35 @@ describe("a request", () => {
   it("can't change a module that isn't shared with the person asking", async () => {
     const [module_] = await myModules(home.mother, {});
     await expect(ask(home.son, { request: "Make it blue", moduleId: module_!.id }, { model: scripted([]) })).rejects.toThrow("not_found");
+  });
+
+  it("waits for a yes before the AI is called, while making modules is set to ask", async () => {
+    const son = { person: home.id("Son"), feature: "modules" };
+    await setFeature(home.mother, { ...son, answer: "ask" });
+    const request = "A saving game plan";
+    const program = 'root = Panel("Saving", [slider])\n$a = 1\nslider = Slider("Coins", $a, 0, 10)';
+    const attempt = async (model: ChosenModel) => {
+      const events: AskEvent[] = [];
+      const saved = await ask(home.son, { request }, { model, send: (event) => events.push(event) });
+      return { saved, types: events.map((event) => event.type) };
+    };
+    const unused = scripted([{ text: "never" }]);
+    expect(await attempt(unused)).toEqual({ saved: null, types: ["asked"] });
+    expect((unused.model as MockLanguageModelV4).doStreamCalls).toHaveLength(0);
+
+    const [waiting] = await waitingForYes(home.mother, {});
+    expect(waiting).toMatchObject({ who: "Son", request });
+    await decide(home.mother, { id: waiting!.id, decision: "once" });
+    // The first try fails, so the yes is kept for the next one.
+    expect((await attempt(scripted([{ text: "Sorry, no." }]))).saved).toBeNull();
+    const { saved } = await attempt(scripted([{ text: block(program) }]));
+    expect(saved).toMatchObject({ title: "Saving" });
+    expect((await attempt(scripted([]))).types).toEqual(["asked"]);
+
+    // Changing what he already has doesn't need another yes.
+    const change = scripted([{ text: block('slider = Slider("Coins", $a, 0, 20)') }]);
+    expect(await ask(home.son, { request: "Go up to 20", moduleId: saved!.id }, { model: change })).toMatchObject({ version: 2 });
+    await setFeature(home.mother, { ...son, answer: null });
   });
 
   it("is refused before the AI is called when it could pass the spending limit", async () => {

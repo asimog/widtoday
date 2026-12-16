@@ -7,6 +7,7 @@ describe("settings", () => {
     expect(parseEnv({})).toEqual({
       databaseUrl: ".data/db",
       filesUrl: ".data/files",
+      appAddress: "http://localhost:3000",
       liveUpdates: "off",
       aiRunsFolder: null,
       models: null,
