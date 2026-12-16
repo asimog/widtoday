@@ -6,7 +6,7 @@ import { createList } from "@/server/records/lists";
 import { addEntry, createTracker, entriesOfTracker } from "@/server/records/trackers";
 import { addToHome, myHome, openModule, saveModuleChange, saveNewModule } from "@/server/programs";
 import { checkModule, type CheckWith } from "@/server/programs/check";
-import { startOf } from "@/shared/trackers";
+import { startOf } from "@/shared/days";
 import { freshHome, type TestHome } from "./home";
 
 let home: TestHome;
@@ -85,7 +85,7 @@ describe("the program in an answer", () => {
 describe("saved modules", () => {
   const save = async (source: string) => {
     const { program } = await checkModule(source, checks);
-    return saveNewModule(home.mother, { program: program!, shareWith: [{ person: home.id("Father"), can: "add" }] });
+    return saveNewModule(home.mother, { program: program!, shareWith: [{ person: home.id("Father"), can: "change" }] });
   };
 
   it("keeps the newer one when two people change it at once", async () => {

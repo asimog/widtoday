@@ -9,6 +9,7 @@ import { people, signIns } from "@/server/people/tables";
 import { openSession, personOf } from "@/server/people";
 import { guarded } from "@/server/permissions/guard";
 import { approvals, featureRules, personRules, shares, things } from "@/server/permissions/tables";
+import { setFeature } from "@/server/permissions/settings";
 import { decide, waitingForYes } from "@/server/permissions/approvals";
 import { NotFound } from "@/server/permissions/refusals";
 import { checkModule } from "@/server/programs/check";
@@ -101,6 +102,7 @@ describe("the checks before that", () => {
   it("follows a rule set for one person, and uses a yes only once, for exactly that", async () => {
     const { db } = home.connection;
     const person = home.id("Son");
+    await setFeature(home.mother, { feature: "lists", person, answer: "on" });
     await db.insert(personRules).values({ personId: person, action: "create_list", answer: "ask" });
     await expect(createList(home.son, { name: "Toys" })).rejects.toThrow("ask_first");
 
@@ -180,7 +182,7 @@ describe("a private feature", () => {
 
   beforeAll(() => {
     const read = guarded(action, async () => ({ rows: [{ id: "letter" }] }));
-    features.push({ id: "envelope", name: "Sealed envelope", onlyFor: roles, privateWords: ["envelope"] });
+    features.push({ group: "private", id: "envelope", name: "Sealed envelope", onlyFor: roles, privateWords: ["envelope"] });
     toolWork.push({ tool, action, run: (session, input, call) => read(session, input, call) });
   });
   afterAll(() => {

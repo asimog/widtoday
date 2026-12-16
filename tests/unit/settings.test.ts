@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { parseEnv, readSetting } from "@/config/env";
 import { readLimits } from "@/config/limits";
+import { kindOf, safely } from "@/server/log";
 
 describe("settings", () => {
   it("starts with nothing set: local folders, live updates off, no services", () => {
     expect(parseEnv({})).toEqual({
       databaseUrl: ".data/db",
       filesUrl: ".data/files",
+      filesAccess: null,
+      dataKey: null,
+      dailyKey: null,
       appAddress: "http://localhost:3000",
       liveUpdates: "off",
       aiRunsFolder: null,
@@ -64,4 +68,13 @@ describe("limits", () => {
     "refuses %s=%s",
     (name, value) => expect(() => read({ [name]: value })).toThrow(name),
   );
+});
+
+describe("logs", () => {
+  it("say what kind of failure it was, and never what a family wrote", async () => {
+    const cause = Object.assign(new Error('invalid input: "Grandpa\'s diagnosis"'), { code: "22P02" });
+    const error = new Error("Failed query: insert ... params: Grandpa's diagnosis", { cause });
+    expect(kindOf(error)).toBe("Error 22P02");
+    await expect(safely("Saving", async () => Promise.reject(error))).rejects.toThrow(/^Saving failed: Error 22P02$/);
+  });
 });

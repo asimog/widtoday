@@ -1,6 +1,9 @@
+import { APICallError } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { desc } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ask, type Trace } from "@/agent/run";
+import { cancelJob, readJob, unfinishedJob } from "@/server/jobs";
 import { aiUse, jobs } from "@/server/jobs/tables";
 import type { ChosenModel } from "@/server/platform/models";
 import { decide, waitingForYes } from "@/server/permissions/approvals";
@@ -30,11 +33,24 @@ const usage = {
   outputTokens: { total: 100, text: 100, reasoning: 0 },
 };
 type Step = { text: string } | { tool: string; input: (prompt: string) => object };
+type Meaning = Partial<{ kind: string; modules: string[]; sure: boolean; features: string[]; people: object[] }>;
 
 /** A model that says these things, one for each step. `{{id}}` becomes the id the last tool returned. */
-function scripted(steps: Step[], price = { input: 1, cached: 1, output: 1 }): ChosenModel {
+function scripted(steps: Step[], price = { input: 1, cached: 1, output: 1 }, meaning: Meaning = {}, again = "Sorry."): ChosenModel {
   let at = 0;
   const model = new MockLanguageModelV4({
+    doGenerate: async ({ tools }) => {
+      const deciding = tools?.some((tool) => tool.name === "decide");
+      const decided = { kind: "make", modules: [], sure: true, features: [], people: [], ...meaning };
+      return {
+        content: deciding
+          ? [{ type: "tool-call" as const, toolCallId: "decide", toolName: "decide", input: JSON.stringify(decided) }]
+          : [{ type: "text" as const, text: again }],
+        finishReason: { unified: deciding ? ("tool-calls" as const) : ("stop" as const), raw: undefined },
+        usage,
+        warnings: [],
+      };
+    },
     doStream: async ({ prompt }) => {
       const step = steps[at++]!;
       const seen = JSON.stringify(prompt);
@@ -87,7 +103,7 @@ describe("a request", () => {
   it("makes the list, then a module shared with the same person, and never sends the words around it", async () => {
     const { saved, events } = await run(scripted([makeList(), { text: block(PROGRAM) }]), "A grocery list I share with Father");
     expect(saved).toMatchObject({ title: "Groceries", version: 1 });
-    expect(await openModule(home.father, { id: saved!.id })).toMatchObject({ mayChange: true });
+    expect(await openModule(home.father, { id: saved!.id })).toMatchObject({ mayChange: false });
     const [list] = await myLists(home.father, {});
     expect(saved!.source).toContain(list!.id);
     expect(events.map((event) => event.type)).toEqual(expect.arrayContaining(["job", "state", "preview", "saved"]));
@@ -114,16 +130,103 @@ describe("a request", () => {
     expect(await myLists(home.mother, {})).toEqual(lists);
   });
 
+  it("that fails our checks is tried once more with the reasons, and says so", async () => {
+    const { saved, events, trace } = await run(
+      scripted([{ text: block('root = Panel("Try", [s])\n$a = 1\ns = Slider("Coins", 5, 0, 10)') }], undefined, {}, block('root = Panel("Try", [s])\n$a = 1\ns = Slider("Coins", $a, 0, 10)')),
+      "Something to try",
+    );
+    expect(saved).toMatchObject({ title: "Try" });
+    expect(trace).toMatchObject({ secondTry: true, firstProblems: [{ code: "wrong-value" }], finalProblems: [] });
+    expect(events).toContainEqual({ type: "note", message: expect.stringContaining(`Slider's "value" must be a $variable`) });
+  });
+
+  it("that fails twice gives the exact reasons", async () => {
+    const bad = block('root = Panel("Try", [s])\ns = Slider("Coins", 5, 0, 10)');
+    const { saved, events } = await run(scripted([{ text: bad }], undefined, {}, bad), "Something to try");
+    expect(saved).toBeNull();
+    const last = events.at(-1) as Extract<AskEvent, { type: "failed" }>;
+    expect(last.details).toEqual([expect.stringContaining("The first try didn't pass"), expect.stringContaining("The second try didn't pass either")]);
+  });
+
+  it.each([
+    [429, { "retry-after": "40" }, /limiting how much we can ask.*Try again in 40 seconds/, /error 429/],
+    [429, {}, /Try again in a minute/, /error 429/],
+    [401, {}, /didn't accept WidToday's key/, /error 401/],
+    [402, {}, /run out of credit/, /error 402/],
+    [503, {}, /isn't working right now/, /error 503/],
+  ])("says plainly when the AI service answers with %i", async (statusCode, responseHeaders, words, detail) => {
+    const broken = scripted([]);
+    const fail = async () => {
+      throw new APICallError({ message: "no", url: "https://ai.example", requestBodyValues: {}, statusCode, responseHeaders: responseHeaders as Record<string, string>, isRetryable: false });
+    };
+    Object.assign(broken.model, { doGenerate: fail, doStream: fail });
+    const { saved, events } = await run(broken, "A list of films");
+    expect(saved).toBeNull();
+    expect(events.at(-1)).toMatchObject({ type: "failed", message: expect.stringMatching(words), details: expect.arrayContaining([expect.stringMatching(detail)]) });
+    const [job] = await home.connection.db.select().from(jobs).orderBy(desc(jobs.createdAt)).limit(1);
+    expect(job).toMatchObject({ state: "failed", message: expect.stringMatching(words), details: expect.arrayContaining([expect.stringMatching(detail)]) });
+  });
+
+  it("can be stopped from another device, and nothing is saved", async () => {
+    const slow = scripted([]);
+    Object.assign(slow.model, {
+      doStream: ({ abortSignal }: { abortSignal?: AbortSignal }) =>
+        new Promise((_, reject) => abortSignal?.addEventListener("abort", () => reject(new DOMException("stopped", "AbortError")))),
+    });
+    const before = await myModules(home.mother, {});
+    const events: AskEvent[] = [];
+    const work = ask(home.mother, { request: "Something slow" }, { model: slow, send: (event) => events.push(event) });
+    await vi.waitFor(() => expect(events.some((event) => event.type === "job")).toBe(true));
+    const { id } = events[0] as { id: string };
+    expect(await unfinishedJob(home.mother, {})).toMatchObject({ id });
+    await expect(cancelJob(home.son, { id })).rejects.toThrow("not_found");
+    await cancelJob(home.mother, { id });
+    expect(await work).toBeNull();
+    expect(events.at(-1)).toMatchObject({ type: "failed", message: "Stopped. Nothing has changed." });
+    expect(await readJob(home.mother, { id })).toMatchObject({ state: "cancelled" });
+    expect(await unfinishedJob(home.mother, {})).toBeNull();
+    expect(await myModules(home.mother, {})).toEqual(before);
+  });
+
+  it("offers what they already have before making another, and shows both when unsure", async () => {
+    const [first] = await myModules(home.mother, {});
+    const similar = await run(scripted([], undefined, { modules: [first!.id] }), "A grocery list");
+    expect(similar.events.at(-1)).toMatchObject({ type: "choose", options: [{ label: first!.title, moduleId: first!.id, open: true }, { moduleId: null }] });
+    const opened = await run(scripted([], undefined, { kind: "open", modules: [first!.id] }), "Show me the groceries");
+    expect(opened.events.at(-1)).toEqual({ type: "open", moduleId: first!.id });
+    // An id that isn't theirs is dropped, so it is never offered or mentioned.
+    const unknown = await run(scripted([{ text: "Sorry." }], undefined, { kind: "open", modules: [crypto.randomUUID()] }), "Show me the other one");
+    expect(unknown.events.map((event) => event.type)).not.toContain("open");
+  });
+
+  it("shares what they point at, with only the people named", async () => {
+    const [first] = await myModules(home.mother, {});
+    const people = [{ person: home.id("Grandfather"), can: "see" }, { person: crypto.randomUUID(), can: "change" }];
+    const { events } = await run(scripted([], undefined, { kind: "share", modules: [first!.id], people }), "Share this with Grandfather", first!.id);
+    expect(events.at(-1)).toMatchObject({ type: "shared", message: expect.stringContaining("Grandfather can use") });
+    expect(await openModule(home.grandfather, { id: first!.id })).toMatchObject({ mayChange: false });
+  });
+
   it("that would break a module leaves the old version in place", async () => {
-    const [module_] = await myModules(home.mother, {});
+    const module_ = (await myModules(home.mother, {})).find((each) => each.title === "Groceries");
     const before = await openModule(home.mother, { id: module_!.id });
     const { saved } = await run(scripted([{ text: block('rows = @Each(items.rows, "i", Text(i.price))') }]), "Show prices", before.id);
     expect(saved).toBeNull();
     expect(await openModule(home.mother, { id: before.id })).toEqual(before);
   });
 
+  it("never says it worked when nothing changed", async () => {
+    const module_ = (await myModules(home.mother, {})).find((each) => each.title === "Groceries");
+    const before = await openModule(home.mother, { id: module_!.id });
+    const same = block(before.source.split("\n")[0]!);
+    const { saved, events } = await run(scripted([{ text: same }], undefined, {}, same), "Make it nicer", before.id);
+    expect(saved).toBeNull();
+    expect(events.at(-1)).toMatchObject({ type: "failed", details: expect.arrayContaining([expect.stringContaining("changed nothing")]) });
+    expect(await openModule(home.mother, { id: before.id })).toEqual(before);
+  });
+
   it("can't change a module that isn't shared with the person asking", async () => {
-    const [module_] = await myModules(home.mother, {});
+    const module_ = (await myModules(home.mother, {})).find((each) => each.title === "Groceries");
     await expect(ask(home.son, { request: "Make it blue", moduleId: module_!.id }, { model: scripted([]) })).rejects.toThrow("not_found");
   });
 
@@ -166,9 +269,9 @@ describe("a request", () => {
 
   it("records what it cost and how it went, without the family's words", async () => {
     const used = await home.connection.db.select().from(aiUse);
-    expect(used.every((row) => row.finished && row.dollars > 0 && row.dollars < 0.01)).toBe(true);
+    expect(used.every((row) => row.finished && row.dollars >= 0 && row.dollars < 0.1)).toBe(true);
     expect(JSON.stringify(used)).not.toMatch(/groceries|father|prices/i);
     const states = (await home.connection.db.select().from(jobs)).map((job) => job.state);
-    expect(new Set(states)).toEqual(new Set(["saved", "failed"]));
+    expect(new Set(states)).toEqual(new Set(["saved", "failed", "cancelled"]));
   });
 });

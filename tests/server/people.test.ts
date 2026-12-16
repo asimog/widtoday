@@ -196,6 +196,12 @@ describe("asking an adult", () => {
     await expect(tracker("Reading", "job-2")).rejects.toThrow("ask_first");
   });
 
+  it("says when it would be shared with the whole family", async () => {
+    const shared = { name: "Reading", fields, share_with: [{ person: "everyone", can: "see" as const }, { person: home.id("Aunt"), can: "see" as const }] };
+    await expect(createTracker(home.son, shared)).rejects.toThrow("ask_first");
+    expect(await waitingForYes(home.mother, {})).toMatchObject([{ affects: ["the whole family"] }]);
+  });
+
   it("stops asking after Always, for that person and feature only", async () => {
     await setFeature(home.mother, { feature: "trackers", person: null, answer: "ask" });
     await expect(tracker("Reading", "job-1")).rejects.toThrow("ask_first");
@@ -247,10 +253,11 @@ describe("the activity log", () => {
 
 describe("the list of features", () => {
   it("leaves out what can't be turned off, and never shows a private one to anyone else", async () => {
-    features.push({ id: "envelope", name: "Sealed envelope", onlyFor: ["owner", "owner_delegate"] });
+    features.push({ group: "private", id: "envelope", name: "Sealed envelope", onlyFor: ["owner", "owner_delegate"] });
     try {
       const shown = await seeFeatures(home.mother, {});
-      expect(shown.map((each) => each.id)).toEqual(["modules", "lists", "trackers", "envelope"]);
+      expect(shown.map((each) => each.id)).toEqual([...features.filter((each) => each.group !== "core").map((each) => each.id)]);
+      expect(shown.map((each) => each.id)).not.toContain("household");
       // Nobody it must stay hidden from is listed next to it.
       expect(shown.at(-1)!.people.map((each) => each.name)).toEqual(["Father"]);
       await refused(seeFeatures(home.son, {}));

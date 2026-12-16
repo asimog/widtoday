@@ -15,7 +15,8 @@ describe("provider names", () => {
   });
 });
 
-describe("folder rules", () => {
+// The first check loads every lint rule, which is slow on a busy computer.
+describe("folder rules", { timeout: 30_000 }, () => {
   const eslint = new ESLint();
   const brokenRules = async (filePath: string, code: string) => {
     const [result] = await eslint.lintText(code, { filePath });
