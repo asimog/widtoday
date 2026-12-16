@@ -253,6 +253,9 @@ After the last line arrives, the server checks the program. It is good only if a
 Then our own checks:
 
 - every component is inside something that can hold it, because OpenUI doesn't check this
+- every component has the right values wherever it appears. OpenUI's parser and Autofix both miss wrong, missing or extra values inside a repeat, a condition or a function, and they show as blank spaces
+- `Query` and `Mutation` are statements of their own, and have no repeating time
+- rows and tracker entries are only asked for fields they have, and every id is something this person may use
 - every tool it calls is one this person may use
 - it has something to do or look at, not only a paragraph
 - no outside web addresses
@@ -291,6 +294,10 @@ Store the program and its on-screen values together with `buildMessage`, and rea
 
 ## What we have seen
 
+- On 16 December 2026 DeepSeek 4.1 Flash, through the real app in a phone-sized browser, passed all 30 runs of three requests: a shared grocery list, adding a box that counts what is left, and a plant tracker. All were right first time, in about 1 to 5 seconds. Fourteen other requests passed 68 of 70 checks; the other two were poems with nothing to do, which are meant to be refused.
+- Autofix kept every query, save and `$variable` in 15 programs, 11 of them deliberately broken. It called two broken ones valid, for the reason given above.
+- A saved screen outlives the day it was made. The AI once wrote `"2026-12"` to mean "this month". Tools now take a `period` that moves with time.
+- The AI copies what the examples do. When they had totals nobody asked for, so did its screens. Each example now says what was asked.
 - A fresh AI given only the generated prompt and one question wrote a 2D and 3D planets screen that worked first time. That was one question on one strong model.
 - On 16 December 2026 the examples above, the two-line change, a failed save, and typed text surviving a change all passed with the installed 1.3.0 packages, in a simulated browser. They were written by hand, so this says nothing yet about how well an AI writes them.
 - Nested modules, shared lists that differ per person, adding, reordering and removing modules all worked with the real renderer, using hand-written programs.

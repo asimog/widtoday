@@ -70,6 +70,7 @@ Data shapes live in `shared/`, not in docs.
 - Filter for the person in the database query. Never send extra records and hide them in the browser.
 - Every save names the version it was based on. If that's out of date, refuse it and return the new version.
 - Saving the same request twice does the same as saving it once.
+- The screen's tool wrapper sends the version and a one-time key with each save. The AI never writes either.
 
 ## Family records
 
@@ -151,6 +152,8 @@ Each request starts from the saved screen and records, not from a replayed conve
 - Thesys's free models allow about 100 calls a day and may use requests for training, so they are only for trying things out, never for a real family's data.
 
 Repair uses Thesys Autofix: $0.02 for each fix, nothing if the program was already fine.
+
+Prices are settings. Before each request the most it could cost is held back, then replaced by the real cost. With no price or no spending limit set, the AI doesn't run. `AI_TEST_SPEND_LIMIT` covers every test on one computer, and its total is kept in `.data/ai-test-spend.json`.
 
 ## Search
 
@@ -272,6 +275,7 @@ Two settings choose the parts: `DATABASE_URL` (a folder path for PGlite, or a Po
 - **The AI is always the real service, in testing too.** Use a separate testing key with its own spending limit.
 - Real answers vary, so test what must always be true, not the exact words: it parses, every tool exists and is allowed, nothing private appears, it fits a phone, and the old version survives a failure.
 - Run each AI test several times and record how often it passes. One success proves little.
+- `npm run test:ai` runs the three main requests in a real browser. `test:ai:wider` asks for many different things, and `test:ai:autofix` tests repair. Results are kept in `.data/ai-runs`.
 - When an AI answer fails, keep its program, the prompt version and the model with the result, so it can be studied.
 - Calculations, permissions and records don't involve the AI, so their tests are instant and run on every change.
 - Before each deployment, run the tests once against a real Postgres as well.
@@ -338,6 +342,9 @@ No limit is written into the code. They live in `config/limits.ts`, with a sensi
 | Live updates | Off |
 | Items loaded at a time in a list or feed | 30 |
 | Most tool steps in one request | 8 |
+| Longest AI request | 240 seconds |
+| Rows one query loads, so a screen can count them | 500 |
+| Days a device stays signed in | 90 |
 | AI spending each month | Set by the Owner or OwnerDelegate |
 | Pictures made by a service | Off, with its own spending limit |
 | Narration by a service | Off, with its own spending limit |

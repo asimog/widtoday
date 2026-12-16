@@ -86,14 +86,13 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 - The full component list, after the backend and business logic.
 - Which picture service and narration service to offer first. Neither is needed to build.
 - The starting list of blocked subjects for children, for the owner to review.
+- What to do when a screen is written correctly but fails our own checks, such as using a field that doesn't exist. Autofix can't fix these. a) Ask our own model once more, with the reason. b) Stop and ask the person to try again, as now. Recommended: a.
+- How long a device stays signed in. Set to 90 days for now, as a setting.
 
 ## Not proven yet
 
 Test these early. Everything else depends on them.
 
-- An AI writing modules that load and save real records
-- An AI changing an existing app without breaking it
-- Thesys models and Autofix on screens with queries and `$variables`
 - Live updates, if the setting is turned on
 - Frame rate and touch in 3D on real phones
 - The free plan's limits under real use

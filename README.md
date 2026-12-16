@@ -4,7 +4,7 @@ A family home that builds itself around each person. You ask, and it makes the a
 
 Built with [OpenUI](https://www.openui.com) for the "Burn the Chat" buildathon. The AI never replies with chat. It replies with a working screen.
 
-**Status:** the project is set up and runs, with one nearly blank page. Features come next.
+**Status:** the core works. The AI writes modules that load and save real records. There is no way to sign in from the browser yet.
 
 To run it, copy `.env.example` to `.env.local`, then `npm install` and `npm run dev`.
 
