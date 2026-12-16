@@ -47,6 +47,7 @@ The same records serve many screens. A bill entered once can appear in expenses,
 
 - **People ask:** "A chore list for the kids", "Share out the cleaning".
 - **It does:** assigns tasks to people, once or repeating, with turns if wanted. The person who set a task sees when it's done.
+- **Who sees what:** whoever made the list, or may change it, sees every task. Everyone else sees only their own, the ones they set, and the ones anyone may do. Being given a task is enough to open the list. Children can take on a free task but not give one to someone else.
 - **Feeds planning:** household duties and who covers them.
 
 ## Groceries and lists

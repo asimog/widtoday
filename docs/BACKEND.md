@@ -110,15 +110,17 @@ There is one household agent. It has one identity, saved memory, and no process 
 5. Call the model with the right components, recipe and tools.
 6. If the model asks for a tool, check permission, run it, return the result, and call again. Stop after a set number of steps.
 7. Send lines to the browser as they arrive.
-8. Check the program, repair it once if needed, and save it as a version.
+8. Check the program. Autofix mends mistakes in the language once. If it still doesn't pass, ask the AI once more with the reasons. Then save it as a version.
 
 Each request starts from the saved screen and records, not from a replayed conversation.
+
+**Nothing fails silently.** Rate limits, refused keys, missing credit, timeouts, failed repairs and failed checks are each shown to the person in plain words, with the exact reason under "What went wrong", and kept with the job. Something put right on the way is shown too. An answer that changes nothing counts as a failure. Logs say only what kind of failure it was, never the values.
 
 **Kinds of request:** make, carry on, change, connect, reuse, find, share. Each has a limit on what it may touch. Carrying on never changes the screen. Changing never touches progress. Sharing never makes a copy.
 
 **What "it" means:** check in order what's on screen, what's selected, what was used recently, then search. If the best two are close, show both. Only make something new after confirming that nothing existing was meant. Check again when saving that the person may still use everything it refers to.
 
-**Each request is a saved job** with a state: waiting, working, checking, saved, failed or cancelled. This is what lets a page close and reopen without losing it.
+**Each request is a saved job** with a state: waiting, working, checking, saved, failed or cancelled. This is what lets a page close and reopen without losing it, and be stopped from any device.
 
 **Jobs the agent does:** arrange a page, make or change a module or app, write a story part, build an experience, answer in a group, find things.
 
@@ -184,7 +186,7 @@ Reminders appear only inside the app, so no background timer is needed.
 - Working this out twice must never create a dose, task or check-in twice.
 - Times are stored in one standard form and shown in the person's own time zone.
 
-None of this uses the AI. A once-a-day schedule prepares the weekly recap and tidies up. Free hosts may allow only one run a day and start it late, so nothing time-sensitive may depend on it.
+None of this uses the AI. A once-a-day schedule calls `/api/daily` with `DAILY_KEY`, to tidy up and later to prepare the weekly recap. Free hosts may allow only one run a day and start it late, so nothing time-sensitive may depend on it.
 
 ## Photos, voice and files
 
@@ -276,7 +278,7 @@ Two settings choose the parts: `DATABASE_URL` (a folder path for PGlite, or a Po
 - **The AI is always the real service, in testing too.** Use a separate testing key with its own spending limit.
 - Real answers vary, so test what must always be true, not the exact words: it parses, every tool exists and is allowed, nothing private appears, it fits a phone, and the old version survives a failure.
 - Run each AI test several times and record how often it passes. One success proves little.
-- `npm run test:ai` runs the three main requests in a real browser. `test:ai:wider` asks for many different things, and `test:ai:autofix` tests repair. Results are kept in `.data/ai-runs`.
+- `npm run test:ai:backend` tries what requests mean, the records the AI makes, web search and PubChem against the real services. `npm run test:ai` runs the three main requests in a real browser. `test:ai:wider` asks for many different things, and `test:ai:autofix` tests repair. Results are kept in `.data/ai-runs`.
 - When an AI answer fails, keep its program, the prompt version and the model with the result, so it can be studied.
 - Calculations, permissions and records don't involve the AI, so their tests are instant and run on every change.
 - Before each deployment, run the tests once against a real Postgres as well: set `TEST_DATABASE_URL` and run `npm run test:postgres`.
@@ -348,6 +350,9 @@ No limit is written into the code. They live in `config/limits.ts`, with a sensi
 | Days a device stays signed in | 90 |
 | How long a link works | 72 hours |
 | How long a yes lasts | 24 hours |
+| Web searches, and picture searches, each month | 200 of each |
+| Websites a child's search may reach | None until chosen |
+| Time to finish an upload | 15 minutes |
 | AI spending each month | Set by the Owner or OwnerDelegate |
 | Pictures made by a service | Off, with its own spending limit |
 | Narration by a service | Off, with its own spending limit |
@@ -362,7 +367,7 @@ Check limits in the browser for a kind message, and again on the server, which d
 
 ## Looking after data
 
-- Documents, health and planning details are encrypted in storage. Ids, dates and who owns them stay readable, so lists and reminders still work. This isn't end-to-end encryption, and we never claim it is.
+- Documents, health and planning details are encrypted in storage, with `DATA_KEY`. Without that key, documents can't be added. If it is lost, they can't be read, so keep a copy somewhere safe. Ids, dates and who owns them stay readable, so lists and reminders still work. This isn't end-to-end encryption, and we never claim it is.
 - The Owner or OwnerDelegate can back up everything, restore it, and export it.
 - The activity log and error logs record who did what and to which id, never names, titles or contents.
 - Keys stay in the host's environment settings, outside the code and the exports.

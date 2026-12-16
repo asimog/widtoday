@@ -12,6 +12,26 @@ This doc covers what people make, explore, read and remember. It describes what 
 - It is finished only when it can be started, used and reopened. A picture of an experience, a placeholder or a button that does nothing doesn't count.
 - It is available to anyone in the family, not only children.
 
+## What every experience is built on
+
+The server already does these, so an experience is components, words and a recipe, not new plumbing.
+
+| Need | What is there |
+|---|---|
+| Opening where someone left off | One place for each person, or one shared by everyone using it together. Kept apart from how it looks |
+| Points to come back to | The last few for each person |
+| Changing it, and going back | Versions. Going back makes a new one |
+| Characters, worlds, memories, treasured objects, albums, books, quests | One kind of record each, listed in `shared/creations.ts`. Adding a kind there gives it tools, search and permission checks |
+| Something private inside something shared | Left out for anyone who may not see it, such as a photo in an album |
+| Stories | The plan, parts written when reached, and a choice engine that refuses a story where a reader could be stuck. Changing a story can never strand a reader |
+| Collections | Each thing once for each person |
+| Trusted facts | Molecules from PubChem. Adding a source means adding one file |
+| Photos, voice, video, drawings, documents | Private, checked by what is really in the file. Documents are encrypted |
+| Finding, "this" and "it" | Search with permission applied first, and what each person used last |
+| Drawn art | The steady random numbers it needs. The drawings come with the components |
+
+A feature in `config/features.ts` can list the components only it needs. The AI is told about those only when a request uses that feature.
+
 ## Making your own app
 
 Someone describes an app and gets one:

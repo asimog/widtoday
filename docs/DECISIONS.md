@@ -47,6 +47,9 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - OpenUI's inlineMode is on everywhere. Text around a screen never reaches a person, except a story's narrative. (16 Dec 2026)
 - Testing spends at most $5 on AI, held as a setting and never in code. (16 Dec 2026)
 - Testing uses DeepSeek 4.1 Flash on Nebius, through an OpenAI-compatible address. The code must work with any such model. (16 Dec 2026)
+- When a screen fails our own checks, the AI is asked once more, with the reasons. Every error, rate limit and failure is shown to the person, with exactly what went wrong. Nothing fails silently. (16 Dec 2026)
+- Children start with every experience feature, and with no tasks, money, planners or other everyday features. The Owner or OwnerDelegate chooses what each child can use. Children never have the private planning tools. (16 Dec 2026)
+- A parent can give a child a chore, and each person sees only their own part of a chore list. (16 Dec 2026)
 - OpenUI's install scripts, usage reporting and development widget stay on. (16 Dec 2026)
 - **Deferred by the owner:** speech to text. (16 Dec 2026)
 
@@ -86,9 +89,12 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 - The full component list, after the backend and business logic.
 - Which picture service and narration service to offer first. Neither is needed to build.
 - The starting list of blocked subjects for children, for the owner to review.
-- What to do when a screen is written correctly but fails our own checks, such as using a field that doesn't exist. Autofix can't fix these. a) Ask our own model once more, with the reason. b) Stop and ask the person to try again, as now. Recommended: a.
-- How long a device stays signed in, a link works and a yes lasts. Set to 90 days, 72 hours and 24 hours for now, as settings.
-- Which features children start with. Everything built so far starts on, as for adults. a) Keep it that way. b) Lists on, trackers ask first. c) Every new feature asks first. Recommended: a, until features such as web search and finances exist, and those ask first.
+- **How long each of these lasts before it stops working by itself.** Each one is saved in the database with the date and time it ends, and that is checked every time it is used. The lengths are settings in `config/limits.ts`.
+  - A device staying signed in: 90 days for now. After that the person needs a new link. (`sign_ins.expires_at`)
+  - A joining link that nobody has used: 72 hours for now. (`invitations.expires_at`)
+  - A yes from an adult that hasn't been used: 24 hours for now. (`approvals.expires_at`)
+- Whether lists and trackers count as everyday features for children. They are in the everyday doc, so children start without them for now and the Owner can turn them on.
+- Which websites a child's search may reach. None for now, so a child's search doesn't run even when it is turned on.
 - Whether someone's role can be changed after they are added. Not possible yet; a wrong role means removing the person and adding them again.
 
 ## Not proven yet

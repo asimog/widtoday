@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|
 | Make and change their own modules and apps | Yes | Yes | Yes | Yes | Yes |
 | Share with the whole family | Yes | Yes | Yes | Yes | Yes |
+| Give a task to someone else | Yes | Yes | Yes | No | Yes |
 | Start a group chat | Yes | Yes | Yes | No | Yes |
 | Add a module to someone else's page | Yes | Yes | To a child's page, or by asking an adult | By asking | By asking |
 | Invite or remove people | Yes | Yes, except the Owner | No | No | No |
@@ -116,6 +117,10 @@ For a shared phone or tablet. The device shows only the child's home and child-s
 ## Features
 
 The Owner or OwnerDelegate can turn features on or off for the household or for one person: creative experiences, finances, medicines, web search, sharing and so on.
+
+**What children start with:** every experience, such as stories, characters, science, art, memories and collections. Nothing everyday, such as lists, trackers, tasks, the calendar or money, until the Owner or OwnerDelegate turns it on for that child. Turning something on for everyone doesn't turn it on for a child who starts without it.
+
+**What a child is given still works.** A chore a parent gives them can be ticked, and a list shared with them can be used, even though they can't start one. Turning the feature off for that child stops this too.
 
 A feature that's off isn't shown or suggested. Things already made with it can still be opened, but not changed.
 
