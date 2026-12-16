@@ -271,14 +271,15 @@ Two settings choose the parts: `DATABASE_URL` (a folder path for PGlite, or a Po
 - The database lives in `.data/db` and files in `.data/files`. Delete the `.data` folder to start clean. It is never committed.
 - `npm run mock` loads the sample family from `mock/`.
 - Automated tests each use a fresh database in memory and the same table changes as deployment.
-- Only one process can open a PGlite folder at a time. Keep one connection for the whole app, and don't run tests against the folder `dev` is using.
+- Before each deployment, run `npm run migrate`. `npm run test:browser` walks through setting up a home.
+- Only one process can open a PGlite folder at a time, and a second one is refused. Keep one connection for the whole app, and don't run tests against the folder `dev` is using.
 - **The AI is always the real service, in testing too.** Use a separate testing key with its own spending limit.
 - Real answers vary, so test what must always be true, not the exact words: it parses, every tool exists and is allowed, nothing private appears, it fits a phone, and the old version survives a failure.
 - Run each AI test several times and record how often it passes. One success proves little.
 - `npm run test:ai` runs the three main requests in a real browser. `test:ai:wider` asks for many different things, and `test:ai:autofix` tests repair. Results are kept in `.data/ai-runs`.
 - When an AI answer fails, keep its program, the prompt version and the model with the result, so it can be studied.
 - Calculations, permissions and records don't involve the AI, so their tests are instant and run on every change.
-- Before each deployment, run the tests once against a real Postgres as well.
+- Before each deployment, run the tests once against a real Postgres as well: set `TEST_DATABASE_URL` and run `npm run test:postgres`.
 
 Measured on the owner's computer on 16 December 2026: PGlite took under 2 seconds to create a database, 0.15 seconds to reopen it, and about a third of a millisecond for each read or write. Drizzle and text search both worked.
 
@@ -345,6 +346,8 @@ No limit is written into the code. They live in `config/limits.ts`, with a sensi
 | Longest AI request | 240 seconds |
 | Rows one query loads, so a screen can count them | 500 |
 | Days a device stays signed in | 90 |
+| How long a link works | 72 hours |
+| How long a yes lasts | 24 hours |
 | AI spending each month | Set by the Owner or OwnerDelegate |
 | Pictures made by a service | Off, with its own spending limit |
 | Narration by a service | Off, with its own spending limit |

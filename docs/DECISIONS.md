@@ -87,7 +87,9 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 - Which picture service and narration service to offer first. Neither is needed to build.
 - The starting list of blocked subjects for children, for the owner to review.
 - What to do when a screen is written correctly but fails our own checks, such as using a field that doesn't exist. Autofix can't fix these. a) Ask our own model once more, with the reason. b) Stop and ask the person to try again, as now. Recommended: a.
-- How long a device stays signed in. Set to 90 days for now, as a setting.
+- How long a device stays signed in, a link works and a yes lasts. Set to 90 days, 72 hours and 24 hours for now, as settings.
+- Which features children start with. Everything built so far starts on, as for adults. a) Keep it that way. b) Lists on, trackers ask first. c) Every new feature asks first. Recommended: a, until features such as web search and finances exist, and those ask first.
+- Whether someone's role can be changed after they are added. Not possible yet; a wrong role means removing the person and adding them again.
 
 ## Not proven yet
 

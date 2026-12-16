@@ -4,8 +4,8 @@ A family home that builds itself around each person. You ask, and it makes the a
 
 Built with [OpenUI](https://www.openui.com) for the "Burn the Chat" buildathon. The AI never replies with chat. It replies with a working screen.
 
-**Status:** the core works. The AI writes modules that load and save real records. There is no way to sign in from the browser yet.
+**Status:** the core works. The AI writes modules that load and save real records, and a family can join, share and ask an adult.
 
-To run it, copy `.env.example` to `.env.local`, then `npm install` and `npm run dev`.
+To run it, copy `.env.example` to `.env.local`, then run `npm install`. Make the Owner's link with `npm run owner-link -- Emma --currency INR`, start the app with `npm run dev`, and open the link.
 
 Coding agents: start with `AGENTS.md`.

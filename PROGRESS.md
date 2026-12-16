@@ -4,11 +4,12 @@ Keep this short. Update it at the end of every working session, so the next agen
 
 ## Working now
 
-The foundation. The AI proof is done and reliable. Next: people (owner link, invitations, devices, pausing, approval screens, activity log), then the remaining records, versions with undo, files, search, a real Postgres, and the sample family.
+The foundation. The AI proof and people are done. Next: the remaining records (tasks, events, expenses, links between records), then versions with undo, files, search and the sample family.
 
 ## Just finished
 
-- The smallest working version, 16 December 2026: a signed-in person asks, DeepSeek writes a module, and it loads and saves real records. The three main requests passed 30 of 30 in a real browser. 89 tests pass without the AI.
+- People, 16 December 2026: the owner link, adding people, one-time links with a code to scan, devices, pausing and removing, features on, ask first or off, asking an adult, and the activity log. Walked through in real browsers on both databases. The same 92 server tests passed on Postgres 18.
+- The smallest working version, 16 December 2026: a signed-in person asks, DeepSeek writes a module, and it loads and saves real records. The three main requests passed 30 of 30 in a real browser. At the time 89 tests passed without the AI; now 115 do.
 - The scaffold, 16 December 2026: packages at fixed versions, `config/env.ts`, `config/limits.ts`, folder rules, 20 tests, and one nearly blank page.
 - The full OpenUI language in its doc, with examples run through the real parser and Renderer.
 
@@ -16,7 +17,7 @@ The foundation. The AI proof is done and reliable. Next: people (owner link, inv
 
 - Docs and 19 phone-sized drawings.
 - The database, the permission guard, lists, custom trackers, saved modules and homes, the ten proof components, the AI loop with spending limits, and a plain home screen.
-- **Not there yet:** any way to sign in from the browser (tests make sign-ins directly), undo, saved progress, cancelling or reopening a request, the bottom bar, and the other record kinds. Only tested on the in-app database.
+- **Not there yet:** undo, saved progress, cancelling or reopening a request, the bottom bar, the other record kinds, children's mode, describing the family in one sentence, and changing someone's role.
 - Throwaway experiments, not part of this project, showed these working: live sliders and queries, 3D inside a page, modules inside pages, shared lists that differ per person, and PGlite with Drizzle.
 
 ## Known problems
@@ -42,5 +43,5 @@ Write here only what can't be learned from the code or docs: why something odd w
 - npm skips install scripts unless they are listed in `allowScripts` in `package.json`.
 - A new screen that was never added to a home can't be found again yet.
 - A list says it's empty for a moment while it loads, because OpenUI shows the default value first.
-- The Owner and OwnerDelegate putting a module on someone's home works. Others asking first needs the approval screens.
+- The Owner and OwnerDelegate putting a module on someone's home works. Others asking first isn't connected to approvals yet.
 - The starting list of blocked subjects and the age bands aren't in `config/limits.ts` yet. The list is waiting for the owner; the bands come with children's features.

@@ -38,12 +38,19 @@ The checks run in this order, and the first failure stops the request:
 6. Do they own the thing, or has it been shared with them?
 
 - A yes from an adult covers one action on one thing, and expires.
+- When the AI is doing it, the yes covers the request in the person's own words, because the AI may word the details differently next time. If the request then fails, the yes is kept.
+- Each feature is **on**, **ask first** or **off**, for everyone or for one person. Off for everyone always wins. "Ask first" is for starting something new; using what they already have needs no yes.
+- Nobody can answer their own question.
 - A refusal never reveals that something hidden exists. "Not found" and "not allowed" look the same.
 
 ## Joining
 
 - People join by a link or code made for them. It works once and expires.
 - No passwords and no public sign-up. One household per install.
+- The first Owner's link is printed by `npm run owner-link`. The same command makes a new one if the Owner loses every device.
+- Opening a link only shows whose it is. It is used when the person presses the button, so a message app's preview can't use it up.
+- Anyone can make a link for themselves, for another device. The Owner and OwnerDelegate can make one for others, but nobody else can make one for the Owner.
+- Whoever opens a link comes in as that person. So a person is always told on their home when another device signs in as them, and can sign it out.
 - Each person can see which devices they're signed in on and sign any of them out.
 - Pausing someone ends their sign-ins at once.
 - The Owner or OwnerDelegate can pause someone's access. Nobody can pause or remove the Owner. Their things are kept.
