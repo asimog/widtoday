@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lt, notInArray, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { lockHousehold } from "@/server/people";
 import { database } from "@/server/platform/database";
@@ -9,6 +9,7 @@ import { aiUse, jobs } from "./tables";
 
 const feature = "modules";
 type State = (typeof jobs.$inferSelect)["state"];
+const ACTIVE: State[] = ["waiting", "working", "checking"];
 
 export class SpendingLimit extends Error {}
 
@@ -40,29 +41,76 @@ export const startJob = guarded(
 
 export const setJob = guarded(
   { name: "update_request", feature, kind: "save" },
-  async ({ db, person }, { id, ...change }: { id: string; state: State; message?: string; moduleId?: string }) => {
+  async ({ db, person }, { id, ...change }: { id: string; state: State; message?: string; details?: string[]; moduleId?: string }) => {
     const [job] = await db
       .update(jobs)
       .set({ ...change, changedAt: new Date() })
-      .where(and(eq(jobs.id, id), eq(jobs.personId, person.id)))
+      // A request that was stopped stays stopped.
+      .where(and(eq(jobs.id, id), eq(jobs.personId, person.id), inArray(jobs.state, [...ACTIVE, change.state])))
       .returning({ id: jobs.id });
     if (!job) throw new NotFound();
     return job;
   },
 );
 
+const shown = {
+  id: jobs.id,
+  kind: jobs.kind,
+  state: jobs.state,
+  message: jobs.message,
+  details: jobs.details,
+  draft: jobs.draft,
+  moduleId: jobs.moduleId,
+};
+
 /** A job belongs to the person who asked, and nobody else. */
 export const readJob = guarded(
   { name: "see_request", feature, kind: "read" },
   async ({ db, person }, { id }: { id: string }) => {
     const [job] = await db
-      .select({ id: jobs.id, state: jobs.state, message: jobs.message, moduleId: jobs.moduleId })
+      .select(shown)
       .from(jobs)
       .where(and(eq(jobs.id, id), eq(jobs.personId, person.id)));
     if (!job) throw new NotFound();
     return job;
   },
 );
+
+/** The request still being worked on when a page was closed, if there is one. */
+export const unfinishedJob = guarded({ name: "see_unfinished", feature, kind: "read" }, async ({ db, person }) => {
+  const tooOld = sql`now() - make_interval(secs => ${limits().aiRequestSeconds * 2})`;
+  const [job] = await db
+    .select(shown)
+    .from(jobs)
+    .where(and(eq(jobs.personId, person.id), inArray(jobs.state, ACTIVE), gte(jobs.createdAt, tooOld)))
+    .orderBy(desc(jobs.createdAt))
+    .limit(1);
+  return job ?? null;
+});
+
+/** Stops a request from any device. The work notices within a second or two. */
+export const cancelJob = guarded(
+  { name: "stop_request", feature, kind: "save" },
+  async ({ db, person }, { id }: { id: string }) => {
+    const [job] = await db
+      .update(jobs)
+      .set({ state: "cancelled", message: "Stopped. Nothing has changed.", changedAt: new Date() })
+      .where(and(eq(jobs.id, id), eq(jobs.personId, person.id), inArray(jobs.state, ACTIVE)))
+      .returning({ id: jobs.id });
+    if (!job) throw new NotFound();
+    return job;
+  },
+);
+
+/** For the work itself, which already belongs to the person who asked. */
+export async function isCancelled(id: string) {
+  const [job] = await (await database()).select({ state: jobs.state }).from(jobs).where(eq(jobs.id, id));
+  return job?.state === "cancelled";
+}
+
+export async function saveDraft(id: string, draft: string) {
+  await (await database()).update(jobs).set({ draft, changedAt: new Date() }).where(eq(jobs.id, id));
+}
 
 /**
  * Holds back the most a call could cost before it is made. Refuses if that would pass a limit,
@@ -100,4 +148,20 @@ export async function reserve(given: {
       await db.update(aiUse).set({ ...result, finished: true }).where(eq(aiUse.id, id));
     },
   };
+}
+
+/**
+ * Part of the daily tidy: closes requests that were cut off, such as by a restart, so nobody is left
+ * waiting, and lets go of unfinished screens.
+ */
+export async function tidyJobs() {
+  const db = await database();
+  const tooOld = sql`now() - make_interval(secs => ${limits().aiRequestSeconds * 2})`;
+  const closed = await db
+    .update(jobs)
+    .set({ state: "failed", message: "This was cut off before it finished. Ask again to try once more.", changedAt: new Date() })
+    .where(and(inArray(jobs.state, ACTIVE), lt(jobs.createdAt, tooOld)))
+    .returning({ id: jobs.id });
+  await db.update(jobs).set({ draft: null }).where(and(isNotNull(jobs.draft), notInArray(jobs.state, ACTIVE)));
+  return { closed: closed.length };
 }

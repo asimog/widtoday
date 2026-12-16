@@ -14,6 +14,8 @@ export type Tool<
   kind: "read" | "save";
   /** `screen` tools run from a screen, through Query and Mutation. `agent` tools run while the AI works. */
   usedBy: "screen" | "agent";
+  /** It makes a new thing and returns its id. Cleared away if the request then fails. */
+  makes?: boolean;
   input: Input;
   output: Output;
 };
@@ -23,9 +25,14 @@ export const defineTool = <Input extends z.ZodObject, Output extends z.ZodObject
 ) => tool;
 
 export const shareWith = z
-  .array(z.object({ person: z.uuid().describe("the person's id"), can: z.enum(["see", "add"]) }))
+  .array(
+    z.object({
+      person: z.union([z.uuid(), z.literal("everyone")]).describe("the person's id, or everyone for the whole household"),
+      can: z.enum(["see", "add", "change"]),
+    }),
+  )
   .optional()
-  .describe('people the request names. "add" lets them add and change things, "see" only look');
+  .describe('Leave this out unless the request itself says to share. Then only the people it names. "see" only looks, "add" also adds and ticks things, "change" also changes how the module works');
 
 /** What a save gives back to a screen. */
 export const saved = z.object({ id: z.uuid() });

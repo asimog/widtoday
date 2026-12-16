@@ -3,7 +3,7 @@ import { limits } from "@/config/limits";
 import { namesOf } from "@/server/people";
 import { RUNS_HOUSEHOLD } from "@/server/people/manage";
 import { record } from "./activity";
-import { guarded } from "./guard";
+import { EVERYONE, guarded } from "./guard";
 import { NotFound, NotValid } from "./refusals";
 import { setRule } from "./settings";
 import { approvals, personRules } from "./tables";
@@ -21,13 +21,13 @@ export const waitingForYes = guarded(
         and(eq(approvals.householdId, person.household.id), isNull(approvals.answer), ne(approvals.personId, person.id)),
       )
       .orderBy(asc(approvals.createdAt));
-    const names = await namesOf(db, found.flatMap((each) => [each.personId, ...each.affects]));
+    const names = await namesOf(db, found.flatMap((each) => [each.personId, ...each.affects.filter((id) => id !== EVERYONE)]));
     return found.map((each) => ({
       id: each.id,
       who: names.get(each.personId) ?? "",
       what: each.what,
       request: each.request,
-      affects: each.affects.map((id) => names.get(id) ?? "").filter(Boolean),
+      affects: each.affects.includes(EVERYONE) ? ["the whole family"] : each.affects.map((id) => names.get(id) ?? "").filter(Boolean),
     }));
   },
 );

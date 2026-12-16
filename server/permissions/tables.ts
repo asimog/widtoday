@@ -12,6 +12,8 @@ export const things = pgTable(
     householdId: uuid("household_id").notNull().references(() => households.id),
     kind: text().notNull(),
     ownerId: uuid("owner_id").notNull().references(() => people.id),
+    /** What the whole household may do with it, people who join later included. */
+    everyone: text({ enum: ["see", "add", "change"] }),
     /** Goes up each time who it is shared with changes. */
     sharingVersion: integer("sharing_version").notNull().default(1),
     deletedAt: when("deleted_at"),
@@ -25,7 +27,7 @@ export const shares = pgTable(
   {
     thingId: uuid("thing_id").notNull().references(() => things.id),
     personId: uuid("person_id").notNull().references(() => people.id),
-    access: text({ enum: ["see", "add"] }).notNull(),
+    access: text({ enum: ["see", "add", "change"] }).notNull(),
     sharedBy: uuid("shared_by").notNull().references(() => people.id),
     createdAt: when("created_at").notNull().defaultNow(),
   },

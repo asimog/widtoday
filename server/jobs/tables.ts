@@ -16,6 +16,10 @@ export const jobs = pgTable(
     state: text({ enum: ["waiting", "working", "checking", "saved", "failed", "cancelled"] }).notNull().default("waiting"),
     /** What to tell the person when it fails. */
     message: text(),
+    /** Exactly what went wrong, or what was put right on the way. */
+    details: jsonb().$type<string[]>().notNull().default([]),
+    /** The new screen so far, for a page that was closed and opened again. */
+    draft: text(),
     createdAt: when("created_at").notNull().defaultNow(),
     changedAt: when("changed_at").notNull().defaultNow(),
   },

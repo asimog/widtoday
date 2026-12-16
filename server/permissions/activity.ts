@@ -11,6 +11,8 @@ export type Recorded =
   | "signed_out_device"
   | "shared"
   | "added_to_home"
+  | "put_away"
+  | "brought_back"
   | "changed_feature"
   | "agreed"
   | "refused";

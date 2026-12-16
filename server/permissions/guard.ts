@@ -1,14 +1,18 @@
 import { createHash } from "node:crypto";
-import { and, eq, gt, inArray, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { features } from "@/config/features";
+import { features, startsOn } from "@/config/features";
 import { householdPeople, personOf, type Person, type Role, type Session } from "@/server/people";
 import { database, type Database } from "@/server/platform/database";
 import { AskFirst, NotFound, NotValid, OutOfDate, SignedOut } from "./refusals";
 import { record } from "./activity";
 import { approvals, featureRules, personRules, savedRequests, shares, things } from "./tables";
 
-export type Access = "see" | "add" | "own";
+/** See it, add to it as well, or change how it works too. */
+export type ShareAccess = "see" | "add" | "change";
+export type Access = ShareAccess | "own";
+/** Used in place of a person's id to mean the whole household. */
+export const EVERYONE = "everyone";
 
 export type Action<Input> = {
   name: string;
@@ -53,7 +57,12 @@ export type Call = {
   asked?: { request: string; jobId: string };
 };
 
-const enough: Record<Access, ("see" | "add")[]> = { see: ["see", "add"], add: ["add"], own: [] };
+const enough: Record<Access, ShareAccess[]> = {
+  see: ["see", "add", "change"],
+  add: ["add", "change"],
+  change: ["change"],
+  own: [],
+};
 
 function usableBy(db: Database, person: Person, access: Access) {
   const shared = db
@@ -69,7 +78,7 @@ function usableBy(db: Database, person: Person, access: Access) {
         isNull(things.deletedAt),
         access === "own"
           ? eq(things.ownerId, person.id)
-          : or(eq(things.ownerId, person.id), inArray(things.id, shared)),
+          : or(eq(things.ownerId, person.id), inArray(things.everyone, enough[access]), inArray(things.id, shared)),
       ),
     );
 }
@@ -100,9 +109,11 @@ export async function featuresFor(db: Database, person: Person) {
     .map((feature) => {
       const all = rules.find((rule) => rule.feature === feature.id && !rule.personId)?.answer;
       const own = rules.find((rule) => rule.feature === feature.id && rule.personId)?.answer;
-      // Off for the household is off for everyone. Otherwise what was chosen for the person wins.
-      const answer: Answer = feature.always ? "on" : all === "off" ? "off" : (own ?? all ?? "on");
-      return { ...feature, answer };
+      // Off for the household is off for everyone. Otherwise what was chosen for the person wins. A
+      // choice for everyone doesn't turn on what children start without: that is chosen for each child.
+      const chosen = all === "off" ? "off" : (own ?? (startsOn(feature, person.role) ? all : undefined));
+      const answer: Answer = feature.group === "core" ? "on" : (chosen ?? (startsOn(feature, person.role) ? "on" : "off"));
+      return { ...feature, answer, chosen: chosen !== undefined };
     });
 }
 
@@ -136,7 +147,13 @@ async function check<Input>(db: Database, person: Person, action: Action<Input>,
 
   // 3. The feature is on. What was already made with it can still be opened.
   const feature = (await featuresFor(db, person)).find((each) => each.id === action.feature);
-  if (!feature || (feature.answer === "off" && action.kind === "save")) throw new NotFound();
+  if (!feature) throw new NotFound();
+  if (feature.answer === "off" && action.kind === "save") {
+    // A child who simply doesn't start with this can still use what someone gave or shared with them,
+    // such as ticking off a chore. Turning it off for them stops that too.
+    const given = !feature.chosen && action.touches && !action.begins;
+    if (!given) throw new NotFound();
+  }
 
   // 4. No rule set for them says no
   const [rule] = await db
@@ -258,15 +275,16 @@ export type Guarded<Input, Output> = ReturnType<typeof guarded<Input, Output>>;
 export async function createThing(
   { db, person }: Context,
   kind: string,
-  shareWith: { person: string; can: "see" | "add" }[] = [],
+  shareWith: { person: string; can: ShareAccess }[] = [],
   ownerId = person.id,
 ) {
+  const everyone = shareWith.find((share) => share.person === EVERYONE)?.can ?? null;
   const [thing] = await db
     .insert(things)
-    .values({ householdId: person.household.id, kind, ownerId })
+    .values({ householdId: person.household.id, kind, ownerId, everyone })
     .returning({ id: things.id });
   const others = [...new Map(shareWith.map((share) => [share.person, share])).values()].filter(
-    (share) => share.person !== person.id,
+    (share) => share.person !== person.id && share.person !== EVERYONE,
   );
   if (others.length) {
     const known = new Set((await householdPeople(db, person.household.id)).map((each) => each.id));
@@ -281,13 +299,32 @@ export async function createThing(
     );
     for (const share of others) await record({ db, person }, "shared", { kind, thingId: thing!.id, personId: share.person });
   }
+  if (everyone) await record({ db, person }, "shared", { kind, thingId: thing!.id });
   return thing!.id;
 }
 
-/** Who a thing is shared with. Only its owner is told. */
-export async function sharedWith({ db, person }: Pick<Context, "db" | "person">, id: string) {
-  if (!(await hasAccess(db, person, id, "own"))) return [];
-  return db.select({ person: shares.personId, can: shares.access }).from(shares).where(eq(shares.thingId, id));
+/** The people a thing reaches besides its owner. Only its owner is told. */
+export async function sharedWith({ db, person }: Pick<Context, "db" | "person">, id: string): Promise<string[]> {
+  const [thing] = await db.select({ everyone: things.everyone }).from(things).where(and(eq(things.id, id), eq(things.ownerId, person.id)));
+  if (!thing) return [];
+  const people = thing.everyone
+    ? (await householdPeople(db, person.household.id)).map((each) => each.id)
+    : (await db.select({ id: shares.personId }).from(shares).where(eq(shares.thingId, id))).map((each) => each.id);
+  return people.filter((each) => each !== person.id);
+}
+
+/** Lets someone in, if they can't already get in. Used when a task is given to them. */
+export async function shareIfNeeded({ db, person }: Context, thingId: string, personId: string, access: ShareAccess) {
+  const [thing] = await db.select().from(things).where(eq(things.id, thingId)).for("update");
+  if (!thing || thing.ownerId === personId || thing.everyone) return;
+  const [added] = await db
+    .insert(shares)
+    .values({ thingId, personId, access, sharedBy: person.id })
+    .onConflictDoNothing()
+    .returning({ id: shares.thingId });
+  if (!added) return;
+  await db.update(things).set({ sharingVersion: thing.sharingVersion + 1 }).where(eq(things.id, thingId));
+  await record({ db, person }, "shared", { kind: thing.kind, thingId, personId });
 }
 
 /** Puts away something its owner has just made and nobody has used, such as after a failed request. */
@@ -303,3 +340,12 @@ export const discard = guarded(
     return { id };
   },
 );
+
+/** Part of the daily tidy: answers to old button presses, which nobody will send again. */
+export async function tidyRequests() {
+  const gone = await (await database())
+    .delete(savedRequests)
+    .where(lt(savedRequests.createdAt, sql`now() - interval '2 days'`))
+    .returning({ key: savedRequests.key });
+  return { removed: gone.length };
+}

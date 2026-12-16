@@ -3,9 +3,9 @@ import { limits } from "@/config/limits";
 import type { Database } from "@/server/platform/database";
 import { createThing, guarded } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
+import type { Share } from "@/server/permissions/sharing";
+import { index } from "@/server/search/entries";
 import { listItems, lists } from "./tables";
-
-type Share = { person: string; can: "see" | "add" };
 
 const listOfItem = async (id: string, db: Database) => {
   const [item] = await db
@@ -46,6 +46,7 @@ export const createList = guarded(
     const name = nameFrom(input.name);
     const id = await createThing(context, "list", input.share_with);
     await context.db.insert(lists).values({ id, name });
+    await index(context, { id, kind: "list", title: input.name.trim() });
     return { id, name };
   },
 );

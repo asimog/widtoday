@@ -9,6 +9,7 @@ export const createListTool = defineTool({
   feature,
   kind: "save",
   usedBy: "agent",
+  makes: true,
   input: z.object({ name: z.string().min(1).max(80), share_with: shareWith }),
   output: z.object({ id: z.uuid(), name: z.string() }),
 });

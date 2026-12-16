@@ -3,25 +3,11 @@ import { limits } from "@/config/limits";
 import type { Database } from "@/server/platform/database";
 import { createThing, guarded } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
-import { BUILT_IN_FIELDS, readValue, startOf, type Period, type TrackerField, type TrackerValue } from "@/shared/trackers";
+import type { Share } from "@/server/permissions/sharing";
+import { index } from "@/server/search/entries";
+import { dayInWords, startOf, todayIn, type Period } from "@/shared/days";
+import { BUILT_IN_FIELDS, readValue, type TrackerField, type TrackerValue } from "@/shared/trackers";
 import { trackerEntries, trackers } from "./tables";
-
-/** Today where the household lives. */
-const today = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
-
-/** A date the way people say it: Today, Yesterday, 3 Dec, or 3 Dec 2025. */
-function dayInWords(date: string, now: string) {
-  const at = (text: string) => Date.parse(`${text}T00:00:00Z`);
-  const ago = (at(now) - at(date)) / 86_400_000;
-  if (ago === 0) return "Today";
-  if (ago === 1) return "Yesterday";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    ...(date.slice(0, 4) === now.slice(0, 4) ? {} : { year: "numeric" }),
-  }).format(at(date));
-}
 
 export const myTrackers = guarded(
   { name: "see_trackers", feature: "trackers", kind: "read" },
@@ -37,7 +23,7 @@ export const myTrackers = guarded(
 type NewTracker = {
   name: string;
   fields: TrackerField[];
-  share_with?: { person: string; can: "see" | "add" }[];
+  share_with?: Share[];
 };
 
 export const createTracker = guarded(
@@ -59,6 +45,7 @@ export const createTracker = guarded(
     }
     const id = await createThing(context, "tracker", input.share_with);
     await context.db.insert(trackers).values({ id, name: input.name.trim(), fields });
+    await index(context, { id, kind: "tracker", title: input.name.trim() });
     return { id, name: input.name.trim(), fields };
   },
 );
@@ -77,7 +64,7 @@ export const entriesOfTracker = guarded(
     touches: async (input: { tracker: string; period?: Period }) => ({ id: input.tracker, access: "see" }),
   },
   async ({ db, person }, { tracker, period }) => {
-    const now = today(person.household.timeZone);
+    const now = todayIn(person.household.timeZone);
     const fields = await fieldsOf(db, tracker);
     const entries = await db
       .select()
@@ -132,7 +119,7 @@ export const addEntry = guarded(
       .insert(trackerEntries)
       .values({
         trackerId: input.tracker,
-        date: (date as string | null) ?? today(person.household.timeZone),
+        date: (date as string | null) ?? todayIn(person.household.timeZone),
         values,
         addedBy: person.id,
       })

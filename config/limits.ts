@@ -14,6 +14,8 @@ const amount = z.coerce.number().nonnegative();
 const share = z.coerce.number().gt(0).lte(1);
 const yesNo = z.enum(["true", "false"]).transform((value) => value === "true");
 
+const siteList = z.string().transform((text) => text.split(",").map((site) => site.trim().toLowerCase()).filter(Boolean));
+
 function limit<T>(setting: string, start: T, schema: z.ZodType<T>) {
   return { setting, start, schema };
 }
@@ -26,12 +28,14 @@ const definitions = {
   photoPreviewBytes: limit("PHOTO_PREVIEW_BYTES", 30 * KB, whole),
   photoKeepOriginals: limit("PHOTO_KEEP_ORIGINALS", false, yesNo),
   voiceSeconds: limit("VOICE_SECONDS", 5 * 60, whole),
+  voiceBytes: limit("VOICE_BYTES", 8 * MB, whole),
   documentBytes: limit("DOCUMENT_BYTES", 4 * MB, whole),
   videoSeconds: limit("VIDEO_SECONDS", 20, whole),
   videoBytes: limit("VIDEO_BYTES", 10 * MB, whole),
   householdStorageBytes: limit("HOUSEHOLD_STORAGE_BYTES", 900 * MB, whole),
   personStorageBytes: limit("PERSON_STORAGE_BYTES", 300 * MB, whole),
   storageWarningShare: limit("STORAGE_WARNING_SHARE", 0.8, share),
+  uploadMinutes: limit("UPLOAD_MINUTES", 15, whole),
 
   signInDays: limit("SIGN_IN_DAYS", 90, whole),
   linkHours: limit("LINK_HOURS", 72, whole),
@@ -42,6 +46,15 @@ const definitions = {
   daysToKeepDeleted: limit("DAYS_TO_KEEP_DELETED", 30, whole),
   versionsToKeep: limit("VERSIONS_TO_KEEP", 20, whole),
   storySavedPoints: limit("STORY_SAVED_POINTS", 3, whole),
+  partCharacters: limit("STORY_PART_CHARACTERS", 8000, whole),
+  placeCharacters: limit("PLACE_CHARACTERS", 50_000, whole),
+  memoriesKept: limit("MEMORIES_KEPT", 50, whole),
+
+  webSearchesPerMonth: limit("WEB_SEARCHES_PER_MONTH", 200, whole),
+  pictureSearchesPerMonth: limit("PICTURE_SEARCHES_PER_MONTH", 200, whole),
+  webPageCharacters: limit("WEB_PAGE_CHARACTERS", 1500, whole),
+  /** The only websites a child's search may reach. Empty until the family has chosen some. */
+  childSites: limit<string[]>("CHILD_SITES", [], siteList),
   demoRequestsPerDay: limit("DEMO_REQUESTS_PER_DAY", 30, whole),
 
   aiToolSteps: limit("AI_TOOL_STEPS", 8, whole),

@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { features } from "@/config/features";
+import { features, startsOn } from "@/config/features";
 import { limits } from "@/config/limits";
 import { householdPeople, namesOf } from "@/server/people";
 import { RUNS_HOUSEHOLD } from "@/server/people/manage";
@@ -30,17 +30,24 @@ export const seeFeatures = guarded(
     const rules = await db.select().from(featureRules).where(eq(featureRules.householdId, person.household.id));
     const people = await householdPeople(db, person.household.id);
     return features
-      .filter((each) => !each.always && (!each.onlyFor || each.onlyFor.includes(person.role)))
+      .filter((each) => each.group !== "core" && (!each.onlyFor || each.onlyFor.includes(person.role)))
       .map((each) => {
         const chosen = (personId: string | null) =>
           rules.find((rule) => rule.feature === each.id && rule.personId === personId)?.answer ?? null;
         return {
           id: each.id,
           name: each.name,
+          group: each.group,
           everyone: chosen(null) ?? ("on" as Answer),
           people: people
             .filter((one) => one.role !== "owner" && (!each.onlyFor || each.onlyFor.includes(one.role)))
-            .map((one) => ({ id: one.id, name: one.name, answer: chosen(one.id) })),
+            .map((one) => ({
+              id: one.id,
+              name: one.name,
+              answer: chosen(one.id),
+              // Choices for everyone don't reach a child for things children start without.
+              startsOff: !startsOn(each, one.role),
+            })),
         };
       });
   },
@@ -51,7 +58,7 @@ export const setFeature = guarded(
   async (context, input: { feature: string; person: string | null; answer: Answer | null }) => {
     const { db, person } = context;
     const found = features.find((each) => each.id === input.feature);
-    if (!found || found.always || (found.onlyFor && !found.onlyFor.includes(person.role))) throw new NotFound();
+    if (!found || found.group === "core" || (found.onlyFor && !found.onlyFor.includes(person.role))) throw new NotFound();
     if (input.person) {
       const known = await householdPeople(db, person.household.id);
       const target = known.find((each) => each.id === input.person);

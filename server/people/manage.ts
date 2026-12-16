@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { record } from "@/server/permissions/activity";
 import { guarded, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
-import { lockHousehold, type Role } from "./index";
+import { householdPeople, lockHousehold, type Role } from "./index";
 import { cancelLinks, newCode } from "./join";
 import { people, signIns } from "./tables";
 
@@ -48,6 +48,11 @@ export const everyone = guarded(
       standing: (removedAt ? "removed" : pausedAt ? "paused" : "here") as Standing,
     }));
   },
+);
+
+/** The names of the people in the household, for choosing someone. Everyone may see these. */
+export const listHousehold = guarded({ name: "see_names", feature, kind: "read" }, async ({ db, person }) =>
+  (await householdPeople(db, person.household.id)).map(({ id, name }) => ({ id, name, me: id === person.id })),
 );
 
 /** Adds someone and makes their link. */

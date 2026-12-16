@@ -1,0 +1,212 @@
+import { and, asc, count, desc, eq } from "drizzle-orm";
+import { limits } from "@/config/limits";
+import { begin, checkStory, choicesAt, partOf, take } from "@/server/engines/choices";
+import { createThing, guarded, hasAccess, type Context } from "@/server/permissions/guard";
+import { NotFound, NotValid } from "@/server/permissions/refusals";
+import type { Share } from "@/server/permissions/sharing";
+import { libraryVersion, type CheckedProgram } from "@/server/programs/check";
+import { placeOf, placesIn, putPlace } from "@/server/programs/progress";
+import { index } from "@/server/search/entries";
+import { storyState, type StoryShape, type StoryState, type Theme } from "@/shared/stories";
+import { stories, storyParts } from "./tables";
+
+const feature = "stories";
+const at = (access: "see" | "change") => async (input: { id: string }) => ({ id: input.id, access });
+
+async function storyOf({ db }: Context, id: string, lock = false) {
+  const query = db.select().from(stories).where(eq(stories.id, id));
+  const [story] = lock ? await query.for("update") : await query;
+  if (!story) throw new NotFound();
+  return story;
+}
+
+const mustFinish = (problems: string[]) => {
+  if (problems.length) throw new NotValid(`This story doesn't hold together yet. ${problems.slice(0, 8).join(" ")}`);
+};
+
+/**
+ * Starts a story. A playable one brings its whole shape, and is refused unless every way through it
+ * can reach an ending. The parts are written later, as readers get to them.
+ */
+export const startStory = guarded(
+  {
+    name: "start_story",
+    feature,
+    kind: "save",
+    begins: {
+      what: (input: { title: string; theme: Theme; shape?: StoryShape; share_with?: Share[] }) => `start a story called "${input.title}"`,
+      affects: (input) => (input.share_with ?? []).map((share) => share.person),
+    },
+  },
+  async (context, { title, theme, shape, share_with }) => {
+    const name = title.trim();
+    if (!name) throw new NotValid("Give the story a name first.");
+    if (shape) mustFinish(checkStory(shape));
+    const id = await createThing(context, "story", share_with);
+    await context.db.insert(stories).values({ id, title: name, theme, kind: shape ? "playable" : "told", shape });
+    await index(context, { id, kind: "story", title: name, words: shape?.parts.map((part) => part.outline) });
+    return { id, title: name, kind: shape ? ("playable" as const) : ("told" as const) };
+  },
+);
+
+/**
+ * Changes a story from here on. Nobody's progress is reset, and the new shape is refused if it would
+ * leave anyone who is part-way through with no way to finish.
+ */
+export const changeStory = guarded(
+  {
+    name: "change_story",
+    feature,
+    kind: "save",
+    touches: (input: { id: string; title?: string; theme?: Theme; shape?: StoryShape }) => at("change")(input),
+  },
+  async (context, { id, title, theme, shape }) => {
+    const story = await storyOf(context, id, true);
+    context.expectVersion(id, story.version);
+    if (shape) {
+      if (story.kind !== "playable") throw new NotValid("This story is told, not played. Make a playable one from it instead.");
+      const readers = (await placesIn(context, id)).map((state) => storyState.safeParse(state)).flatMap((each) => (each.success ? [each.data] : []));
+      mustFinish(checkStory(shape, readers));
+    }
+    const version = story.version + 1;
+    const name = title?.trim() || story.title;
+    await context.db
+      .update(stories)
+      .set({ title: name, theme: theme ?? story.theme, shape: shape ?? story.shape, version, changedAt: new Date() })
+      .where(eq(stories.id, id));
+    await index(context, { id, kind: "story", title: name, words: (shape ?? story.shape)?.parts.map((part) => part.outline) });
+    return { id, version };
+  },
+);
+
+/** Keeps a written part. Writing one again replaces its words and never moves a reader. */
+export const writePart = guarded(
+  {
+    name: "write_part",
+    feature,
+    kind: "save",
+    // Anyone who may read it can cause the next part to be written by getting there.
+    touches: (input: { id: string; key: string; narrative: string; scene?: CheckedProgram | null }) => at("see")(input),
+  },
+  async (context, { id, key, narrative, scene }) => {
+    const { db } = context;
+    const story = await storyOf(context, id, true);
+    const words = narrative.trim();
+    if (!words) throw new NotValid("A part needs some words.");
+    if (words.length > limits().partCharacters) throw new NotValid("That part is too long. Tell it in fewer words.");
+    const place = story.shape ? story.shape.parts.findIndex((part) => part.key === key) : Number(key);
+    if (story.shape ? place < 0 : !Number.isInteger(place) || place < 1) throw new NotFound();
+    if (!story.shape) {
+      const [written] = await db.select({ count: count() }).from(storyParts).where(eq(storyParts.storyId, id));
+      if (place > written!.count + 1) throw new NotValid("Parts are written in order.");
+    }
+    const [before] = await db.select().from(storyParts).where(and(eq(storyParts.storyId, id), eq(storyParts.key, key)));
+    // Only someone who may change the story can replace words that are still right for it.
+    if (before?.writtenFor === story.version && !(await hasAccess(db, context.person, id, "change"))) throw new NotFound();
+    const part = { narrative: words, scene: scene ?? null, library: scene ? libraryVersion : null, writtenFor: story.version };
+    await db
+      .insert(storyParts)
+      .values({ storyId: id, key, place, ...part })
+      .onConflictDoUpdate({ target: [storyParts.storyId, storyParts.key], set: part });
+    return { id, key };
+  },
+);
+
+type Reading = { id: string; together?: boolean };
+
+/** Opens a story where this reader left it. `written` is false when the part still has to be written. */
+export const openStory = guarded(
+  { name: "open_story", feature, kind: "read", touches: (input: Reading) => at("see")(input) },
+  async (context, reading) => {
+    const { db } = context;
+    const story = await storyOf(context, reading.id);
+    const place = await placeOf(context, reading);
+    const about = { id: story.id, title: story.title, kind: story.kind, theme: story.theme, version: story.version };
+    const partAt = async (key: string) => {
+      const [part] = await db.select().from(storyParts).where(and(eq(storyParts.storyId, story.id), eq(storyParts.key, key)));
+      return part ? { narrative: part.narrative, scene: part.scene, current: part.writtenFor === story.version } : null;
+    };
+    if (!story.shape) {
+      const page = Number((place?.state as { page?: number } | undefined)?.page ?? 1);
+      const [all] = await db.select({ count: count() }).from(storyParts).where(eq(storyParts.storyId, story.id));
+      const part = await partAt(String(page));
+      return { ...about, key: String(page), written: part !== null, part, parts: all!.count, choices: [], ended: false, has: [], placeVersion: place?.version ?? 0 };
+    }
+    const state = (place?.state as StoryState | undefined) ?? begin(story.shape);
+    const part = await partAt(state.at);
+    return {
+      ...about,
+      key: state.at,
+      outline: partOf(story.shape, state.at)?.outline ?? "",
+      written: part !== null,
+      part,
+      parts: story.shape.parts.length,
+      choices: choicesAt(story.shape, state),
+      ended: partOf(story.shape, state.at)?.ending ?? false,
+      has: state.has.map((item) => story.shape!.items[item] ?? item),
+      placeVersion: place?.version ?? 0,
+    };
+  },
+);
+
+/** Takes a choice. The engine decides what happens, and the reader's place is saved before the next part opens. */
+export const choose = guarded(
+  {
+    name: "take_choice",
+    feature: "household",
+    kind: "save",
+    touches: (input: Reading & { choice: string; placeVersion: number }) => at("see")(input),
+  },
+  async (context, { choice, placeVersion, ...reading }) => {
+    const story = await storyOf(context, reading.id);
+    if (!story.shape) throw new NotFound();
+    const place = await placeOf(context, reading, true);
+    const next = take(story.shape, (place?.state as StoryState | undefined) ?? begin(story.shape), choice);
+    if (!next) throw new NotValid("That isn't something you can do right now.");
+    const { version } = await putPlace(context, reading, next, placeVersion);
+    return { key: next.at, ended: partOf(story.shape, next.at)?.ending ?? false, placeVersion: version };
+  },
+);
+
+/** Turns to a page of a story that is told. */
+export const turnTo = guarded(
+  {
+    name: "turn_page",
+    feature: "household",
+    kind: "save",
+    touches: (input: Reading & { page: number; placeVersion: number }) => at("see")(input),
+  },
+  async (context, { page, placeVersion, ...reading }) => {
+    const story = await storyOf(context, reading.id);
+    const [written] = await context.db.select({ count: count() }).from(storyParts).where(eq(storyParts.storyId, reading.id));
+    if (story.shape || !Number.isInteger(page) || page < 1 || page > written!.count + 1) throw new NotFound();
+    const { version } = await putPlace(context, reading, { page }, placeVersion);
+    return { page, placeVersion: version };
+  },
+);
+
+/** The parts a reader has been through, in order, for retelling or making a book. */
+export const storySoFar = guarded(
+  { name: "see_story_so_far", feature, kind: "read", touches: (input: Reading) => at("see")(input) },
+  async (context, reading) => {
+    const story = await storyOf(context, reading.id);
+    const parts = await context.db.select().from(storyParts).where(eq(storyParts.storyId, reading.id)).orderBy(asc(storyParts.place));
+    if (!story.shape) return parts.map(({ key, narrative }) => ({ key, narrative, chose: null as string | null }));
+    const state = (await placeOf(context, reading))?.state as StoryState | undefined;
+    const steps = [...(state?.path ?? []).map((step) => step.split(".") as [string, string]), [state?.at ?? story.shape.start, ""] as [string, string]];
+    return steps.flatMap(([key, id]) => {
+      const part = parts.find((each) => each.key === key);
+      const chose = partOf(story.shape!, key)?.choices.find((each) => each.id === id)?.label ?? null;
+      return part ? [{ key, narrative: part.narrative, chose }] : [];
+    });
+  },
+);
+
+export const myStories = guarded({ name: "see_stories", feature, kind: "read" }, ({ db, mayUse }) =>
+  db
+    .select({ id: stories.id, title: stories.title, kind: stories.kind, theme: stories.theme })
+    .from(stories)
+    .where(mayUse(stories.id, "see"))
+    .orderBy(desc(stories.changedAt))
+    .limit(limits().itemsPerPage),
+);

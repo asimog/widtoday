@@ -11,6 +11,8 @@ type Source = Record<string, string | undefined>;
 const PROVIDER_NAMES: Record<string, string[]> = {
   // Supabase's marketplace add-on: the pooled address.
   DATABASE_URL: ["POSTGRES_URL"],
+  // Vercel's own name for the key its schedule sends.
+  DAILY_KEY: ["CRON_SECRET"],
 };
 
 /** One setting by our name. An empty value counts as missing. */
@@ -53,6 +55,18 @@ const schema = z.object({
   REPAIR_API_KEY: z.string().optional(),
   /** US dollars for one repair. */
   REPAIR_PRICE: z.coerce.number().nonnegative().optional(),
+  /** Needed when FILES_URL is an address. */
+  FILES_KEY_ID: z.string().optional(),
+  FILES_SECRET: z.string().optional(),
+  FILES_REGION: z.string().default("auto"),
+  /** 32 random bytes in base64, for encrypting documents. Losing it loses the documents. */
+  DATA_KEY: z
+    .base64()
+    .transform((text) => Buffer.from(text, "base64"))
+    .refine((bytes) => bytes.length === 32)
+    .optional(),
+  /** Lets the host's schedule, and nobody else, run the daily tidy. */
+  DAILY_KEY: z.string().min(16).optional(),
   /** Testing only: a folder that keeps every AI answer, to study what failed. */
   AI_RUNS_FOLDER: z.string().optional(),
   SEARCH_BASE_URL: httpAddress.optional(),
@@ -74,6 +88,10 @@ export function parseEnv(source: Source) {
   return {
     databaseUrl: s.DATABASE_URL,
     filesUrl: s.FILES_URL,
+    filesAccess:
+      s.FILES_KEY_ID && s.FILES_SECRET ? { keyId: s.FILES_KEY_ID, secret: s.FILES_SECRET, region: s.FILES_REGION } : null,
+    dataKey: s.DATA_KEY ?? null,
+    dailyKey: s.DAILY_KEY ?? null,
     appAddress: s.APP_ADDRESS.replace(/\/+$/, ""),
     liveUpdates: s.LIVE_UPDATES,
     aiRunsFolder: s.AI_RUNS_FOLDER ?? null,

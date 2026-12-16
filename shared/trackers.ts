@@ -16,20 +16,6 @@ export type TrackerValue = string | number | boolean | null;
 /** Every row already has these, so a tracker can't have fields with the same names. */
 export const BUILT_IN_FIELDS = ["id", "date", "day", "version"];
 
-/** Worked out each time a screen opens, so "this month" is still right next month. */
-export const PERIODS = ["today", "this_week", "this_month", "this_year"] as const;
-export type Period = (typeof PERIODS)[number];
-
-/** The first day of a period, as a date. Weeks start on Monday. */
-export function startOf(period: Period, today: string): string {
-  if (period === "today") return today;
-  if (period === "this_month") return `${today.slice(0, 7)}-01`;
-  if (period === "this_year") return `${today.slice(0, 4)}-01-01`;
-  const day = new Date(`${today}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
-  return day.toISOString().slice(0, 10);
-}
-
 const isDate = (text: string) => z.iso.date().safeParse(text).success;
 
 /** Turns what was typed into the kind of value the field holds. Returns undefined if it can't. */

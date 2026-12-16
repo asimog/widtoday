@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
-import { PERIODS, trackerField } from "@/shared/trackers";
+import { PERIODS } from "@/shared/days";
+import { trackerField } from "@/shared/trackers";
 import { defineTool, saved, shareWith } from "./define";
 
 const feature = "trackers";
@@ -13,6 +14,7 @@ export const createTrackerTool = defineTool({
   feature,
   kind: "save",
   usedBy: "agent",
+  makes: true,
   input: z.object({
     name: z.string().min(1).max(80),
     fields: z.array(trackerField).min(1).max(12),
