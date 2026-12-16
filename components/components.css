@@ -35,4 +35,4 @@
 .wt-amount { font-variant-numeric: tabular-nums; font-weight: 600; }
 :is(.wt-button, .wt-field input, .wt-check input):focus-visible { outline: 3px solid var(--private); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .wt-bar > span { transition: none; } }
-.wt-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0 0; padding: 0.75rem 1rem; border-radius: 0.75rem; background: #fdecea; color: #7a1a14; }
+.wt-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0; padding: 0.75rem 1rem; border-radius: 0.75rem; background: #fdecea; color: #7a1a14; }

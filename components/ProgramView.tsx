@@ -13,6 +13,9 @@ type Props = {
   tools: Tools;
   /** Goes up when the records behind the screen may have changed elsewhere. */
   refresh?: number;
+  /** What was typed and chosen when this screen was last shown. Read once, as it opens. */
+  values?: Record<string, unknown>;
+  onValues?: (values: Record<string, unknown>) => void;
   onAsk?: (request: string) => void;
   onOpenModule?: (id: string) => void;
 };
@@ -31,7 +34,8 @@ function Refresh({ when }: { when: number }) {
 }
 
 /** Shows one saved program. It never fetches or saves by itself; the app gives it its tools. */
-export function ProgramView({ source, streaming = false, currency, tools, refresh = 0, onAsk, onOpenModule }: Props) {
+export function ProgramView({ source, streaming = false, currency, tools, refresh = 0, values, onValues, onAsk, onOpenModule }: Props) {
+  const [startingValues] = useState(values);
   const [problem, setProblem] = useState<"load" | "show" | null>(null);
 
   const onError = (errors: OpenUIError[]) => {
@@ -49,6 +53,8 @@ export function ProgramView({ source, streaming = false, currency, tools, refres
         response={source}
         isStreaming={streaming}
         toolProvider={tools}
+        initialState={startingValues}
+        onStateUpdate={onValues}
         onError={onError}
         onAction={(event) => {
           if (event.type === "continue_conversation") onAsk?.(event.humanFriendlyMessage);

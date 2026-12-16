@@ -21,7 +21,7 @@ export async function askWidToday(body: { request: string; moduleId?: string }, 
       rest = lines.pop()!;
       for (const line of lines) {
         const event = JSON.parse(line) as AskEvent;
-        finished ||= event.type === "saved" || event.type === "failed";
+        finished ||= event.type !== "job" && event.type !== "state" && event.type !== "preview";
         on(event);
       }
     }

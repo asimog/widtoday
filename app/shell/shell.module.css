@@ -15,3 +15,12 @@
 .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .home :focus-visible { outline: 3px solid var(--private); outline-offset: 2px; }
+.top { display: flex; justify-content: flex-end; }
+.top a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--action); font-weight: 600; text-decoration: none; }
+.asks { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; }
+.ask_card { display: grid; gap: 0.75rem; justify-items: start; padding: 1rem 1.25rem; border-inline-start: 6px solid var(--private); border-radius: 1.25rem; background: var(--card); overflow-wrap: anywhere; }
+.ask_card p { margin: 0; }
+.ask_card a { color: var(--action); }
+.ask_card label { display: grid; gap: 0.25rem; width: 100%; font-weight: 600; }
+.ask_card input { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; color: inherit; font: inherit; }
+.ask_card .buttons { justify-content: flex-start; }

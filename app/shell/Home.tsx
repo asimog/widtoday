@@ -1,18 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Renderer } from "@openuidev/react-lang";
 import { ProgramView } from "@/components/ProgramView";
 import { ShowModule } from "@/components/page/components";
 import { library as pageLibrary } from "@/components/page-library";
 import type { HomeView, ModuleView } from "@/shared/programs";
+import Link from "next/link";
 import { askWidToday } from "./ask";
+import { Asks } from "./Asks";
 import { useTools } from "./use-tools";
 import styles from "./shell.module.css";
 
 type Draft = { source: string; saved: ModuleView | null };
 
 export function Home({ home: first }: { home: HomeView }) {
+  const router = useRouter();
   const [home, setHome] = useState(first);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [working, setWorking] = useState<{ moduleId?: string; words: string } | null>(null);
@@ -22,7 +26,16 @@ export function Home({ home: first }: { home: HomeView }) {
   const [request, setRequest] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
-  const tools = useTools(first.tools, (message, outOfDate) => {
+  // After an answer or a yes, the server sends this page's records again.
+  const [seen, setSeen] = useState(first);
+  if (seen !== first) {
+    setSeen(first);
+    setHome(first);
+  }
+  // A new screen moves from its preview onto the page. This keeps what was typed in it.
+  const [typed] = useState(() => new Map<string, Record<string, unknown>>());
+  const [toolNames] = useState(first.tools);
+  const tools = useTools(toolNames, (message, outOfDate) => {
     setNotice(message);
     if (outOfDate) setRefresh((count) => count + 1);
   });
@@ -45,7 +58,7 @@ export function Home({ home: first }: { home: HomeView }) {
       if (event.type === "state" && event.state !== "working") {
         setWorking((now) => now && { ...now, words: "Checking it works…" });
       }
-      if (event.type === "failed") {
+      if (event.type === "failed" || event.type === "asked") {
         setNotice(event.message);
         setDraft((now) => (now?.saved ? now : null));
       }
@@ -61,7 +74,8 @@ export function Home({ home: first }: { home: HomeView }) {
       }
     });
     setWorking(null);
-  }, []);
+    router.refresh();
+  }, [router]);
 
   const openAsk = useCallback((module: ModuleView | null) => {
     setTarget(module);
@@ -94,10 +108,12 @@ export function Home({ home: first }: { home: HomeView }) {
           currency={first.person.currency}
           tools={tools}
           refresh={refresh}
+          values={typed.get(module.id)}
+          onValues={(values) => void typed.set(module.id, values)}
           onAsk={(words) => void start(words)}
           onOpenModule={openModule}
         />
-        {module.mayChange && (
+        {module.mayChange && home.mayMake && (
           <button type="button" className={styles.change} disabled={Boolean(working)} onClick={() => openAsk(module)}>
             Change <span className={styles.hidden}>{module.title}</span>
           </button>
@@ -105,7 +121,7 @@ export function Home({ home: first }: { home: HomeView }) {
         {working?.moduleId === module.id && <p role="status">{working.words}</p>}
       </article>
     ),
-    [first.person.currency, openAsk, openModule, refresh, start, tools, working],
+    [first.person.currency, home.mayMake, openAsk, openModule, refresh, start, tools, typed, working],
   );
 
   const showModule = useMemo(() => {
@@ -118,6 +134,16 @@ export function Home({ home: first }: { home: HomeView }) {
 
   return (
     <main className={styles.home}>
+      <nav className={styles.top}>
+        <Link href="/more">More</Link>
+      </nav>
+      <Asks
+        toAnswer={home.toAnswer}
+        asked={home.asked}
+        newDevices={home.newDevices}
+        working={Boolean(working)}
+        onMake={(words) => void start(words)}
+      />
       {notice && (
         <div className="wt-notice" role="alert">
           <span>{notice}</span>
@@ -151,12 +177,16 @@ export function Home({ home: first }: { home: HomeView }) {
         <Renderer library={pageLibrary} response={home.page} />
       </ShowModule>
       {!home.modules.length && !draft && !working && (
-        <p className={styles.empty}>Nothing here yet. Ask for something, like a grocery list.</p>
+        <p className={styles.empty}>
+          Nothing here yet.{home.mayMake && " Ask for something, like a grocery list."}
+        </p>
       )}
 
-      <button type="button" className={styles.ask} disabled={Boolean(working)} onClick={() => openAsk(null)}>
-        Ask
-      </button>
+      {home.mayMake && (
+        <button type="button" className={styles.ask} disabled={Boolean(working)} onClick={() => openAsk(null)}>
+          Ask
+        </button>
+      )}
 
       <dialog ref={dialog} className={styles.sheet} aria-labelledby="ask-label">
         <form
