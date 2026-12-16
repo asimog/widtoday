@@ -1,0 +1,17 @@
+.home { max-width: 60rem; margin: 0 auto; padding: 1.25rem 1rem 7rem; }
+.card { position: relative; padding: 1.25rem; border-radius: 1.5rem; background: var(--card); box-shadow: 0 1px 3px rgb(20 18 74 / 12%); }
+.from { margin: 0 0 0.5rem; color: var(--private); font-size: 0.875rem; font-weight: 600; }
+.change { min-height: 2.75rem; margin-top: 0.75rem; padding: 0.25rem 0; border: 0; background: none; color: var(--action); font: inherit; font-weight: 600; cursor: pointer; }
+.change:disabled, .ask:disabled { opacity: 0.6; cursor: default; }
+.draft { display: grid; gap: 0.75rem; margin-bottom: 2rem; }
+.draft p { margin: 0; }
+.empty { color: var(--quiet); }
+.ask { position: fixed; inset-inline: 0; bottom: max(1rem, env(safe-area-inset-bottom)); width: 5rem; height: 5rem; margin-inline: auto; border: 4px solid var(--card); border-radius: 50%; background: var(--action); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 4px 14px rgb(20 18 74 / 30%); cursor: pointer; }
+.sheet { width: min(32rem, calc(100% - 2rem)); padding: 1.25rem; border: 0; border-radius: 1.5rem; background: var(--card); color: var(--text); }
+.sheet::backdrop { background: rgb(20 18 74 / 45%); }
+.sheet form { display: grid; gap: 0.75rem; }
+.sheet label { font-size: 1.125rem; font-weight: 700; }
+.sheet textarea { width: 100%; padding: 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; color: inherit; font: inherit; resize: vertical; }
+.buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.home :focus-visible { outline: 3px solid var(--private); outline-offset: 2px; }

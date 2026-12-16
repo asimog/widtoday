@@ -1,0 +1,36 @@
+import { cookies } from "next/headers";
+import { openSession, type Session } from "@/server/people";
+import { database } from "@/server/platform/database";
+import { AskFirst, NotFound, NotValid, OutOfDate, SignedOut } from "@/server/permissions/refusals";
+
+export const SESSION_COOKIE = "widtoday";
+
+/** Who is asking comes only from this cookie, never from what the browser or the AI sends. */
+export async function currentSession(): Promise<Session | null> {
+  const secret = (await cookies()).get(SESSION_COOKIE)?.value;
+  return secret ? openSession(await database(), secret) : null;
+}
+
+/** Runs a route for the signed-in person and turns refusals into answers that reveal nothing. */
+export async function answer(run: (session: Session) => Promise<Response>): Promise<Response> {
+  const reply = (status: number, error: string, more: object = {}) => Response.json({ error, ...more }, { status });
+  try {
+    const session = await currentSession();
+    if (!session) throw new SignedOut();
+    return await run(session);
+  } catch (error) {
+    if (error instanceof SignedOut) return reply(401, "signed_out");
+    if (error instanceof NotFound) return reply(404, "not_found");
+    if (error instanceof AskFirst) return reply(403, "ask_first");
+    if (error instanceof OutOfDate) return reply(409, "out_of_date", { versions: error.current });
+    if (error instanceof NotValid) return reply(400, "not_valid", { message: error.message });
+    console.error("A request failed:", error instanceof Error ? error.name : typeof error);
+    return reply(500, "failed");
+  }
+}
+
+/** Reads a JSON body, or null if it isn't one. Other content types are refused. */
+export async function jsonBody(request: Request): Promise<unknown> {
+  if (!request.headers.get("content-type")?.startsWith("application/json")) return null;
+  return request.json().catch(() => null);
+}
