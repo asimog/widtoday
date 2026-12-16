@@ -22,6 +22,15 @@ export function readSetting(name: string, source: Source = process.env): string 
   return undefined;
 }
 
+/** "input/cached input/output", in US dollars for a million tokens. */
+const price = z
+  .string()
+  .regex(/^\d*\.?\d+\/\d*\.?\d+\/\d*\.?\d+$/)
+  .transform((text) => {
+    const [input, cached, output] = text.split("/").map(Number) as [number, number, number];
+    return { input, cached, output };
+  });
+
 const httpAddress = z.url({ protocol: /^https?$/ });
 
 const schema = z.object({
@@ -34,8 +43,16 @@ const schema = z.object({
   MODEL_API_KEY: z.string().optional(),
   MODEL_STRONG: z.string().optional(),
   MODEL_FAST: z.string().optional(),
+  MODEL_STRONG_PRICE: price.optional(),
+  MODEL_FAST_PRICE: price.optional(),
+  /** How much the model thinks first. Left out, the provider decides. */
+  MODEL_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).optional(),
   REPAIR_BASE_URL: httpAddress.optional(),
   REPAIR_API_KEY: z.string().optional(),
+  /** US dollars for one repair. */
+  REPAIR_PRICE: z.coerce.number().nonnegative().optional(),
+  /** Testing only: a folder that keeps every AI answer, to study what failed. */
+  AI_RUNS_FOLDER: z.string().optional(),
   SEARCH_BASE_URL: httpAddress.optional(),
   SEARCH_API_KEY: z.string().optional(),
 });
@@ -56,19 +73,23 @@ export function parseEnv(source: Source) {
     databaseUrl: s.DATABASE_URL,
     filesUrl: s.FILES_URL,
     liveUpdates: s.LIVE_UPDATES,
+    aiRunsFolder: s.AI_RUNS_FOLDER ?? null,
     // Each service is null until everything it needs is set. The app must work without it.
     models:
       s.MODEL_BASE_URL && s.MODEL_API_KEY && s.MODEL_STRONG
         ? {
             baseUrl: s.MODEL_BASE_URL,
             apiKey: s.MODEL_API_KEY,
-            strong: s.MODEL_STRONG,
-            fast: s.MODEL_FAST ?? s.MODEL_STRONG,
+            strong: { id: s.MODEL_STRONG, price: s.MODEL_STRONG_PRICE },
+            fast: s.MODEL_FAST
+              ? { id: s.MODEL_FAST, price: s.MODEL_FAST_PRICE }
+              : { id: s.MODEL_STRONG, price: s.MODEL_STRONG_PRICE },
+            reasoning: s.MODEL_REASONING,
           }
         : null,
     repair:
       s.REPAIR_BASE_URL && s.REPAIR_API_KEY
-        ? { baseUrl: s.REPAIR_BASE_URL, apiKey: s.REPAIR_API_KEY }
+        ? { baseUrl: s.REPAIR_BASE_URL, apiKey: s.REPAIR_API_KEY, price: s.REPAIR_PRICE }
         : null,
     search:
       s.SEARCH_BASE_URL && s.SEARCH_API_KEY

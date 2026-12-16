@@ -33,13 +33,19 @@ const definitions = {
   personStorageBytes: limit("PERSON_STORAGE_BYTES", 300 * MB, whole),
   storageWarningShare: limit("STORAGE_WARNING_SHARE", 0.8, share),
 
+  signInDays: limit("SIGN_IN_DAYS", 90, whole),
   itemsPerPage: limit("ITEMS_PER_PAGE", 30, whole),
+  // A screen counts and adds up the rows it loads, so it needs them all, within reason.
+  rowsPerQuery: limit("ROWS_PER_QUERY", 500, whole),
   daysToKeepDeleted: limit("DAYS_TO_KEEP_DELETED", 30, whole),
   versionsToKeep: limit("VERSIONS_TO_KEEP", 20, whole),
   storySavedPoints: limit("STORY_SAVED_POINTS", 3, whole),
   demoRequestsPerDay: limit("DEMO_REQUESTS_PER_DAY", 30, whole),
 
   aiToolSteps: limit("AI_TOOL_STEPS", 8, whole),
+  aiRequestSeconds: limit("AI_REQUEST_SECONDS", 240, whole),
+  aiAnswerTokens: limit("AI_ANSWER_TOKENS", 8000, whole),
+  aiRequestCharacters: limit("AI_REQUEST_CHARACTERS", 1000, whole),
   aiMonthlySpend: limit<number | null>("AI_MONTHLY_SPEND_LIMIT", null, amount),
   aiTestSpend: limit<number | null>("AI_TEST_SPEND_LIMIT", null, amount),
   pictureMonthlySpend: limit<number | null>("PICTURE_MONTHLY_SPEND_LIMIT", null, amount),

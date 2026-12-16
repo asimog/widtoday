@@ -29,6 +29,7 @@ describe("folder rules", () => {
     ["another part's tables by a relative path", "server/jobs/a.ts", 'import "../people/tables";'],
     ["server code in a component", "components/basic/a.tsx", 'import "@/server/people";'],
     ["settings in a component", "components/a.tsx", 'import "../config/env";'],
+    ["the full tool list in a component", "components/a.tsx", 'import "@/shared/tools";'],
     ["the agent in shared shapes", "shared/a.ts", 'import "@/agent/run";'],
   ])("refuse %s", async (_, file, code) => {
     expect(await brokenRules(file, code)).toContain("no-restricted-imports");

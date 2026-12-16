@@ -17,6 +17,10 @@ const noServerCode = {
   regex: "^@/(server|agent|config)(/|$)|^(\\.\\./)+(server|agent|config)(/|$)",
   message: "Browser code and shared shapes can't import server code or settings.",
 };
+const noToolList = {
+  regex: "^@/shared/tools(/|$)|/shared/tools(/|$)",
+  message: "The full tool list stays on the server. The browser gets only the names this person may use.",
+};
 
 const restrict = (...patterns) => ({ "no-restricted-imports": ["error", { patterns }] });
 
@@ -24,7 +28,10 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   { files: files(...APP), rules: restrict(noMock, noOtherTables) },
-  { files: files("components", "shared", "app/shell"), rules: restrict(noMock, noOtherTables, noServerCode) },
+  { files: files("shared"), rules: restrict(noMock, noOtherTables, noServerCode) },
+  { files: files("components", "app/shell"), rules: restrict(noMock, noOtherTables, noServerCode, noToolList) },
+  // Foreign keys are the one reason for a table file to name another part's tables.
+  { files: ["server/**/tables.ts"], rules: restrict(noMock) },
   {
     files: files(...APP),
     ignores: ["config/env.ts"],

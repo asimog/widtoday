@@ -2,16 +2,26 @@
   "name": "widtoday",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
+    "generate": "openui generate components/library.ts --spec --out components/generated/module.spec.json --no-interactive && openui generate components/page-library.ts --spec --out components/generated/page.spec.json --no-interactive",
+    "tables": "drizzle-kit generate",
+    "predev": "npm run generate --silent",
     "dev": "next dev",
+    "prebuild": "npm run generate --silent",
     "build": "next build",
     "start": "next start",
     "lint": "eslint --max-warnings 0",
+    "pretypecheck": "npm run generate --silent",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "pretest": "npm run generate --silent",
+    "test": "vitest run",
+    "test:ai": "npm run build --silent && node --env-file=.env.local --import tsx tests/ai/proof.ts",
+    "test:ai:wider": "node --env-file=.env.local --import tsx tests/ai/wider.ts",
+    "test:ai:autofix": "node --env-file=.env.local --import tsx tests/ai/autofix.ts"
   },
   "allowScripts": {
     "@openuidev/lang-core": true,
@@ -35,6 +45,7 @@
   },
   "devDependencies": {
     "@openuidev/cli": "0.6.5",
+    "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
@@ -42,6 +53,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "10.17.0",
     "eslint-config-next": "16.5.2",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

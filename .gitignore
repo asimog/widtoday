@@ -10,6 +10,7 @@
 
 # Generated
 node_modules/
+/components/generated/
 /.next/
 /out/
 /coverage/

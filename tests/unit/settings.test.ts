@@ -8,6 +8,7 @@ describe("settings", () => {
       databaseUrl: ".data/db",
       filesUrl: ".data/files",
       liveUpdates: "off",
+      aiRunsFolder: null,
       models: null,
       repair: null,
       search: null,
@@ -21,12 +22,22 @@ describe("settings", () => {
 
   it("uses the strong model when no fast one is named", () => {
     const given = { MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "k" };
-    expect(parseEnv(given).models).toMatchObject({ strong: "big", fast: "big" });
+    expect(parseEnv(given).models).toMatchObject({ strong: { id: "big" }, fast: { id: "big" } });
   });
 
   it("uses a host's own database name only when ours is missing", () => {
     expect(readSetting("DATABASE_URL", { POSTGRES_URL: "postgres://host" })).toBe("postgres://host");
     expect(readSetting("DATABASE_URL", { POSTGRES_URL: "postgres://host", DATABASE_URL: "ours" })).toBe("ours");
+  });
+
+  it("reads prices as dollars for a million tokens", () => {
+    const given = { MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "k" };
+    expect(parseEnv({ ...given, MODEL_STRONG_PRICE: "0.30/0.006/1.20" }).models?.strong.price).toEqual({
+      input: 0.3,
+      cached: 0.006,
+      output: 1.2,
+    });
+    expect(() => parseEnv({ ...given, MODEL_STRONG_PRICE: "cheap" })).toThrow(/MODEL_STRONG_PRICE/);
   });
 
   it("names a wrong setting without showing its value", () => {
