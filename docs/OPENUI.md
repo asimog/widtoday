@@ -1,0 +1,297 @@
+# WidToday: how we use OpenUI Lang
+
+## The idea in one minute
+
+We define React components once. The AI combines them by writing a short program in OpenUI Lang. OpenUI's `<Renderer />` reads the program and shows our components. After that the screen runs by itself: values change, data loads and saves happen without the AI.
+
+The AI describes **what** it wants. Our code does the hard part: layout, animation, cameras, lighting, formulas, permissions.
+
+The AI never writes JavaScript, React, HTML, CSS or SQL.
+
+## Versions
+
+| Package | Version |
+|---|---|
+| `@openuidev/react-lang`, `@openuidev/lang-core` | 1.3.0 |
+| `react`, `react-dom` | 19.3.1 |
+| `zod` | 4 (import from `zod/v4`) |
+
+Check the installed types before relying on any API. We use the plain `<Renderer />`. We don't use OpenUI's ready-made chat screen.
+
+## The language
+
+This is the whole of OpenUI Lang 1.0. Teach and use all of it. A screen that only lays things out wastes the language. The installed OpenUI skill, `.claude/skills/openui/references/openui-lang.md`, is the longer reference.
+
+Every example below was run through the real parser and Renderer, with test tools standing in for our server.
+
+### Writing a program
+
+- One statement per line: `name = expression`. A statement can run over several lines inside open brackets.
+- `root` comes first, so the shape of the screen appears before its contents. Names can be used before they are defined.
+- Arguments go by position, in the order the component declares them. Optional ones at the end can be left out; `null` skips one in the middle.
+- A list needs `[...]`, even for one thing. `//` and `#` start comments. If a name is defined twice, the last one wins.
+- Values are text, numbers, `true`, `false`, `null`, lists and `{objects}`.
+- Operators: `+ - * / %`, `== != > < >= <=`, `&& || !`, and `condition ? a : b`. `+` joins text.
+- `row.name` takes one field, `list[0]` one item, `list.length` the length. `rows.amount` on a list takes `amount` from every row.
+
+### Values, loading and saving
+
+| Feature | What it does |
+|---|---|
+| `$name = value` | A value that changes on screen. Passing it to a control joins them both ways |
+| `Query(tool, args, default, seconds?)` | Loads data once the answer has finished arriving. Runs again when a `$variable` in `args` changes. Shows `default` until then. Don't use `seconds` |
+| `Mutation(tool, args)` | Saves data, only when an action runs it. Read `.status` (`idle`, `loading`, `success`, `error`), `.data` and `.error` from it |
+
+`Query` and `Mutation` must each be a whole statement, never inside a component.
+
+### Functions
+
+| Group | Functions |
+|---|---|
+| Totals | `@Count @Sum @Avg @Min @Max @First @Last` |
+| Lists | `@Filter(list, field, op, value)` with `== != > < >= <= contains`; `@Sort(list, field, "desc"?)`; `@Each(list, "i", component)` |
+| Numbers | `@Round(n, decimals?) @Abs @Floor @Ceil` |
+| Our own | Made with `defineFunction`, such as `@Money(amount)`. They only calculate: no loading, saving or clock |
+
+`contains` cares about capitals: "po" does not find "Poha". A search tool on our server is better for people typing.
+
+### Actions
+
+One action can stand alone. Several go in `Action([...])`, run in order, and stop if a save fails.
+
+| Action | What it does |
+|---|---|
+| `@Run(name)` | Runs a save, or loads a query again |
+| `@Set($name, value)`, `@Reset($a, $b)` | Changes values, or puts them back to how they started |
+| `@ToAssistant("...", context?)` | Starts a new request to WidToday. `context` can carry an id |
+| `@OpenUrl("...")` | Only sends an event; our code decides what to do |
+| Our own | Made with `defineAction`, such as opening a module or making a story choice. They arrive in `onAction` |
+
+### Examples
+
+**Add, tick, count and report a failed save**
+
+```text
+root = Panel("Groceries", [box, addBtn, problem, empty, rows])
+$new = ""
+$id = ""
+items = Query("list_items", {list: "grocery"}, {rows: []})
+save = Mutation("add_item", {list: "grocery", name: $new})
+tick = Mutation("toggle_item", {id: $id})
+box = TextBox("Add an item", $new)
+addBtn = Button("Add", Action([@Run(save), @Run(items), @Reset($new)]))
+problem = save.status == "error" ? Text("That wasn't saved. Try again.", "bad") : null
+empty = @Count(items.rows) == 0 ? Text("Nothing to buy yet.") : null
+rows = @Each(items.rows, "i", CheckItem(i.name, i.done, Action([@Set($id, i.id), @Run(tick), @Run(items)])))
+```
+
+**Change it.** "Add a box showing how many are left" needs two lines. Everything else stays as it was:
+
+```text
+root = Panel("Groceries", [left, box, addBtn, problem, empty, rows])
+left = Stat("Left to buy", @Count(@Filter(items.rows, "done", "==", false)))
+```
+
+**What if: a control that reloads data and drives every number**
+
+```text
+root = Panel("What if our rent changes?", [rentSlider, spent, left, chart])
+$rent = 22000
+budget = Query("monthly_budget", {rent: $rent}, {income: 0, rows: []})
+total = @Sum(budget.rows.amount)
+remaining = budget.income - total
+rentSlider = Slider("Monthly rent", $rent, 10000, 50000, 1000)
+spent = Stat("Total spending", @Money(total))
+left = Stat("Left over", @Money(remaining), remaining < 10000 ? "bad" : "good")
+chart = BarChart("Where the money goes", budget.rows.name, budget.rows.amount)
+```
+
+**A tracker whose fields are data**
+
+```text
+root = Panel("Watering the plants", [last, plantBox, amountBox, saveBtn, chart, history])
+$plant = ""
+$amount = ""
+log = Query("tracker_entries", {tracker: "plants"}, {rows: []})
+save = Mutation("add_tracker_entry", {tracker: "plants", values: {plant: $plant, amount: $amount}})
+sorted = @Sort(log.rows, "date", "desc")
+newest = @First(sorted)
+last = Text(@Count(log.rows) > 0 ? "Last watered: " + newest.plant + " on " + newest.date : "Nothing watered yet.")
+plantBox = TextBox("Which plant?", $plant)
+amountBox = TextBox("How much?", $amount)
+saveBtn = Button(save.status == "loading" ? "Saving..." : "Watered it", Action([@Run(save), @Run(log), @Reset($plant, $amount)]))
+chart = BarChart("How much", sorted.plant, sorted.amount)
+history = @Each(sorted, "e", Text(e.date + ": " + e.plant))
+```
+
+**Search and sort without loading again**
+
+```text
+root = Panel("Find a recipe", [box, countText, orderBtn, rows])
+$find = ""
+$order = "asc"
+recipes = Query("list_items", {list: "recipes"}, {rows: []})
+found = @Filter(recipes.rows, "name", "contains", $find)
+ordered = @Sort(found, "name", $order)
+box = TextBox("Search", $find)
+countText = Text(@Count(found) + " of " + @Count(recipes.rows))
+orderBtn = Button($order == "asc" ? "Z to A" : "A to Z", @Set($order, $order == "asc" ? "desc" : "asc"))
+rows = @Each(ordered, "r", Text(r.name))
+```
+
+**Choose one thing and see its details, ask for more, open another module**
+
+```text
+root = Panel("Family", [choices, about, chores, moreBtn, openBtn])
+$who = ""
+people = Query("list_people", {}, {rows: []})
+tasks = Query("list_tasks", {person: $who}, {rows: []})
+choices = @Each(people.rows, "p", Button(p.name, @Set($who, p.id)))
+chosen = @First(@Filter(people.rows, "id", "==", $who))
+about = $who == "" ? Text("Choose someone.") : Text(chosen.name + " has " + @Count(tasks.rows) + " chores")
+chores = $who == "" ? null : @Each(tasks.rows, "t", Text(t.name, t.late ? "bad" : "normal"))
+moreBtn = Button("Suggest one more chore", @ToAssistant("Suggest a chore", {person: $who}))
+openBtn = Button("Open groceries", @OpenModule("groceries"))
+```
+
+Component, tool, function and action names here are examples until each list is agreed.
+
+## Pages and modules are separate programs
+
+A page only arranges modules:
+
+```text
+root = Page("Emma's home", [birthdays, groceries, chores])
+birthdays = Module("birthdays", "wide")
+groceries = Module("groceries", "small")
+chores = Module("chores")
+```
+
+`Module` shows the saved program with that name in its own `<Renderer />`. So changing one module can't break another, and one module can sit on several people's pages.
+
+`Page` must give each module a React key made from the module's name. Without it, adding a module rebuilds the others and loses half-typed text.
+
+Every container must do the same for its children. OpenUI numbers children by position, so adding one at the top rebuilds all those below it: typed text survives, but the cursor and the phone keyboard are lost. Use the child's `componentId` as the key, plus a count, because every row of one `@Each` has the same id.
+
+## Stories
+
+Stories are not written in OpenUI Lang. A story part has two pieces:
+
+1. **Story data:** the narrative and, for a playable story, the choices and what each one changes. It is ordinary structured data.
+2. **An optional scene** in OpenUI Lang.
+
+For a playable story, the AI sends the story data first through a tool. Our choice engine checks it and saves it. Then the AI writes the scene, which refers to the choices by their ids. Pressing a choice calls our custom action, and the engine decides what happens.
+
+For a simple part, one reply can hold narrative followed by a fenced `openui-lang` block. The parser reads only the block.
+
+## Defining a component
+
+```tsx
+const Stat = defineComponent({
+  name: "Stat",
+  description: "One important value with a label.",
+  props: z.object({
+    label: z.string(),
+    value: z.union([z.string(), z.number()]),
+    tone: z.enum(["normal", "good", "bad"]).optional(),
+  }),
+  component: ({ props }) => /* React */,
+});
+```
+
+- The order of the props is the order the AI writes them. Put the most important first and optional ones last.
+- Keep props simple: text, numbers, yes or no, short lists, a fixed set of words.
+- A prop that a control can change uses `reactive(...)`, read with `useStateField(name, props.value)`.
+- A prop that does something when pressed uses `action()`, run with `useTriggerAction()`.
+- **Never reorder or remove a prop once programs are saved.** A saved program has positions, not names. Add new props at the end, and give a new required one a default.
+- A container accepts children with `z.array(Child.ref)` and shows them with `renderNode(props.children)`.
+
+## Easy mistakes
+
+| Mistake | Correct |
+|---|---|
+| `toolProvider={{ invoke }}` | A map of tool name to function, or an MCP client. Otherwise the screen silently shows default data |
+| `componentGroups` as an object | A list of `{ name, components, notes }`. Groups only organise the prompt; they don't limit the AI |
+| `root: Page` | `root: "Page"` |
+| `bindSource()` used as a ref | It returns attributes to spread |
+| `RendererContent` | `Renderer.Content` |
+| `library.extend({ components: [...] })` | `library.extend({ components: { add: [...] } })` |
+
+## The prompt
+
+`openui generate <library file> --spec` writes the component library to a file the server can read without React. Run it before `dev`, `build` and tests, so the prompt always matches the code. The server then builds the prompt for each request with `generateSystemPrompt`. Turn on `toolCalls`, `bindings`, `editMode` and `inlineMode`, pass the tools this job may use, and give `toolExamples` that cover the language, not one pattern.
+
+Don't use `cloud: true` to make screens. It drops queries, saves, `$variables` and edits. Autofix is the one place that needs it.
+
+**inlineMode** is on everywhere, as the owner decided. It lets the AI write text around a fenced `openui-lang` block. The server keeps only the block and drops the text before it reaches anyone, except the narrative of a story. OpenUI's own inlineMode wording also tells the AI to answer a question with text and no code, so our rules must say the opposite, and an answer with no block fails.
+
+We add only a few lines:
+
+```text
+You are the WidToday household agent. Answer every request with a working screen.
+- Always include one openui-lang block. Answer a question with a screen, never with text alone.
+- Write root first, then one statement per line.
+- Keep anything the person may want to try in a $variable, and give them a control for it.
+- Use the @ functions and tools for numbers and facts. Never work them out yourself.
+- Use 2D unless seeing it move in space helps.
+- If a similar module already exists, change that one.
+```
+
+Each job also gets a smaller set of components and a short **recipe**: what this kind of thing is for, which records it uses, who may use it, and one good example. A recipe improves common requests. The AI can still make something that has no recipe.
+
+The prompt is part of the product. Limits that matter belong in every prompt that needs them, or better, in the component.
+
+## Checking what the AI wrote
+
+After the last line arrives, the server checks the program. It is good only if all of these are true:
+
+- `meta.errors` is empty
+- `meta.unresolved` is empty
+- `meta.orphaned` is empty
+- `meta.incomplete` is false, and there is a root
+
+Then our own checks:
+
+- every component is inside something that can hold it, because OpenUI doesn't check this
+- every tool it calls is one this person may use
+- it has something to do or look at, not only a paragraph
+- no outside web addresses
+- for someone who isn't the Owner or OwnerDelegate, no tool or word that belongs to private planning
+- in planning screens, no claim that something is a valid or binding will
+
+A screen can also fail quietly: if a tool isn't found, `Query` keeps showing its default value. Always pass `onError`, and treat a missing tool as a failure.
+
+Give the parser the root name as well: `createParser(spec.schema, spec.root)`.
+
+If it fails: send it once to Thesys Autofix, with the same library, using the helper in `@openuidev/server`. It returns the whole program, not a patch, so join a change first and compare every untouched line afterwards. If it still fails, keep the last working version and tell the person.
+
+## Changing a screen
+
+- Ask the AI for only the changed lines, and join them with `mergeStatements(old, patch)`.
+- Join after the patch has finished arriving, never during.
+- Lines no longer connected to `root` are dropped. `$variables` stay.
+- Everything not mentioned in the change must stay exactly the same, character for character. Compare before and after, and reject a change that rewrites more than was asked.
+- Keep names stable. A component that keeps its name and place keeps its state; a rewritten page rebuilds everything.
+
+## Life of a component
+
+Appears as its line arrives, waits for its data, is live, updates, is removed. At each step:
+
+- **Arriving:** children may still be missing. Show what's there.
+- **Waiting:** values may be empty for a moment. Never assume a list or number exists.
+- **Live:** react at once to `$variables`.
+- **Updating:** animate what changed, and keep focus and typed text.
+- **Removed:** release timers, sounds and 3D resources.
+
+## Saving a screen
+
+Catch on-screen values with `onStateUpdate` and give them back with `initialState`. A saved program without its `end` marker was cut off, so treat it as unfinished.
+
+Store the program and its on-screen values together with `buildMessage`, and read them with `parseMessage`. Record the library version with it. Family records are never stored inside a program.
+
+## What we have seen
+
+- A fresh AI given only the generated prompt and one question wrote a 2D and 3D planets screen that worked first time. That was one question on one strong model.
+- On 16 December 2026 the examples above, the two-line change, a failed save, and typed text surviving a change all passed with the installed 1.3.0 packages, in a simulated browser. They were written by hand, so this says nothing yet about how well an AI writes them.
+- Nested modules, shared lists that differ per person, adding, reordering and removing modules all worked with the real renderer, using hand-written programs.
+- A screen can have zero errors and still look wrong. Look at screens; don't only check for errors.

@@ -1,0 +1,24 @@
+# Keys and settings for one computer
+.env*
+!.env.example
+
+# Local database, files and AI test results
+/.data/
+
+# Replaced docs. Kept on disk, never read
+/archive/
+
+# Generated
+node_modules/
+/.next/
+/out/
+/coverage/
+/test-results/
+/playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+
+# One person's editor and agent settings
+.claude/settings.local.json
+.DS_Store
+*.log
