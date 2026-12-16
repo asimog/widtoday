@@ -6,10 +6,11 @@ import { Renderer } from "@openuidev/react-lang";
 import { ProgramView } from "@/components/ProgramView";
 import { ShowModule } from "@/components/page/components";
 import { library as pageLibrary } from "@/components/page-library";
-import type { HomeView, ModuleView } from "@/shared/programs";
+import type { AskEvent, HomeView, ModuleView } from "@/shared/programs";
 import Link from "next/link";
-import { askWidToday } from "./ask";
+import { askWidToday, stopRequest } from "./ask";
 import { Asks } from "./Asks";
+import { appAction } from "./app-action";
 import { useTools } from "./use-tools";
 import styles from "./shell.module.css";
 
@@ -21,6 +22,9 @@ export function Home({ home: first }: { home: HomeView }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [working, setWorking] = useState<{ moduleId?: string; words: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [details, setDetails] = useState<string[]>([]);
+  const [choice, setChoice] = useState<Extract<AskEvent, { type: "choose" }> | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [target, setTarget] = useState<ModuleView | null>(null);
   const [request, setRequest] = useState("");
@@ -49,17 +53,39 @@ export function Home({ home: first }: { home: HomeView }) {
     return () => document.removeEventListener("visibilitychange", returned);
   }, []);
 
-  const start = useCallback(async (words: string, module?: ModuleView) => {
+  const openModule = useCallback((id: string) => {
+    const found = document.getElementById(`module-${id}`);
+    if (found) found.scrollIntoView({ block: "start" });
+    else {
+      // It isn't on this home, so it is shown above it instead.
+      void appAction<ModuleView>("module", { id }).then((found) =>
+        found.ok ? setDraft({ source: found.result.source, saved: found.result }) : setNotice(found.message),
+      );
+    }
+  }, []);
+
+  const start = useCallback(async (words: string, module?: ModuleView, makeNew = false) => {
     setNotice(null);
+    setDetails([]);
+    setChoice(null);
+    setJobId(null);
     setWorking({ moduleId: module?.id, words: module ? "Changing this…" : "Making it…" });
     if (!module) setDraft(null);
-    await askWidToday({ request: words, moduleId: module?.id }, (event) => {
+    await askWidToday({ request: words, moduleId: module?.id, makeNew }, (event) => {
+      if (event.type === "job") setJobId(event.id);
+      // Anything that went wrong on the way is shown, even when it was put right.
+      if (event.type === "note") setDetails((now) => [...now, event.message]);
+      if (event.type === "choose") setChoice(event);
+      if (event.type === "shared") setNotice(event.message);
+      if (event.type === "open") openModule(event.moduleId);
       if (event.type === "preview") setDraft({ source: event.source, saved: null });
       if (event.type === "state" && event.state !== "working") {
-        setWorking((now) => now && { ...now, words: "Checking it works…" });
+        const said = { checking: "Checking it works…", repairing: "Putting something right…", retrying: "Trying once more…" }[event.state];
+        setWorking((now) => now && { ...now, words: said });
       }
       if (event.type === "failed" || event.type === "asked") {
         setNotice(event.message);
+        if (event.type === "failed") setDetails(event.details);
         setDraft((now) => (now?.saved ? now : null));
       }
       if (event.type === "saved") {
@@ -74,8 +100,9 @@ export function Home({ home: first }: { home: HomeView }) {
       }
     });
     setWorking(null);
+    setJobId(null);
     router.refresh();
-  }, [router]);
+  }, [openModule, router]);
 
   const openAsk = useCallback((module: ModuleView | null) => {
     setTarget(module);
@@ -88,16 +115,13 @@ export function Home({ home: first }: { home: HomeView }) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ module: module.id, requestKey: crypto.randomUUID() }),
     }).catch(() => null);
-    if (!response?.ok) return setNotice("That couldn't be added. Try again?");
+    if (!response?.ok) {
+      setDetails([response ? `WidToday answered with error ${response.status}.` : "WidToday couldn't be reached."]);
+      return setNotice("That couldn't be added. Try again?");
+    }
     setHome((await response.json()) as HomeView);
     setDraft(null);
   };
-
-  const openModule = useCallback((id: string) => {
-    const found = document.getElementById(`module-${id}`);
-    if (found) found.scrollIntoView({ block: "start" });
-    else setNotice("That isn't on your home.");
-  }, []);
 
   const view = useCallback(
     (module: ModuleView) => (
@@ -144,13 +168,62 @@ export function Home({ home: first }: { home: HomeView }) {
         working={Boolean(working)}
         onMake={(words) => void start(words)}
       />
-      {notice && (
+      {(notice || details.length > 0) && (
         <div className="wt-notice" role="alert">
-          <span>{notice}</span>
-          <button type="button" className="wt-button" data-style="quiet" onClick={() => setNotice(null)}>
+          <span>{notice ?? "Something went wrong on the way, and was put right."}</span>
+          {details.length > 0 && (
+            <details>
+              <summary>What went wrong</summary>
+              <ul>
+                {details.map((each, index) => (
+                  <li key={index}>{each}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <button
+            type="button"
+            className="wt-button"
+            data-style="quiet"
+            onClick={() => {
+              setNotice(null);
+              setDetails([]);
+            }}
+          >
             OK
           </button>
         </div>
+      )}
+      {choice && (
+        <section className={styles.ask_card} aria-label={choice.message}>
+          <p>
+            <strong>{choice.message}</strong>
+          </p>
+          <div className={styles.buttons}>
+            {choice.options.map((option) => (
+              <button
+                key={option.moduleId ?? "new"}
+                type="button"
+                className="wt-button"
+                data-style={option.moduleId ? "main" : "quiet"}
+                onClick={() => {
+                  setChoice(null);
+                  const chosen = home.modules.find((each) => each.id === option.moduleId);
+                  if (!option.moduleId) void start(choice.request, undefined, true);
+                  else if (option.open || !chosen) openModule(option.moduleId);
+                  else void start(choice.request, chosen);
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {working && jobId && (
+        <button type="button" className="wt-button" data-style="quiet" onClick={() => void stopRequest(jobId).then((problem) => problem && setNotice(problem))}>
+          Stop
+        </button>
       )}
 
       {(draft || (working && !working.moduleId)) && (

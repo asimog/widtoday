@@ -1,14 +1,15 @@
 import { after } from "next/server";
 import { z } from "zod/v4";
+import { failureFrom } from "@/agent/failures";
 import { ask } from "@/agent/run";
 import { answer, jsonBody } from "@/app/session";
-import { NotFound, NotValid } from "@/server/permissions/refusals";
+import { NotValid } from "@/server/permissions/refusals";
 import { keepRun } from "@/server/jobs/runs";
 import type { AskEvent } from "@/shared/programs";
 
 export const maxDuration = 300;
 
-const body = z.object({ request: z.string(), moduleId: z.uuid().optional() });
+const body = z.object({ request: z.string(), moduleId: z.uuid().optional(), makeNew: z.boolean().optional() });
 
 /** Starts a request and sends what happens, one JSON object on each line. */
 export async function POST(request: Request) {
@@ -26,8 +27,7 @@ export async function POST(request: Request) {
 
     const work = ask(session, given.data, { send, onTrace: keepRun })
       .catch((error) => {
-        const message = error instanceof NotValid ? error.message : error instanceof NotFound ? "That couldn't be found." : "Something went wrong. Try again?";
-        send({ type: "failed", message });
+        send({ type: "failed", ...failureFrom(error) });
       })
       .finally(() => controller?.close());
     // Closing the page doesn't stop the work, for as long as the host allows.

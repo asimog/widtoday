@@ -1,8 +1,9 @@
+import { appAction } from "./app-action";
 import type { AskEvent } from "@/shared/programs";
 
 /** Sends a request and calls `on` for each thing that happens, as it happens. */
-export async function askWidToday(body: { request: string; moduleId?: string }, on: (event: AskEvent) => void) {
-  const failed = (message: string) => on({ type: "failed", message });
+export async function askWidToday(body: { request: string; moduleId?: string; makeNew?: boolean }, on: (event: AskEvent) => void) {
+  const failed = (message: string, details: string[] = []) => on({ type: "failed", message, details });
   try {
     const response = await fetch("/api/ask", {
       method: "POST",
@@ -11,7 +12,7 @@ export async function askWidToday(body: { request: string; moduleId?: string }, 
     });
     if (!response.ok || !response.body) {
       const { message } = (await response.json().catch(() => ({}))) as { message?: string };
-      return failed(message ?? "That didn't work. Try again?");
+      return failed(message ?? "That didn't work. Try again?", [`WidToday answered with error ${response.status}.`]);
     }
     let finished = false;
     let rest = "";
@@ -21,7 +22,7 @@ export async function askWidToday(body: { request: string; moduleId?: string }, 
       rest = lines.pop()!;
       for (const line of lines) {
         const event = JSON.parse(line) as AskEvent;
-        finished ||= event.type !== "job" && event.type !== "state" && event.type !== "preview";
+        finished ||= !["job", "state", "preview", "note"].includes(event.type);
         on(event);
       }
     }
@@ -29,4 +30,10 @@ export async function askWidToday(body: { request: string; moduleId?: string }, 
   } catch {
     failed("We can't reach your home right now. Try again soon.");
   }
+}
+
+/** Stops a request. Says what went wrong if it couldn't. */
+export async function stopRequest(id: string): Promise<string | null> {
+  const done = await appAction("stop_job", { id });
+  return done.ok ? null : done.message;
 }

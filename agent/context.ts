@@ -2,12 +2,21 @@ import { toolsFor } from "@/agent/tools";
 import { features } from "@/config/features";
 import { householdPeople, personOf, type Session } from "@/server/people";
 import { database } from "@/server/platform/database";
-import { hasAccess } from "@/server/permissions/guard";
+import { featuresFor, hasAccess } from "@/server/permissions/guard";
 import { SignedOut } from "@/server/permissions/refusals";
 import { myModules } from "@/server/programs";
 import type { CheckWith } from "@/server/programs/check";
 import { myLists } from "@/server/records/lists";
+import { creationActions } from "@/server/records/creations";
+import { myMoneyBooks } from "@/server/records/expenses";
+import { remembered } from "@/server/records/memory";
+import { myStories } from "@/server/records/stories";
+import { myTaskLists } from "@/server/records/tasks";
 import { myTrackers } from "@/server/records/trackers";
+import type { CreationKind } from "@/shared/creations";
+
+const names = async (session: Session, kind: CreationKind) =>
+  (await creationActions[kind].list(session, {})).map(({ id, name }) => ({ id, name }));
 
 /** Everything one request may use, gathered as the person asking. */
 export async function gather(session: Session) {
@@ -25,6 +34,10 @@ export async function gather(session: Session) {
     person,
     screenTools,
     agentTools,
+    /** What this person's requests can use, without a word about anything private to others. */
+    features: (await featuresFor(db, person))
+      .filter((each) => each.answer !== "off" && each.group !== "core")
+      .map(({ id, about, name }) => ({ id, about: about ?? name })),
     family: {
       today: new Intl.DateTimeFormat("en-CA", { timeZone: person.household.timeZone }).format(new Date()),
       currency: person.household.currency,
@@ -33,6 +46,13 @@ export async function gather(session: Session) {
       lists: has("lists") ? await myLists(session, {}) : [],
       trackers: has("trackers") ? await myTrackers(session, {}) : [],
       modules,
+      task_lists: has("tasks") ? await myTaskLists(session, {}) : [],
+      money_books: has("expenses") ? await myMoneyBooks(session, {}) : [],
+      // Names only. What is inside is loaded by the screen, or looked up when a request needs it.
+      characters: has("characters") ? await names(session, "character") : [],
+      worlds: has("characters") ? await names(session, "world") : [],
+      stories: has("stories") ? (await myStories(session, {})).map(({ id, title, kind }) => ({ id, title, kind })) : [],
+      remembered: (await remembered(session, {})).map(({ text, forEveryone }) => ({ text, forEveryone })),
     },
   };
 }

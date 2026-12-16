@@ -9,7 +9,7 @@ type Feature = {
   id: string;
   name: string;
   everyone: Answer;
-  people: { id: string; name: string; answer: Answer | null }[];
+  people: { id: string; name: string; answer: Answer | null; startsOff: boolean }[];
 };
 
 export function Features({ features }: { features: Feature[] }) {
@@ -45,7 +45,7 @@ export function Features({ features }: { features: Feature[] }) {
                     <label key={person.id}>
                       {person.name}
                       <select aria-label={`${feature.name} for ${person.name}`} value={person.answer ?? ""} disabled={busy} onChange={choose(feature, person.id)}>
-                        <option value="">Same as everyone</option>
+                        <option value="">{person.startsOff ? "Off, as children start" : "Same as everyone"}</option>
                         <option value="on">On</option>
                         <option value="ask">Ask first</option>
                         <option value="off">Off</option>

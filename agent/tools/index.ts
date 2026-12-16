@@ -1,10 +1,22 @@
 import type { z } from "zod/v4";
-import * as lists from "@/server/records/lists";
-import * as trackers from "@/server/records/trackers";
+import { myFiles } from "@/server/files";
 import type { Person, Session } from "@/server/people";
+import { listHousehold } from "@/server/people/manage";
 import type { Database } from "@/server/platform/database";
 import { featuresFor, type Action, type Call } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
+import { putAway } from "@/server/permissions/sharing";
+import { collect, creationActions, myCollection } from "@/server/records/creations";
+import * as events from "@/server/records/events";
+import * as expenses from "@/server/records/expenses";
+import { lookUpFact } from "@/server/records/facts";
+import * as lists from "@/server/records/lists";
+import { remember } from "@/server/records/memory";
+import { myStories, startStory } from "@/server/records/stories";
+import * as tasks from "@/server/records/tasks";
+import * as trackers from "@/server/records/trackers";
+import { lookUp } from "@/server/search/web";
+import { KINDS } from "@/shared/creations";
 import * as tools from "@/shared/tools";
 import type { Tool } from "@/shared/tools";
 
@@ -14,53 +26,99 @@ type Work = {
   action: Action<never>;
   run: (session: Session, input: never, call: Call) => Promise<unknown>;
 };
+type Guarded<Input, Result> = {
+  (session: Session, input: Input, call?: Call): Promise<Result>;
+  action: Action<Input>;
+};
 
 /** Joins a tool's description to the guarded function that does it. */
-function work<Input extends z.ZodObject, Output extends z.ZodObject, Result>(
+function work<Input extends z.ZodObject, Output extends z.ZodObject, Given, Result>(
   tool: Tool<Input, Output>,
-  does: {
-    (session: Session, input: z.output<Input>, call?: Call): Promise<Result>;
-    action: Action<z.output<Input>>;
-  },
-  shape: (result: Result) => unknown = (result) => result,
+  does: Guarded<Given, Result>,
+  {
+    shape = (result) => result,
+    given = (input) => input as unknown as Given,
+  }: { shape?: (result: Result) => unknown; given?: (input: z.output<Input>) => Given } = {},
 ): Work {
-  if (does.action.kind !== tool.kind || does.action.feature !== tool.feature) {
-    throw new Error(`${tool.name} and its action don't match.`);
-  }
+  if (does.action.kind !== tool.kind) throw new Error(`${tool.name} and its action don't match.`);
   return {
     tool: tool as unknown as Tool,
     action: does.action as Action<never>,
-    run: async (session, input, call) => shape(await does(session, input, call)),
+    run: async (session, input, call) => shape(await does(session, given(input), call)),
   };
 }
 
-const rows = (found: unknown[]) => ({ rows: found });
+const rows = { shape: (found: unknown) => ({ rows: found }) };
 
 export const toolWork: Work[] = [
+  work(tools.listPeopleTool, listHousehold, rows),
+
   work(tools.createListTool, lists.createList),
   work(tools.listItemsTool, lists.itemsOfList, rows),
   work(tools.addItemTool, lists.addItem),
   work(tools.toggleItemTool, lists.toggleItem),
   work(tools.removeItemTool, lists.removeItem),
+
   work(tools.createTrackerTool, trackers.createTracker),
   work(tools.trackerEntriesTool, trackers.entriesOfTracker, rows),
   work(tools.addEntryTool, trackers.addEntry),
   work(tools.removeEntryTool, trackers.removeEntry),
+
+  work(tools.createTaskListTool, tasks.createTaskList),
+  work(tools.listTasksTool, tasks.tasksOfList, rows),
+  work(tools.myTasksTool, tasks.myTasks, rows),
+  work(tools.addTaskTool, tasks.addTask),
+  work(tools.giveTaskTool, tasks.giveTask),
+  work(tools.tickTaskTool, tasks.tickTask),
+  work(tools.removeTaskTool, tasks.removeTask),
+
+  work(tools.createEventTool, events.addEvent),
+  work(tools.listEventsTool, events.eventsIn, rows),
+  work(tools.addEventTool, events.addEvent, {
+    given: ({ who, ...event }) => ({ ...event, share_with: who === "everyone" ? [{ person: "everyone", can: "see" as const }] : [] }),
+  }),
+  work(tools.removeEventTool, putAway),
+  work(tools.freeDaysTool, events.freeDays, rows),
+
+  work(tools.createMoneyBookTool, expenses.createMoneyBook),
+  work(tools.listMoneyTool, expenses.entriesOfBook, rows),
+  work(tools.moneySummaryTool, expenses.moneySummary),
+  work(tools.whoOwesTool, expenses.moneyOwed, rows),
+  work(tools.addMoneyTool, expenses.addMoney),
+  work(tools.removeMoneyTool, expenses.removeMoney),
+
+  ...KINDS.flatMap((kind) => [
+    work(tools.creationTools[kind].make, creationActions[kind].make),
+    work(tools.creationTools[kind].list, creationActions[kind].list, rows),
+    work(tools.creationTools[kind].change, creationActions[kind].change),
+  ]),
+  work(tools.startStoryTool, startStory),
+  work(tools.listStoriesTool, myStories, rows),
+  work(tools.lookUpMoleculeTool, lookUpFact, { given: ({ name }) => ({ kind: "molecule", name }) }),
+  work(tools.collectTool, collect),
+  work(tools.listCollectionTool, myCollection, rows),
+  work(tools.listPhotosTool, myFiles, { ...rows, given: () => ({ kinds: ["photo" as const, "drawing" as const] }) }),
+
+  work(tools.searchWebTool, lookUp, rows),
+  work(tools.rememberTool, remember),
 ];
+
+const allowedFor = (person: Person, { action }: Work) => !action.roles || action.roles.includes(person.role);
 
 /** The tools this person may use now. Anything else is never mentioned to them or their AI. */
 export async function toolsFor(db: Database, person: Person, usedBy: Tool["usedBy"]): Promise<Tool[]> {
   const mine = new Set((await featuresFor(db, person)).filter((each) => each.answer !== "off").map((each) => each.id));
   return toolWork
-    .filter(({ tool, action }) => tool.usedBy === usedBy && mine.has(tool.feature) && (!action.roles || action.roles.includes(person.role)))
+    .filter((each) => each.tool.usedBy === usedBy && mine.has(each.tool.feature) && allowedFor(person, each))
     .map(({ tool }) => tool);
 }
 
 /** Tools an already made screen may need, including reads of a feature that is now off. */
 export async function toolNamesToOpen(db: Database, person: Person): Promise<string[]> {
-  const mine = new Map((await featuresFor(db, person)).map((each) => [each.id, each.answer !== "off"]));
+  // What a child doesn't start with still works on things that were given to them.
+  const mine = new Map((await featuresFor(db, person)).map((each) => [each.id, each.answer !== "off" || !each.chosen]));
   return toolWork
-    .filter(({ tool, action }) => tool.usedBy === "screen" && (!action.roles || action.roles.includes(person.role)))
+    .filter((each) => each.tool.usedBy === "screen" && allowedFor(person, each))
     .filter(({ tool }) => (tool.kind === "read" ? mine.has(tool.feature) : mine.get(tool.feature)))
     .map(({ tool }) => tool.name);
 }
@@ -76,16 +134,6 @@ function versionsIn(result: unknown, found: Versions = {}): Versions {
   return found;
 }
 
-function withoutVersions(result: unknown): unknown {
-  if (Array.isArray(result)) return result.map(withoutVersions);
-  if (!result || typeof result !== "object") return result;
-  return Object.fromEntries(
-    Object.entries(result)
-      .filter(([key]) => key !== "version")
-      .map(([key, value]) => [key, withoutVersions(value)]),
-  );
-}
-
 /** Runs a tool by name for whoever the session belongs to. Every check happens inside. */
 export async function runTool(
   session: Session,
@@ -97,7 +145,11 @@ export async function runTool(
   const found = toolWork.find(({ tool }) => tool.name === name && tool.usedBy === usedBy);
   if (!found) throw new NotFound();
   const given = found.tool.input.safeParse(input);
-  if (!given.success) throw new NotValid("That couldn't be used. Check it and try again.");
+  if (!given.success) {
+    const wrong = [...new Set(given.error.issues.map((issue) => String(issue.path[0] ?? "")))].filter(Boolean).join(", ");
+    throw new NotValid(wrong ? `Check the ${wrong.replaceAll("_", " ")} and try again.` : "That couldn't be used. Check it and try again.");
+  }
   const result = await found.run(session, given.data as never, call);
-  return { result: found.tool.output.parse(withoutVersions(result)), versions: versionsIn(result) };
+  // Only what the description promises goes out. Versions travel beside it, not inside.
+  return { result: found.tool.output.parse(result), versions: versionsIn(result) };
 }

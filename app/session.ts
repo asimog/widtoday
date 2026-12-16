@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { openSession, personOf, type Session } from "@/server/people";
 import { database } from "@/server/platform/database";
+import { logFailure, safely } from "@/server/log";
 import { AskFirst, NotFound, NotValid, OutOfDate, SignedOut } from "@/server/permissions/refusals";
 
 export const SESSION_COOKIE = "widtoday";
@@ -10,7 +11,7 @@ export const SESSION_COOKIE = "widtoday";
 /** Who is asking comes only from this cookie, never from what the browser or the AI sends. */
 export const currentSession = cache(async (): Promise<Session | null> => {
   const secret = (await cookies()).get(SESSION_COOKIE)?.value;
-  return secret ? openSession(await database(), secret) : null;
+  return secret ? safely("Checking a sign-in", async () => openSession(await database(), secret)) : null;
 });
 
 /** Scripts can't read the cookie, and it is only sent over https when the app is opened that way. */
@@ -59,7 +60,7 @@ export async function signedInPerson() {
 /** Loads a page's records. A page someone may not see is the same as one that doesn't exist. */
 export async function page<T>(load: (session: Session) => Promise<T>): Promise<T> {
   const { session } = await signedInPerson();
-  return load(session).catch((error) => {
+  return safely("Opening a page", () => load(session), (error) => error instanceof NotFound).catch((error) => {
     if (error instanceof NotFound) notFound();
     throw error;
   });
@@ -78,7 +79,7 @@ export async function answer(run: (session: Session) => Promise<Response>): Prom
     if (error instanceof AskFirst) return reply(403, "ask_first");
     if (error instanceof OutOfDate) return reply(409, "out_of_date", { versions: error.current });
     if (error instanceof NotValid) return reply(400, "not_valid", { message: error.message });
-    console.error("A request failed:", error instanceof Error ? error.name : typeof error);
+    logFailure("A request", error);
     return reply(500, "failed");
   }
 }

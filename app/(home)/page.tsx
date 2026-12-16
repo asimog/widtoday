@@ -1,5 +1,6 @@
 import { homeView } from "@/app/home-view";
 import { currentSession } from "@/app/session";
+import { safely } from "@/server/log";
 import { Home } from "@/app/shell/Home";
 import styles from "./page.module.css";
 
@@ -13,5 +14,5 @@ export default async function HomePage() {
       </main>
     );
   }
-  return <Home home={await homeView(session)} />;
+  return <Home home={await safely("Opening a home", () => homeView(session))} />;
 }

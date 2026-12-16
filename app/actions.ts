@@ -10,7 +10,8 @@ import type { Session } from "@/server/people";
 import { join } from "@/server/people/join";
 import { addPerson, knowNewDevices, makeLink, myDevices, setStanding, signOutDevice } from "@/server/people/manage";
 import { decide, seenAnswer } from "@/server/permissions/approvals";
-import { NotValid, SignedOut } from "@/server/permissions/refusals";
+import { kindOf, logFailure } from "@/server/log";
+import { NotFound, NotValid, SignedOut } from "@/server/permissions/refusals";
 import { setFeature } from "@/server/permissions/settings";
 
 /*
@@ -36,7 +37,9 @@ async function act<Input, T extends object>(
   } catch (error) {
     if (error instanceof NotValid) return { ok: false, message: error.message };
     if (error instanceof SignedOut) return { ok: false, message: "You're signed out on this device. Open your link again." };
-    return { ok: false, message: "That didn't work. Try again?" };
+    if (error instanceof NotFound) return { ok: false, message: "That couldn't be found, or it can't be done." };
+    logFailure("An action", error);
+    return { ok: false, message: `That didn't work (${kindOf(error)}). Try again?` };
   }
 }
 
