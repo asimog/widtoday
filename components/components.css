@@ -1,0 +1,38 @@
+/* Generated screens. Every size is relative, so text can grow and the page rearranges. */
+.wt-page h1 { margin: 0 0 1rem; font-size: 1.75rem; line-height: 1.2; }
+.wt-modules { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; }
+.wt-modules > div { min-width: 0; }
+.wt-panel { display: grid; gap: 0.75rem; min-width: 0; }
+.wt-panel h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
+.wt-text { margin: 0; overflow-wrap: anywhere; }
+.wt-text[data-tone="good"], .wt-stat[data-tone="good"] dd { color: var(--done); }
+.wt-text[data-tone="bad"], .wt-stat[data-tone="bad"] dd { color: var(--problem); }
+.wt-text[data-tone="bad"]::before, .wt-stat[data-tone="bad"] dd::before { content: "! "; font-weight: 700; }
+.wt-stat { margin: 0; padding: 0.75rem 1rem; border-radius: 1rem; background: var(--soft); }
+.wt-stat dt { color: var(--quiet); font-size: 0.875rem; }
+.wt-stat dd { margin: 0; font-size: 1.75rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.wt-button { min-height: 2.75rem; padding: 0.5rem 1.25rem; border: 2px solid var(--action); border-radius: 999px; background: var(--action); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.wt-button[data-style="quiet"] { background: transparent; color: var(--action); }
+.wt-button:disabled { opacity: 0.6; cursor: default; }
+.wt-field { display: grid; gap: 0.25rem; }
+.wt-field label { font-weight: 600; }
+.wt-field input:not([type="range"]) { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; background: #fff; color: inherit; font: inherit; }
+.wt-field input[type="range"] { width: 100%; min-height: 2.75rem; margin: 0; accent-color: var(--action); }
+.wt-slider-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.wt-slider-top output { font-weight: 700; }
+.wt-check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
+.wt-check input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--done); }
+.wt-check span { overflow-wrap: anywhere; }
+.wt-check input:checked + span { color: var(--quiet); text-decoration: line-through; }
+.wt-chart { margin: 0; display: grid; gap: 0.5rem; }
+.wt-chart figcaption { font-weight: 600; }
+.wt-chart ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.wt-chart li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; gap: 0.75rem; }
+.wt-chart li > span { overflow-wrap: anywhere; }
+.wt-bar { display: block; height: 0.875rem; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.wt-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--action); transition: inline-size 0.3s ease; }
+.wt-bar > span[data-below="true"] { background: var(--problem); }
+.wt-amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+:is(.wt-button, .wt-field input, .wt-check input):focus-visible { outline: 3px solid var(--private); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .wt-bar > span { transition: none; } }
+.wt-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0 0; padding: 0.75rem 1rem; border-radius: 0.75rem; background: #fdecea; color: #7a1a14; }
