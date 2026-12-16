@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { parseEnv, readSetting } from "@/config/env";
+import { readLimits } from "@/config/limits";
+
+describe("settings", () => {
+  it("starts with nothing set: local folders, live updates off, no services", () => {
+    expect(parseEnv({})).toEqual({
+      databaseUrl: ".data/db",
+      filesUrl: ".data/files",
+      liveUpdates: "off",
+      models: null,
+      repair: null,
+      search: null,
+    });
+  });
+
+  it("treats a blank key as missing, so the service stays off", () => {
+    const given = { MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "  " };
+    expect(parseEnv(given).models).toBeNull();
+  });
+
+  it("uses the strong model when no fast one is named", () => {
+    const given = { MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "k" };
+    expect(parseEnv(given).models).toMatchObject({ strong: "big", fast: "big" });
+  });
+
+  it("uses a host's own database name only when ours is missing", () => {
+    expect(readSetting("DATABASE_URL", { POSTGRES_URL: "postgres://host" })).toBe("postgres://host");
+    expect(readSetting("DATABASE_URL", { POSTGRES_URL: "postgres://host", DATABASE_URL: "ours" })).toBe("ours");
+  });
+
+  it("names a wrong setting without showing its value", () => {
+    const read = () => parseEnv({ MODEL_BASE_URL: "secret-pasted-in-the-wrong-place" });
+    expect(read).toThrow(/MODEL_BASE_URL/);
+    expect(read).not.toThrow(/secret/);
+  });
+});
+
+describe("limits", () => {
+  const read = (given: Record<string, string>) => readLimits((name) => given[name]);
+
+  it("has no spending limit until someone sets one", () => {
+    expect(read({})).toMatchObject({ aiTestSpend: null, aiMonthlySpend: null, aiToolSteps: 8 });
+  });
+
+  it("takes overrides from settings", () => {
+    const given = { AI_TEST_SPEND_LIMIT: "5", PHOTO_KEEP_ORIGINALS: "true", AI_TOOL_STEPS: "4" };
+    expect(read(given)).toMatchObject({ aiTestSpend: 5, photoKeepOriginals: true, aiToolSteps: 4 });
+  });
+
+  it.each([["AI_TOOL_STEPS", "0"], ["AI_TEST_SPEND_LIMIT", "lots"], ["STORAGE_WARNING_SHARE", "80"]])(
+    "refuses %s=%s",
+    (name, value) => expect(() => read({ [name]: value })).toThrow(name),
+  );
+});

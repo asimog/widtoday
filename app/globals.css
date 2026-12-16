@@ -1,0 +1,21 @@
+:root {
+  --background: #faf7f2;
+  --text: #14124a;
+  --quiet: #55547a;
+  --action: #2f3cf0;
+  --private: #6d4df2;
+  --done: #1d8a3c;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  line-height: 1.5;
+}

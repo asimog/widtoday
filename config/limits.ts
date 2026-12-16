@@ -1,0 +1,69 @@
+import { z } from "zod/v4";
+import { readSetting } from "./env";
+
+/**
+ * Every size, count and spending limit. Each has a starting value and one setting that
+ * overrides it. Amounts of money are in US dollars; `null` means nobody has set one yet.
+ */
+
+const KB = 1024;
+const MB = 1024 * KB;
+
+const whole = z.coerce.number().int().positive();
+const amount = z.coerce.number().nonnegative();
+const share = z.coerce.number().gt(0).lte(1);
+const yesNo = z.enum(["true", "false"]).transform((value) => value === "true");
+
+function limit<T>(setting: string, start: T, schema: z.ZodType<T>) {
+  return { setting, start, schema };
+}
+
+const definitions = {
+  photoUploadBytes: limit("PHOTO_UPLOAD_BYTES", 10 * MB, whole),
+  photoLongSidePixels: limit("PHOTO_LONG_SIDE_PIXELS", 1600, whole),
+  photoSavedBytes: limit("PHOTO_SAVED_BYTES", 400 * KB, whole),
+  photoPreviewPixels: limit("PHOTO_PREVIEW_PIXELS", 400, whole),
+  photoPreviewBytes: limit("PHOTO_PREVIEW_BYTES", 30 * KB, whole),
+  photoKeepOriginals: limit("PHOTO_KEEP_ORIGINALS", false, yesNo),
+  voiceSeconds: limit("VOICE_SECONDS", 5 * 60, whole),
+  documentBytes: limit("DOCUMENT_BYTES", 4 * MB, whole),
+  videoSeconds: limit("VIDEO_SECONDS", 20, whole),
+  videoBytes: limit("VIDEO_BYTES", 10 * MB, whole),
+  householdStorageBytes: limit("HOUSEHOLD_STORAGE_BYTES", 900 * MB, whole),
+  personStorageBytes: limit("PERSON_STORAGE_BYTES", 300 * MB, whole),
+  storageWarningShare: limit("STORAGE_WARNING_SHARE", 0.8, share),
+
+  itemsPerPage: limit("ITEMS_PER_PAGE", 30, whole),
+  daysToKeepDeleted: limit("DAYS_TO_KEEP_DELETED", 30, whole),
+  versionsToKeep: limit("VERSIONS_TO_KEEP", 20, whole),
+  storySavedPoints: limit("STORY_SAVED_POINTS", 3, whole),
+  demoRequestsPerDay: limit("DEMO_REQUESTS_PER_DAY", 30, whole),
+
+  aiToolSteps: limit("AI_TOOL_STEPS", 8, whole),
+  aiMonthlySpend: limit<number | null>("AI_MONTHLY_SPEND_LIMIT", null, amount),
+  aiTestSpend: limit<number | null>("AI_TEST_SPEND_LIMIT", null, amount),
+  pictureMonthlySpend: limit<number | null>("PICTURE_MONTHLY_SPEND_LIMIT", null, amount),
+  narrationMonthlySpend: limit<number | null>("NARRATION_MONTHLY_SPEND_LIMIT", null, amount),
+};
+
+export type LimitName = keyof typeof definitions;
+export type Limits = { [Name in LimitName]: (typeof definitions)[Name]["start"] };
+
+export function readLimits(read: (setting: string) => string | undefined = readSetting): Limits {
+  const wrong: string[] = [];
+  const entries = Object.entries(definitions).map(([name, { setting, start, schema }]) => {
+    const given = read(setting);
+    if (given === undefined) return [name, start];
+    const result = schema.safeParse(given);
+    if (!result.success) wrong.push(setting);
+    return [name, result.data];
+  });
+  if (wrong.length) throw new Error(`These limits are not valid: ${wrong.join(", ")}.`);
+  return Object.fromEntries(entries) as Limits;
+}
+
+let cached: Limits | undefined;
+
+export function limits(): Limits {
+  return (cached ??= readLimits());
+}
