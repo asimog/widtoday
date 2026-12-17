@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { begin, checkStory, choicesAt, partOf, take } from "@/server/engines/choices";
 import { createThing, guarded, hasAccess, type Context } from "@/server/permissions/guard";
@@ -313,11 +313,11 @@ export const storyToPrint = guarded(
   },
 );
 
-export const myStories = guarded({ name: "see_stories", feature, kind: "read" }, ({ db, mayUse }) =>
+export const myStories = guarded({ name: "see_stories", feature, kind: "read" }, ({ db, mayUse }, { ids }: { ids?: string[] }) =>
   db
     .select({ id: stories.id, title: stories.title, kind: stories.kind, theme: stories.theme })
     .from(stories)
-    .where(mayUse(stories.id, "see"))
+    .where(and(mayUse(stories.id, "see"), ids ? inArray(stories.id, ids) : undefined))
     .orderBy(desc(stories.changedAt))
     .limit(limits().itemsPerPage),
 );

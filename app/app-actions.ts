@@ -7,7 +7,7 @@ import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { awayThings, bringBack, putAway, sharingOf } from "@/server/permissions/sharing";
 import type { Call } from "@/server/permissions/guard";
 import { answerOffer, offerForPage, pagesToOffer, seenOffer } from "@/server/programs/offers";
-import { addToApp, arrange, looseModules, makeApp, myApps, myThings, openApp, openModule, restoreVersion, screensShowing, shareThing, versionsOf } from "@/server/programs";
+import { addToApp, arrange, looseModules, madeHere, makeApp, myApps, myThings, openApp, openModule, restoreVersion, screensShowing, shareThing, versionsOf } from "@/server/programs";
 import { homeVersion, resetHome, tidyAway } from "@/server/programs/starts";
 import { recordFamily } from "@/server/records/history";
 import { dropReady, keepReady } from "@/app/ready-view";
@@ -31,6 +31,7 @@ import { choose, openStory, storySoFar, turnTo } from "@/server/records/stories"
 import { find, noteUse, recent } from "@/server/search";
 import { KINDS, type CreationKind } from "@/shared/creations";
 import { LINK_KINDS } from "@/shared/links";
+import { KEEP_AS } from "@/shared/chat";
 
 /**
  * What the app's own screens can do, beside the tools generated screens use. Each one checks its
@@ -50,6 +51,7 @@ const share = z.object({ person: z.union([z.uuid(), z.literal("everyone")]), can
 const fileKind = z.enum(["photo", "voice", "video", "drawing", "document"]);
 const end = z.union([z.strictObject({ person: z.uuid() }), z.strictObject({ thing: z.uuid() })]);
 const none = z.object({});
+const inThread = id;
 const chat = z.union([z.strictObject({ person: z.uuid() }), z.strictObject({ group: z.uuid() })]);
 const before = z.object({ before: z.iso.datetime({ offset: true }).optional() });
 const clock = z.string().max(5);
@@ -91,6 +93,20 @@ const actions: Record<string, AppAction> = {
   drop_ready: on(z.object({ page: z.string().max(60) }), dropReady),
 
   record_family: on(z.object({ relations: z.array(z.object({ name: z.string().max(120), is: z.enum(["parent", "child", "partner"]), of: z.string().max(120) })).max(60) }), recordFamily),
+
+  // Chats
+  threads: on(none, family.myThreads),
+  thread: on(id, family.openThread),
+  start_thread: on(z.object({ title: z.string().max(4000) }), family.startThread),
+  thread_about: on(id, family.threadAbout),
+  thread_with: on(z.object({ person: z.uuid() }), family.threadWith),
+  show_thing: on(id, family.showThing),
+  read_thread: on(inThread, family.readThread),
+  rename_thread: on(inThread.extend({ title: z.string().min(1).max(80) }), family.renameThread),
+  close_thread: on(inThread, family.closeThread),
+  add_to_thread: on(inThread.extend({ people: z.array(z.uuid()).min(1).max(50) }), family.addToThread),
+  keep_message: on(id.extend({ as: z.enum(KEEP_AS), name: z.string().max(120).optional() }), family.keepMessage),
+  artifacts: on(z.object({ name: z.string().max(200).optional(), type: z.array(z.string().max(40)).max(20).optional(), mine: z.boolean().optional(), oldest: z.boolean().optional(), cursor: z.string().max(60).optional() }), madeHere),
 
   // The Family Storybook
   on_storybook: on(id, family.onStorybook),

@@ -4,10 +4,9 @@ import { liveIsOn } from "@/server/platform/live";
 import { safely } from "@/server/log";
 import { Family } from "./Family";
 
-export default async function FamilyPage({ searchParams }: PageProps<"/family">) {
+export default async function FamilyPage() {
   const session = await currentSession();
   if (!session) return null;
-  const asked = (await searchParams).with;
   const [faces, news, week] = await safely("Opening the family page", () => Promise.all([chatFaces(session, {}), feed(session, {}), weekSoFar(session, {})]));
-  return <Family faces={faces} news={news} week={week} live={liveIsOn()} openWith={typeof asked === "string" ? asked : null} />;
+  return <Family faces={faces} news={news} week={week} live={liveIsOn()} />;
 }

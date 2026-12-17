@@ -1,15 +1,13 @@
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod/v4";
-import { notFound } from "next/navigation";
 import { page, signedInPerson } from "@/app/session";
-import { openModule } from "@/server/programs";
-import { myPlace } from "@/server/programs/progress";
-import { familyToShareWith } from "@/app/family-list";
-import { ModuleScreen } from "./ModuleScreen";
+import { threadAbout } from "@/server/family";
 
-export default async function OpenPage({ params }: PageProps<"/open/[id]">) {
+/** A screen opens inside its own chat, with the live thing in it. */
+export default async function Open({ params }: PageProps<"/open/[id]">) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   await signedInPerson();
-  const { module, place, people } = await page(async (session) => ({ module: await openModule(session, { id }), place: await myPlace(session, { id }), people: await familyToShareWith(session) }));
-  return <ModuleScreen module={module} place={place} people={people} />;
+  const { id: thread } = await page((session) => threadAbout(session, { id }));
+  redirect(`/chat/${thread}`);
 }

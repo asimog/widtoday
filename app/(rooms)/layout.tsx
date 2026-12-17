@@ -3,8 +3,11 @@ import { currentSession } from "@/app/session";
 import { ComeIn } from "@/app/shell/SampleFamily";
 import { Forget } from "@/app/shell/Forget";
 import { inDevelopment } from "@/config/env";
+import { limits } from "@/config/limits";
+import { liveIsOn } from "@/server/platform/live";
 import { Shell } from "@/app/shell/Shell";
 import { safely } from "@/server/log";
+import { myThreads } from "@/server/family";
 import { sampleFaces, showsSample } from "@/server/sample";
 import { myChoices } from "@/server/safety";
 import styles from "./front-door.module.css";
@@ -21,9 +24,9 @@ export default async function RoomsLayout({ children }: { children: React.ReactN
       </main>
     );
   }
-  const [home, choices, faces] = await safely("Opening the app", () => Promise.all([homeView(session), myChoices(session, {}), sampleFaces(session, {})]));
+  const [home, choices, faces, threads] = await safely("Opening the app", () => Promise.all([homeView(session), myChoices(session, {}), sampleFaces(session, {}), myThreads(session, {})]));
   return (
-    <Shell home={home} easier={choices.easier_to_read} faces={faces} keepCopies={!inDevelopment}>
+    <Shell home={home} easier={choices.easier_to_read} faces={faces} keepCopies={!inDevelopment} chat={{ seconds: limits().chatSeconds, live: liveIsOn(), threads }}>
       {children}
     </Shell>
   );

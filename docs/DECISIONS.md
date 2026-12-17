@@ -13,10 +13,10 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - The type of experience decides the component library. Each experience has its own library and root, not one big list. (16 Dec 2026)
 - A told story has no choices, its pages are made in advance, and it uses one of three libraries. (16 Dec 2026)
 - A story with choices has exactly two at each step. What follows both is made ahead, and wasting one is fine. (16 Dec 2026)
-- A story starts from a card in Explore, or from the same cards in the Ask button. (16 Dec 2026)
+- A story starts from a card in Explore, or by asking in a chat. (16 Dec 2026, changed 17 Dec 2026)
 - The shell uses ready-made components, not our own. Discover uses existing open-source engines, not ones we write. (16 Dec 2026)
 - 2D is the default. The whole app must not be in 3D. (16 Dec 2026)
-- Four fixed pages: Home, Family, Explore, More. Home differs for each person. (16 Dec 2026)
+- Five fixed pages: Home, Chat, Family, Explore, More. Home and Explore differ for each person. (16 Dec 2026, changed 17 Dec 2026)
 - People can customise their page and ask for any module or app. Parents can add modules to a child's page. (16 Dec 2026)
 - No push alerts. (16 Dec 2026)
 - The Will Planner has six parts. No drafted will, no local legal rules, no risk score. (15 Dec 2026)
@@ -64,6 +64,20 @@ Only the owner decides product questions. Add new decisions here with the date. 
 
 - Someone's role can be changed after they are added. (17 Dec 2026)
 
+**Decided on 17 Dec 2026: the chat**
+
+- The rule is that the AI never answers with a lot of text. Every reply is a screen, inside the chat. This replaces "the AI never answers with chat".
+- OpenUI's Agent Interface is the base of the app. This replaces "we don't use OpenUI's ready-made chat screen".
+- Chat is its own page. The Ask button in the middle is gone, and so is the fixed row of buttons under everything.
+- Apps and modules live inside their own chat. Never three panes. The toolbar can be hidden on a wide screen.
+- One household chat shared with everyone, and one private chat with WidToday for each person. Both are always there.
+- Chats can include several people.
+- What someone makes is private until they share it. The list of things made shows only their own and what was shared with them.
+- Explore differs for children, adults, the Owner and OwnerDelegate, and grandparents.
+- New 3D uses React Three Fiber. anime.js may be used beyond stories with choices, still never with another engine on the same object. Discover may have visuals of our own, not only existing engines. wawa-vfx is not required.
+- Components may be based on cult-ui, which is under the MIT licence.
+- Time isn't spent on mock-ups or made-up data.
+
 ## Accepted as recommended, can still change
 
 The owner accepted these together. Treat them as the plan, and raise it if one turns out wrong.
@@ -96,6 +110,8 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 - Browser copies for offline use never include planning, documents or messages.
 
 ## Still open
+
+- Chosen while building the chat, for the owner to confirm: in the household's chat and in groups WidToday answers only when asked with "@WidToday"; a shared app's chat is seen by everyone who may use the app; a shared app's chat shows someone new only what comes after they first could open it.
 
 - The space engine's positions cover 2026 only. Its data needs making again for 2027.
 - Asking 'What if our rent changes?' added a slider to Emma's existing money module. Should a what-if question change something someone already has, or make a new one?

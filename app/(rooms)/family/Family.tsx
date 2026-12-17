@@ -1,27 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Message, Messagebar, Messages } from "konsta/react";
-import { ArrowLeft, ImagePlus, Mic, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
+import { MessageCircle, Plus } from "lucide-react";
 import { DrawnPicture } from "@/components/art/picture";
 import { KnownLooks } from "@/components/art/scene";
 import { coverOf } from "@/components/art/covers";
 import { Face } from "@/components/basic/face";
-import { useRecorder } from "@/components/recorder";
-import type { About, ChatFace, ChatMessage, FeedPost } from "@/shared/family";
+import type { About, ChatFace, FeedPost } from "@/shared/family";
 import { AppSheet } from "@/app/shell/AppSheet";
 import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
-import { upload } from "@/app/shell/upload";
 import styles from "@/app/shell/shell.module.css";
 
 type News = { posts: FeedPost[]; more: boolean };
-type With = { person: string } | { group: string };
-type Chat = { id: string | null; name: string; people: string[]; mayChange: boolean; members: { id: string; name: string; me: boolean }[]; messages: ChatMessage[]; more: boolean };
 
-const withOf = (face: ChatFace): With => (face.person ? { person: face.person } : { group: face.group! });
 const when = (at: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 const AGE: Record<string, "child" | "elder" | "adult"> = { child: "child", grandparent: "elder" };
 
@@ -40,10 +34,15 @@ function Pointed({ about }: { about: About }) {
 
 type WeekSoFar = { last: { id: string; title: string } | null; due: boolean };
 
-export function Family({ faces, news, week, live, openWith }: { faces: ChatFace[]; news: News; week: WeekSoFar; live: boolean; openWith: string | null }) {
+export function Family({ faces, news, week, live }: { faces: ChatFace[]; news: News; week: WeekSoFar; live: boolean }) {
   const router = useRouter();
-  const { home } = useAsk();
-  const [open, setOpen] = useState<ChatFace | null>(() => (openWith && faces.find((face) => face.person === openWith)) || null);
+  const { home, say } = useAsk();
+  const talk = async (face: ChatFace) => {
+    if (face.group) return router.push(`/chat/${face.group}`);
+    const done = await appAction<{ id: string }>("thread_with", { person: face.person! });
+    if (done.ok) router.push(`/chat/${done.result.id}`);
+    else say(done.message);
+  };
   const [grouping, setGrouping] = useState(false);
 
   // When live updates are on, this only says that something changed. The records load the usual way.
@@ -59,12 +58,12 @@ export function Family({ faces, news, week, live, openWith }: { faces: ChatFace[
       <h1 className={styles.hidden}>Family</h1>
       <KnownLooks value={home.looks}>
       <nav className={styles.faces} aria-label="Who to talk to">
-        <button type="button" aria-pressed={!open} onClick={() => setOpen(null)}>
-          <DrawnPicture picture={{ style: "storybook", place: "garden", time: "day", people: [], layer: "both" }} width={160} />
-          Everyone
+        <button type="button" onClick={() => router.push("/chat")}>
+          <span className={styles.plus}><MessageCircle aria-hidden /></span>
+          Our household
         </button>
         {faces.map((face) => (
-          <button key={face.person ?? face.group} type="button" aria-pressed={open === face} onClick={() => setOpen(face)}>
+          <button key={face.person ?? face.group} type="button" onClick={() => void talk(face)}>
             {face.person ? (
               <Face name={face.name} age={AGE[face.role ?? ""] ?? "adult"} />
             ) : (
@@ -82,114 +81,15 @@ export function Family({ faces, news, week, live, openWith }: { faces: ChatFace[
         )}
       </nav>
       </KnownLooks>
-      {open ? <Conversation key={open.person ?? open.group} face={open} live={live} onBack={() => (setOpen(null), router.refresh())} /> : (
-        <>
-          <nav className={styles.doors} aria-label="The family's own pages">
+      <nav className={styles.doors} aria-label="The family's own pages">
+            {home.features.includes("information") && <Link href="/family/knows">What our home knows</Link>}
             <Link href="/family/history">Our family&apos;s history</Link>
             <Link href="/family/storybook">The Family Storybook</Link>
-          </nav>
-          <Week week={week} />
-          <Feed news={news} />
-        </>
-      )}
+      </nav>
+      <Week week={week} />
+      <Feed news={news} />
       <NewGroup faces={faces.filter((face) => face.person)} opened={grouping} onClose={() => setGrouping(false)} />
     </main>
-  );
-}
-
-function Conversation({ face, live, onBack }: { face: ChatFace; live: boolean; onBack: () => void }) {
-  const { openAsk, say, refresh, home } = useAsk();
-  const [chat, setChat] = useState<Chat | null>(null);
-  const [words, setWords] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [settings, setSettings] = useState(false);
-  const router = useRouter();
-  const end = useRef<HTMLDivElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
-  const [to] = useState(() => withOf(face));
-
-  const load = useCallback(async () => {
-    const found = await appAction<Chat>("chat", { chat: to });
-    if (!found.ok) return say(found.message);
-    setChat(found.result);
-    void appAction("read_chat", { chat: to });
-  }, [say, to]);
-  useEffect(() => {
-    // Loading what the server has is exactly what this effect is for; nothing is set until it answers.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-    const returned = () => document.visibilityState === "visible" && void load();
-    document.addEventListener("visibilitychange", returned);
-    const source = live ? new EventSource("/api/live") : null;
-    if (source) source.onmessage = () => void load();
-    return () => {
-      document.removeEventListener("visibilitychange", returned);
-      source?.close();
-    };
-  }, [live, load, refresh]);
-  useEffect(() => {
-    // Newer browsers answer with a promise here, which an effect must not return.
-    void end.current?.scrollIntoView({ block: "end" });
-  }, [chat?.messages.length]);
-
-  const send = async (thing: string | null, text: string | null) => {
-    setBusy(true);
-    const done = await appAction("send", { chat: to, text, thing });
-    if (done.ok) {
-      if (text) setWords("");
-      await load();
-    } else say(done.message);
-    setBusy(false);
-  };
-  const sendFile = async (kind: "photo" | "voice", file: Blob, seconds?: number) => {
-    setBusy(true);
-    const kept = await upload(kind, file, { seconds });
-    setBusy(false);
-    if (kept.ok) await send(kept.id, null);
-    else say(kept.message);
-  };
-  const recorder = useRecorder((note, seconds) => void sendFile("voice", note, seconds));
-
-  return (
-    <section className={styles.chat} aria-label={face.name}>
-      <p className={styles.private}>
-        <button type="button" className={styles.round} aria-label="Back to everyone" onClick={onBack}><ArrowLeft aria-hidden /></button>
-        {face.person ? <span>Only you and {face.name} can see this. <Link href={`/family/with/${face.person}`}>Everything you and {face.name} share</Link></span> : `Only ${chat?.people.join(", ") ?? "this group"} can see this.`}
-        {face.group && chat && <button type="button" className={styles.round} aria-label="Group settings" onClick={() => setSettings(true)}><Settings2 aria-hidden /></button>}
-      </p>
-      {settings && chat && <GroupSettings id={face.group!} chat={chat} onClose={() => setSettings(false)} onChanged={() => (setSettings(false), void load(), router.refresh())} onLeft={onBack} />}
-      <Messages>
-        {chat?.messages.map((each) => (
-          <Message
-            key={each.id}
-            type={each.mine && !each.fromWidToday ? "sent" : "received"}
-            name={each.fromWidToday ? "WidToday" : face.group && !each.mine ? each.by : undefined}
-            text={<>{each.text}{each.about && <Pointed about={each.about} />}</>}
-            textFooter={when(each.at)}
-          />
-        ))}
-        <div ref={end} />
-      </Messages>
-      {chat && !chat.messages.length && <p className={styles.empty}>Nothing yet. Say hello.</p>}
-      <input ref={picker} type="file" accept="image/*" hidden onChange={(event) => event.target.files?.[0] && void sendFile("photo", event.target.files[0])} />
-      <div className={styles.message_bar}>
-      <Messagebar
-        className={styles.message_box}
-        placeholder="Message"
-        value={words}
-        onInput={(event: React.ChangeEvent<HTMLTextAreaElement>) => setWords(event.target.value)}
-        right={<button type="button" className={styles.send} aria-label="Send" disabled={busy || !words.trim()} onClick={() => void send(null, words.trim())}><Send aria-hidden /></button>}
-      />
-          <span className={styles.bar_buttons}>
-            <button type="button" aria-label="Send a photo" disabled={busy} onClick={() => picker.current?.click()}><ImagePlus aria-hidden /></button>
-            <button type="button" aria-label={recorder.on ? "Stop recording and send" : "Record a voice note"} aria-pressed={recorder.on} disabled={busy} onClick={() => void recorder.toggle(say)}>
-              {recorder.on ? <Square aria-hidden /> : <Mic aria-hidden />}
-            </button>
-            {home.mayMake && <button type="button" aria-label="Ask WidToday to make something here" onClick={() => openAsk({ chat: to })}><Sparkles aria-hidden /></button>}
-          </span>
-      </div>
-      {recorder.on && <p className={styles.recording} role="status">Recording. Press the square to stop and send.</p>}
-    </section>
   );
 }
 
@@ -308,12 +208,12 @@ function NewGroup({ faces, opened, onClose }: { faces: ChatFace[]; opened: boole
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void appAction("start_group", { name, people }).then((done) => {
+          void appAction<{ id: string }>("start_group", { name, people }).then((done) => {
             if (!done.ok) return say(done.message);
             setName("");
             setPeople([]);
             onClose();
-            router.refresh();
+            router.push(`/chat/${done.result.id}`);
           });
         }}
       >
@@ -327,61 +227,6 @@ function NewGroup({ faces, opened, onClose }: { faces: ChatFace[]; opened: boole
         <div className={styles.buttons}>
           <button type="button" className="wt-button" data-style="quiet" onClick={onClose}>Not now</button>
           <button type="submit" className="wt-button" disabled={!people.length}>Start it</button>
-        </div>
-      </form>
-    </AppSheet>
-  );
-}
-
-/** Who is in a group. Whoever started it chooses; anyone can leave. */
-function GroupSettings({ id, chat, onClose, onChanged, onLeft }: { id: string; chat: Chat; onClose: () => void; onChanged: () => void; onLeft: () => void }) {
-  const { say } = useAsk();
-  const [name, setName] = useState(chat.name);
-  const others = chat.members.filter((each) => !each.me);
-  const [people, setPeople] = useState(others.map((each) => each.id));
-  const [everyone, setEveryone] = useState<{ id: string; name: string }[]>(others);
-  const [leaving, setLeaving] = useState(false);
-  useEffect(() => {
-    if (!chat.mayChange) return;
-    void appAction<ChatFace[]>("chats", {}).then((done) => done.ok && setEveryone(done.result.flatMap((each) => (each.person ? [{ id: each.person, name: each.name }] : []))));
-  }, [chat.mayChange]);
-  const save = async () => {
-    const done = await appAction("change_group", { group: id, name, people });
-    if (done.ok) onChanged();
-    else say(done.message);
-  };
-  const leave = async () => {
-    const done = await appAction("leave_group", { group: id });
-    if (done.ok) onLeft();
-    else say(done.message);
-  };
-  return (
-    <AppSheet opened onClose={onClose} label="Group settings">
-      <form onSubmit={(event) => (event.preventDefault(), void save())}>
-        <h2>{chat.mayChange ? "Change this group" : chat.name}</h2>
-        {chat.mayChange ? (
-          <>
-            <label className={styles.field}>Its name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
-            <div>
-              {everyone.map((each) => (
-                <label key={each.id} className={styles.tick}>
-                  <input type="checkbox" checked={people.includes(each.id)} onChange={(event) => setPeople(event.target.checked ? [...people, each.id] : people.filter((one) => one !== each.id))} /> {each.name}
-                </label>
-              ))}
-            </div>
-            <p className={styles.quiet}>Someone you add sees only what comes after.</p>
-          </>
-        ) : (
-          <ul>{chat.members.map((each) => <li key={each.id}>{each.name}{each.me && " (you)"}</li>)}</ul>
-        )}
-        {leaving && <p>You won&apos;t see this group any more. What you wrote stays for the others.{chat.mayChange && " Nobody else can change who is in it."}</p>}
-        <div className={styles.buttons}>
-          {chat.mayChange ? (
-            <button type="submit" className="wt-button" disabled={!name.trim() || !people.length}>Keep this</button>
-          ) : (
-            <button type="button" className="wt-button" onClick={onClose}>Done</button>
-          )}
-          <button type="button" className="wt-button" data-style="quiet" onClick={() => (leaving ? void leave() : setLeaving(true))}>{leaving ? "Yes, leave" : "Leave the group"}</button>
         </div>
       </form>
     </AppSheet>

@@ -30,14 +30,14 @@ export const features: Feature[] = [
   { id: "characters", name: "Characters and worlds", group: "experience", about: "characters, worlds and places to reuse in stories and pictures" },
   { id: "science", name: "Science and discovery", group: "experience", about: "molecules, planets and how things work, with trusted facts" },
   { id: "studio", name: "Art and inventions", group: "experience", about: "drawings, pictures, sounds and inventions" },
-  { id: "memories", name: "Memories and albums", group: "experience", components: ["PhotoAlbum", "FamilyStories", "Recording", "RecordVoice", "AddPhoto", "FamilyTree", "Timeline"], about: "memories, recordings, photos, albums, treasured objects, the family tree and the family's history" },
+  { id: "memories", name: "Memories and albums", group: "experience", components: ["PhotoCard", "PhotoAlbum", "FamilyStories", "Recording", "RecordVoice", "AddPhoto", "FamilyTree", "Timeline"], about: "memories, recordings, photos, albums, treasured objects, the family tree and the family's history" },
   { id: "collections", name: "Collections and quests", group: "experience", components: ["Shelf"], about: "things someone has made, found or finished" },
 
   { id: "lists", name: "Shared lists", group: "everyday", about: "groceries, packing and other simple lists people tick" },
   { id: "trackers", name: "Trackers", group: "everyday", components: ["LineChart"], about: "recording something again and again over time" },
   { id: "tasks", name: "Tasks and chores", group: "everyday", about: "jobs someone does, given to people, with days and repeats" },
   { id: "events", name: "Calendar", group: "everyday", about: "events, birthdays and dates" },
-  { id: "expenses", name: "Money and expenses", group: "everyday", components: ["LineChart", "Progress"], about: "income, bills, spending, savings and who owes whom" },
+  { id: "expenses", name: "Money and expenses", group: "everyday", components: ["LineChart", "Progress", "PartsChart"], about: "income, bills, spending, savings and who owes whom" },
   { id: "reminders", name: "Reminders", group: "everyday", about: "being reminded of something at a time, once or repeating" },
   { id: "dreams", name: "Dreams", group: "everyday", components: ["Progress"], about: "hopes for one person, a couple or the family" },
   { id: "careers", name: "Career tracks", group: "everyday", components: ["Progress"], about: "paths of work or learning, with steps and achievements" },
@@ -45,7 +45,7 @@ export const features: Feature[] = [
   { id: "projects", name: "Projects", group: "everyday", components: ["Progress"], about: "personal or shared work, with steps, notes and costs" },
   { id: "dependents", name: "Dependents", group: "everyday", about: "who relies on whom, for what, and who can step in" },
   { id: "documents", name: "Documents", group: "everyday", about: "where important papers are and who knows" },
-  { id: "information", name: "People and household information", group: "everyday", about: "contacts, household facts, and cards about people" },
+  { id: "information", name: "What our home knows", group: "everyday", about: "contacts, household facts, cards about people, who is responsible for what and who can step in, how things at home are done, and what was decided and why" },
 
   { id: "family", name: "Messages, groups and the feed", group: "together", components: ["VoteRow", "FamilyStories", "FamilyFaces", "Shelf", "PhotoAlbum", "Recording", "Timeline"], about: "private chats, groups, votes, the family feed, what two people share, and the family storybook" },
 

@@ -322,6 +322,16 @@ export async function createThing(
   return thing!.id;
 }
 
+/** Everyone who may see a thing now, its owner included. For deciding what may be said in front of them. */
+export async function whoMaySee(db: Database, id: string, householdId: string): Promise<string[]> {
+  const [thing] = await db.select({ owner: things.ownerId, everyone: things.everyone }).from(things).where(and(eq(things.id, id), eq(things.householdId, householdId), isNull(things.deletedAt)));
+  if (!thing) return [];
+  const here = (await householdPeople(db, householdId)).map((each) => each.id);
+  if (thing.everyone) return here;
+  const shared = (await db.select({ id: shares.personId }).from(shares).where(eq(shares.thingId, id))).map((each) => each.id);
+  return here.filter((each) => each === thing.owner || shared.includes(each));
+}
+
 /** The people a thing reaches besides its owner. Only its owner is told. */
 export async function sharedWith({ db, person }: Pick<Context, "db" | "person">, id: string): Promise<string[]> {
   const [thing] = await db.select({ everyone: things.everyone }).from(things).where(and(eq(things.id, id), eq(things.ownerId, person.id)));

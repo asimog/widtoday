@@ -7,6 +7,8 @@ import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
 import { Face } from "./face";
 import { familyComponents } from "./family";
 import { familyParts } from "./family-parts";
+import { arranging, moreParts } from "./layout";
+import { RollingNumber } from "@/vendor/cult-ui/rolling-number";
 
 /*
  * Saved screens store values by position. Never reorder or remove a prop here:
@@ -27,6 +29,13 @@ export const Text = defineComponent({
     ) : null,
 });
 
+function Counted({ value }: { value: number }) {
+  const calm = useCalm();
+  const places = Math.min(2, (String(value).split(".")[1] ?? "").length);
+  const format = (each: number) => each.toLocaleString("en", { minimumFractionDigits: places, maximumFractionDigits: places });
+  return calm ? format(value) : <RollingNumber value={value} precision={places} format={format} />;
+}
+
 export const Stat = defineComponent({
   name: "Stat",
   description: "One important number or value with a label, such as how many are left.",
@@ -34,7 +43,8 @@ export const Stat = defineComponent({
   component: ({ props }) => (
     <dl className="wt-stat" data-tone={props.tone ?? "normal"}>
       <dt>{shown(props.label)}</dt>
-      <dd>{shown(props.value) || "–"}</dd>
+      {/* A changed number counts, unless the person asked for less movement. */}
+      <dd>{typeof props.value === "number" && Number.isFinite(props.value) ? <Counted value={props.value} /> : shown(props.value) || "–"}</dd>
     </dl>
   ),
 });
@@ -192,7 +202,7 @@ export const Item = defineComponent({
   props: z.object({
     title: z.string(),
     detail: z.string().optional(),
-    buttons: z.array(Button.ref).optional(),
+    buttons: z.array(Button.ref).max(3).optional(),
     tone: z.enum(["normal", "good", "bad"]).optional(),
     person: z.string().optional().describe("a family member's name, to show their face beside it"),
   }),
@@ -208,7 +218,9 @@ export const Item = defineComponent({
   ),
 });
 
-const inside = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents, ...familyParts] as const;
+const leaves = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents, ...familyParts, ...moreParts] as const;
+const { Row, Section, Tab, Tabs } = arranging(leaves);
+const inside = [...leaves, Row, Section, Tabs] as const;
 
 export const Panel = defineComponent({
   name: "Panel",
@@ -222,4 +234,13 @@ export const Panel = defineComponent({
   ),
 });
 
-export const basicComponents = [Panel, ...inside];
+export const basicComponents = [Panel, ...inside, Tab];
+
+/** How the prompt lays the components out. It only organises them: what may be used is checked on the server. */
+export const basicGroups = [
+  { name: "Arranging a screen", components: ["Panel", "Section", "Row", "Tabs", "Tab"], notes: ["- A short screen needs only Panel. Put two to four Stats, or two Buttons, in a Row. Use Section once there are two clear parts, and Tabs when only one part is wanted at a time.", "- Everything has to read well on a phone, so never rely on things being side by side."] },
+  { name: "Words and numbers", components: ["Text", "Stat", "Callout", "Progress", "Table", "BarChart", "PartsChart", "LineChart"], notes: ["- One number: Stat. Several to compare: BarChart. Parts of a whole: PartsChart. Change over time: LineChart. Exact figures side by side: Table."] },
+  { name: "Records in a list", components: ["Item", "CheckItem", "Steps", "PhotoCard", "People", "FamilyFaces"], notes: ["- Only ticked: CheckItem. Has details or its own buttons: Item. In a fixed order: Steps. Has a photo: PhotoCard.", "- Make one for each record with @Each."] },
+  { name: "Things to press and change", components: ["Button", "TextBox", "Choice", "Slider", "Switch", "Rating", "VoteRow", "Countdown", "RecordVoice", "AddPhoto", "StartCard"], notes: ["- One of a few answers: Choice. On or off: Switch. A number to try out: Slider. A number to record: TextBox with number."] },
+  { name: "Photos, voices and family history", components: ["PhotoAlbum", "FamilyStories", "Recording", "Shelf", "Timeline", "FamilyTree"] },
+];

@@ -49,6 +49,8 @@ export async function homeView(session: Session): Promise<HomeView> {
     forStorybook: await storybookToAnswer(session, {}),
     ...(await myHome(session, {})),
     person: { id: person.id, name: person.name, currency: person.household.currency, role: person.role },
+    others: here.filter((each) => each.id !== person.id),
+    features: [...on],
     cards: cards.filter((card) => mine.some((each) => each.id === card.feature && each.answer !== "off")).map((card) => card.id),
     looks: { ...startingLooks(here), ...(await drawnLooks(session, mine.some((each) => each.id === "characters"))) },
     studio: { pictures: await mayUseStudio(db, person, "picture"), narration: await mayUseStudio(db, person, "narration") },

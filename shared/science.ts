@@ -85,7 +85,7 @@ export const topics = {
     means: (result, { volts }) => `It uses ${(result * volts!).toFixed(1)} watts.`,
   },
   "light travel": {
-    about: "how long light takes to reach us from the Moon, the Sun or a planet",
+    about: "how long light takes inside our own solar system, as far as Neptune and no further",
     given: [slider("distance", "How far away", "million km", 0.4, 4500, 150, 0.1)],
     result: { label: "Light takes", unit: "minutes" },
     rule: "Light covers 299,792 kilometres every second.",
@@ -177,3 +177,16 @@ export function curve(name: TopicName, given: Record<string, number>, along: str
 
 /** What a fact card can be about. Each kind has one trusted source. */
 export const FACT_KINDS = ["element", "planet", "living thing", "country"] as const;
+
+/** Places light comes from, each many times further than the last. Distances from Earth, rounded, and the closest for a planet. */
+export type SpaceStop = { name: string; kind: "world" | "star" | "cloud" | "galaxy"; far: string; light: string; about: string; colour: string; size: number };
+export const SPACE_STOPS: SpaceStop[] = [
+  { name: "the Moon", kind: "world", far: "384,000 km", light: "1.3 seconds", about: "The furthest anyone has ever travelled.", colour: "#cfd1dd", size: 0.45 },
+  { name: "the Sun", kind: "star", far: "150 million km", light: "8 minutes", about: "The sunlight on your hand left the Sun about 8 minutes ago.", colour: "#ffc94d", size: 1.5 },
+  { name: "Jupiter", kind: "world", far: "about 590 million km", light: "about 33 minutes", about: "The biggest planet. More than a thousand Earths would fit inside it.", colour: "#d9a878", size: 1.1 },
+  { name: "Neptune", kind: "world", far: "about 4.3 billion km", light: "about 4 hours", about: "The furthest planet from the Sun.", colour: "#4d7dff", size: 0.85 },
+  { name: "Proxima Centauri", kind: "star", far: "4.2 light-years", light: "4.2 years", about: "The nearest star after the Sun.", colour: "#ff8a66", size: 0.7 },
+  { name: "the Orion Nebula", kind: "cloud", far: "about 1,300 light-years", light: "about 1,300 years", about: "A cloud where new stars are being made.", colour: "#a678ff", size: 1.4 },
+  { name: "the middle of our galaxy", kind: "galaxy", far: "about 26,000 light-years", light: "about 26,000 years", about: "Our own galaxy, the Milky Way, turns around it.", colour: "#ffcf8a", size: 3 },
+  { name: "the Andromeda galaxy", kind: "galaxy", far: "about 2.5 million light-years", light: "about 2.5 million years", about: "The nearest large galaxy to ours. The light you see from it set out long before there were people.", colour: "#9db4ff", size: 3 },
+];

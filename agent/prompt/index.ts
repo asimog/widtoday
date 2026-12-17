@@ -24,6 +24,7 @@ const RULES = [
   "Make the smallest module that does what was asked. No counts, totals, charts, notes, extra buttons or extra sections unless the request asks for them: people add those later by asking. For a tracker, record the two or three things people would want to know later, such as what and how much.",
   "When changing a module, add or change only what was asked. Leave wording, order and everything else alone.",
   "Say what belongs there when a list is empty.",
+  "When there are two to four Stats, put them in one Row.",
   "Show people a row's `day`, not its `date`.",
   "The module is kept and opened again later, so never write today's date, this month or this year into it. For those, use a tool's `period`.",
   "Titles and labels are plain, warm and short. No technical words.",
@@ -39,7 +40,7 @@ function schemaOf(schema: z.ZodObject) {
 }
 
 /** The part that stays the same from one request to the next comes first, so providers can reuse it. */
-export function systemPrompt(tools: Tool[], features = new Set(tools.map((tool) => tool.feature))) {
+export function systemPrompt(tools: Tool[], features: ReadonlySet<string> = new Set(tools.map((tool) => tool.feature)), inUse?: ReadonlySet<string>) {
   const specs: ToolSpec[] = tools.map((tool) => ({
     name: tool.name,
     description: tool.description,
@@ -48,11 +49,11 @@ export function systemPrompt(tools: Tool[], features = new Set(tools.map((tool) 
     annotations: { readOnlyHint: tool.kind === "read" },
   }));
   return generateSystemPrompt({
-    library: libraryFor(librarySpec, features),
+    library: libraryFor(librarySpec, features, inUse),
     promptOptions: {
       preamble: PREAMBLE,
       tools: specs,
-      toolExamples: examplesFor(features),
+      toolExamples: examplesFor(features as Set<string>),
       additionalRules: RULES,
       toolCalls: true,
       bindings: true,

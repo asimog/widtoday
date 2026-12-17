@@ -2,18 +2,18 @@ import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { householdPeople, namesOf } from "@/server/people";
 import { announce } from "@/server/platform/live";
-import { guarded, hasAccess, letSee, type Context } from "@/server/permissions/guard";
+import { guarded, hasAccess, letSee, whoMaySee, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { titlesOf } from "@/server/search/entries";
 import type { ChatFace, ChatMessage } from "@/shared/family";
 import { conversations, members, messages } from "./tables";
 
 const feature = "family";
-export type ChatWith = { person: string } | { group: string };
+export type ChatWith = { person: string } | { group: string } | { thread: string };
 const pairOf = (one: string, two: string) => [one, two].sort().join(" ");
 
 /** The chat this person is in now, or nothing. Being the Owner opens nobody's chat. */
-async function chatFor({ db, person }: Context, chat: ChatWith) {
+export async function chatFor({ db, person }: Context, chat: ChatWith) {
   const [found] = await db
     .select({ chat: conversations, member: members })
     .from(conversations)
@@ -21,14 +21,21 @@ async function chatFor({ db, person }: Context, chat: ChatWith) {
     .where(
       and(
         eq(conversations.householdId, person.household.id),
-        "person" in chat ? eq(conversations.pair, pairOf(person.id, chat.person)) : and(eq(conversations.id, chat.group), eq(conversations.kind, "group")),
+        "person" in chat ? eq(conversations.pair, pairOf(person.id, chat.person)) : "thread" in chat ? eq(conversations.id, chat.thread) : and(eq(conversations.id, chat.group), eq(conversations.kind, "group")),
       ),
     );
+  // Being in a thing's chat lasts only as long as they may see the thing.
+  if (found?.chat.aboutId && !(await hasAccess(db, person, found.chat.aboutId, "see"))) return null;
   return found ?? null;
 }
 
-const inChat = async ({ db }: Pick<Context, "db">, id: string) =>
-  (await db.select({ id: members.personId }).from(members).where(and(eq(members.conversationId, id), isNull(members.leftAt)))).map((each) => each.id);
+/** Who can read a chat now. A thing's chat is open to everyone who may see the thing, whether or not they have looked. */
+export async function inChat({ db }: Pick<Context, "db">, id: string) {
+  const [chat] = await db.select({ kind: conversations.kind, about: conversations.aboutId, household: conversations.householdId }).from(conversations).where(eq(conversations.id, id));
+  if (chat?.kind === "home") return (await householdPeople(db, chat.household)).map((each) => each.id);
+  if (chat?.about) return whoMaySee(db, chat.about, chat.household);
+  return (await db.select({ id: members.personId }).from(members).where(and(eq(members.conversationId, id), isNull(members.leftAt)))).map((each) => each.id);
+}
 
 async function known({ db, person }: Context, ids: string[]) {
   const people = await householdPeople(db, person.household.id);
@@ -74,7 +81,7 @@ export const openChat = guarded(
     const found = await chatFor(context, chat);
     if (!found) {
       // Two people who haven't written yet. A group that isn't theirs looks like no group.
-      if ("group" in chat) throw new NotFound();
+      if (!("person" in chat)) throw new NotFound();
       const [other] = (await known(context, [chat.person])).filter((each) => each.id === chat.person);
       return { id: null, name: other!.name, people: [person.name, other!.name], mayChange: false, members: [] as { id: string; name: string; me: boolean }[], messages: [] as ChatMessage[], more: false };
     }
@@ -125,7 +132,7 @@ export const sendMessage = guarded({ name: "send_message", feature, kind: "save"
   if (text && text.length > limits().messageCharacters) throw new NotValid("That's too long for one message. Send it in parts.");
   let chat = (await chatFor(context, input.chat))?.chat.id;
   if (!chat) {
-    if ("group" in input.chat || input.chat.person === person.id) throw new NotFound();
+    if (!("person" in input.chat) || input.chat.person === person.id) throw new NotFound();
     await known(context, [input.chat.person]);
     const pair = pairOf(person.id, input.chat.person);
     const [made] = await db
@@ -231,7 +238,7 @@ export const leaveGroup = guarded({ name: "leave_group", feature, kind: "save" }
 export const peopleInChat = guarded({ name: "see_chat_people", feature, kind: "read" }, async (context, { chat }: { chat: ChatWith }) => {
   const found = await chatFor(context, chat);
   if (found) return inChat(context, found.chat.id);
-  if ("group" in chat) throw new NotFound();
+  if (!("person" in chat)) throw new NotFound();
   await known(context, [chat.person]);
   return [context.person.id, chat.person];
 });

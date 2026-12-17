@@ -7,7 +7,7 @@ The owner's reference image sets the style:
 - A picture at the top of each home that suits the person: space and adventure for a child, the family house for parents, a sunny garden for a grandparent.
 - White rounded cards on a soft, warm background.
 - Deep navy text, a strong blue for actions, and purple, green and orange as friendly accents.
-- A large round blue Ask button in the centre of the bottom bar. The drawings show a microphone; use another symbol until speaking is supported.
+- A toolbar with five pages: Home, Chat, Family, Explore, More. Along the bottom on a phone, down the side on a wide screen, where it can be hidden. The drawings still show the old Ask button.
 - Friendly illustrated faces, and the family's real photos where they have them.
 
 Phone-sized drawings of 19 screens are at https://claude.ai/artifact/GjXwEU9aaDQHEpF4Px6GCS (private to the owner). They are drawings, not working screens.

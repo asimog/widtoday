@@ -35,7 +35,7 @@ function timeNow(time: string): Time {
 
 export function Home({ home, due }: { home: HomeView; due: { now: { time: string }; missed: DueItem[]; coming: DueItem[] } }) {
   const router = useRouter();
-  const { tools, refresh, reload, ask, openAsk, working, typed } = useAsk();
+  const { tools, refresh, reload, ask, openAsk, typed } = useAsk();
   const [moving, setMoving] = useState(false);
   // Stays until everyone has been added, so nobody's home is built around half a family.
   const [describing, setDescribing] = useState(home.alone && !home.started);
@@ -75,17 +75,12 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
         />
         <div className={styles.under}>
           <button type="button" onClick={() => openModule(module.id)}>
-            Open <span className={styles.hidden}>{module.title}</span>
+            Open its chat <span className={styles.hidden}>{module.title}</span>
           </button>
-          {module.mayChange && home.mayMake && (
-            <button type="button" disabled={working} onClick={() => openAsk({ module })}>
-              Change <span className={styles.hidden}>{module.title}</span>
-            </button>
-          )}
         </div>
       </article>
     ),
-    [ask, home.looks, home.mayMake, home.person.currency, openAsk, openModule, refresh, tools, typed, working],
+    [ask, home.looks, home.person.currency, openModule, refresh, tools, typed],
   );
   const showModule = useMemo(() => {
     const byId = new Map(home.modules.map((module) => [module.id, module]));
@@ -105,13 +100,13 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
         />
         <h1>{home.person.name}&apos;s home</h1>
       </header>
-      <Asks toAnswer={home.toAnswer} asked={home.asked} newDevices={home.newDevices} offers={home.offers} offered={home.offered} forStorybook={home.forStorybook} working={working} onMake={(request) => ask({ request })} />
+      <Asks toAnswer={home.toAnswer} asked={home.asked} newDevices={home.newDevices} offers={home.offers} offered={home.offered} forStorybook={home.forStorybook} working={false} onMake={(request) => ask({ request })} />
       <Due missed={due.missed} coming={due.coming} />
 
       {!home.started && home.mayMake && (describing ? <WhoIsHere onDone={() => setDescribing(false)} /> : <Beginning />)}
 
       {home.tryAsking && home.started && (
-        <button type="button" className={styles.try} disabled={working} onClick={() => openAsk({ words: home.tryAsking! })}>
+        <button type="button" className={styles.try} onClick={() => openAsk({ words: home.tryAsking! })}>
           <span>Try asking</span>
           {home.tryAsking}
         </button>

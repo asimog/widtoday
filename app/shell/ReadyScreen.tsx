@@ -13,15 +13,15 @@ import styles from "./shell.module.css";
  * A page that is there from the start, written in the same language as everything the AI makes. Asking
  * for a change keeps a copy for this person and changes that.
  */
-export function ReadyScreen({ page, title, source, module, path }: { page: string; title: string; source: string; module: ModuleView | null; path: string }) {
+export function ReadyScreen({ page, title, source, module }: { page: string; title: string; source: string; module: ModuleView | null }) {
   const router = useRouter();
-  const { home, tools, refresh, ask, openAsk, working, typed, say } = useAsk();
+  const { home, tools, refresh, ask, openAsk, typed, say } = useAsk();
   const [busy, setBusy] = useState(false);
   const change = async () => {
     setBusy(true);
     const kept = await appAction<ModuleView>("change_ready", { page });
     setBusy(false);
-    if (kept.ok) openAsk({ module: kept.result, back: path });
+    if (kept.ok) openAsk({ module: kept.result });
     else say(kept.message);
   };
   return (
@@ -37,7 +37,7 @@ export function ReadyScreen({ page, title, source, module, path }: { page: strin
         />
       </article>
       <div className={styles.buttons}>
-        {home.mayMake && <button type="button" className="wt-button" data-style="quiet" disabled={working || busy} onClick={() => void change()}>Change this page</button>}
+        {home.mayMake && <button type="button" className="wt-button" data-style="quiet" disabled={busy} onClick={() => void change()}>Change this page</button>}
         {module && module.version > 1 && (
           <button
             type="button" className="wt-button" data-style="quiet"

@@ -67,7 +67,7 @@ function useVoice(better: (() => Promise<string | null>) | null) {
   return { speaking, read, stop };
 }
 
-export function StoryScreen({ first, together, people }: { first: OpenedStory; together: boolean; people: { id: string; name: string }[] }) {
+export function StoryScreen({ first, together, people, inChat = false }: { first: OpenedStory; together: boolean; people: { id: string; name: string }[]; inChat?: boolean }) {
   const router = useRouter();
   const { home, tools, say } = useAsk();
   const [story, setStory] = useState(first);
@@ -141,14 +141,15 @@ export function StoryScreen({ first, together, people }: { first: OpenedStory; t
     };
   }, [id, startLeaf, together]);
 
+  const Whole = inChat ? "section" : "main";
   const closeMore = useCallback(() => setDoing(false), []);
   const [one, two] = story.choices;
   const open = useMemo(() => ({ first: one && !one.open ? (one.why ?? "Not yet.") : null, second: two && !two.open ? (two.why ?? "Not yet.") : null, busy }), [busy, one, two]);
 
   return (
-    <main className={styles.story} data-library={library}>
+    <Whole className={styles.story} data-library={library} data-in-chat={inChat || undefined}>
       <div className={styles.story_bar}>
-        <Link href="/explore">← Explore</Link>
+        {inChat ? <span /> : <Link href={`/open/${id}`}>← Its chat</Link>}
         <span>
           {library === "guided" && (
             <button type="button" className={styles.small} onClick={() => setLook(look === "console" ? "eight_bit" : "console")}>
@@ -217,6 +218,6 @@ export function StoryScreen({ first, together, people }: { first: OpenedStory; t
       )}
       <StoryMore story={story} opened={doing} onClose={closeMore} />
       <ShareSheet id={id} title={story.title} people={people} opened={sharing} onClose={() => setSharing(false)} />
-    </main>
+    </Whole>
   );
 }

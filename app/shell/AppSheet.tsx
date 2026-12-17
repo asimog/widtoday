@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Sheet } from "konsta/react";
 import styles from "./shell.module.css";
+
+const never = () => () => {};
 
 /** A sheet from the bottom. While it is closed, nothing in it can be reached by a keyboard or a screen reader. */
 export function AppSheet({ opened, onClose, label, children }: { opened: boolean; onClose: () => void; label?: string; children: ReactNode }) {
@@ -16,9 +19,12 @@ export function AppSheet({ opened, onClose, label, children }: { opened: boolean
       before?.focus?.();
     };
   }, [onClose, opened]);
-  return (
+  const page = useSyncExternalStore(never, () => document.getElementById("sheets"), () => null);
+  // Over everything, wherever it was opened from: a chat scrolls and fades its own edges.
+  return page && createPortal(
     <Sheet className={styles.sheet} opened={opened} onBackdropClick={onClose} role="dialog" aria-modal aria-label={label} inert={!opened}>
       {opened ? children : null}
-    </Sheet>
+    </Sheet>,
+    page,
   );
 }

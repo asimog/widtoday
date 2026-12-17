@@ -131,7 +131,7 @@ export const library = createLibrary({
     {
       name: "The moments",
       components: ["DreamStory", "Moment", "DustMoment"],
-      notes: ["- Write 4 to 6 moments of at most 24 words. At most one is a DustMoment.", "- Quiet and poetic. No choices and no questions for the reader."],
+      notes: ["- At most one is a DustMoment.", "- Quiet and poetic. No choices and no questions for the reader."],
     },
     artGroup,
   ],

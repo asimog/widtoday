@@ -1,20 +1,26 @@
 import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { households, people } from "@/server/people/tables";
 import { things } from "@/server/permissions/tables";
+import { THREAD_KINDS, type Reply } from "@/shared/chat";
 
 const when = (name: string) => timestamp(name, { withTimezone: true });
 
-/** A private chat between two people, or a group. */
+/** Every chat. Which kinds there are is in `shared/chat.ts`. */
 export const conversations = pgTable(
   "conversations",
   {
     id: uuid().primaryKey().defaultRandom(),
     householdId: uuid("household_id").notNull().references(() => households.id),
-    kind: text({ enum: ["two", "group"] }).notNull(),
-    /** Only groups have a name. */
+    kind: text({ enum: THREAD_KINDS }).notNull(),
+    /** For a group, and for a chat of someone's own once it has begun. */
     name: text(),
-    /** The two people's ids in order, so each pair has one chat. */
+    /**
+     * What there is only one chat for: two people's ids in order, "home" and the household, "mine" and a
+     * person, or "thing" and what the chat is about.
+     */
     pair: text().unique(),
+    /** The screen, app or story a thing's chat is about. */
+    aboutId: uuid("about_id").references(() => things.id),
     madeBy: uuid("made_by").notNull().references(() => people.id),
     createdAt: when("created_at").notNull().defaultNow(),
   },
@@ -40,11 +46,13 @@ export const messages = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     conversationId: uuid("conversation_id").notNull().references(() => conversations.id),
     by: uuid("by").notNull().references(() => people.id),
-    /** Made by WidToday for the group, because `by` asked. It always holds a thing, never only words. */
+    /** Made by WidToday because `by` asked. It holds a thing or a card, with one short line at most. */
     fromWidToday: boolean("from_widtoday").notNull().default(false),
     text: text(),
     /** A photo, a voice note, or anything made in WidToday. */
     thingId: uuid("thing_id").references(() => things.id),
+    /** A card to answer, or what went wrong, when there is no thing to show. */
+    reply: jsonb().$type<Reply>(),
     removedAt: when("removed_at"),
     at: when("at").notNull().defaultNow(),
   },

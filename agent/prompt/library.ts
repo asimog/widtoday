@@ -12,11 +12,12 @@ const special = () => {
 
 /**
  * The component library with only what a request needs. A smaller choice gives better screens and
- * costs less. The full library still shows the result, so nothing made this way can fail to appear.
+ * costs less. The prompt, the checks and the repair all use this one choice. `inUse` are the ones a
+ * screen being changed already has, so changing an older screen never takes anything from it.
  */
-export function libraryFor(library: LibrarySpec, wanted: ReadonlySet<string>): LibrarySpec {
+export function libraryFor<Spec extends LibrarySpec>(library: Spec, wanted: ReadonlySet<string>, inUse: ReadonlySet<string> = new Set()): Spec {
   const leaveOut = [...special()].filter(([, ids]) => ![...ids].some((id) => wanted.has(id))).map(([name]) => name);
-  const gone = new Set(leaveOut.filter((name) => name in library.components && name !== library.root));
+  const gone = new Set(leaveOut.filter((name) => name in library.components && name !== library.root && !inUse.has(name)));
   if (!gone.size) return library;
   const withoutThem = (signature: string) =>
     // A slot such as (Text | Planet | Stat)[] loses the ones that were left out.

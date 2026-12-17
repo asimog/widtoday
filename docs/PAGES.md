@@ -21,9 +21,9 @@ Each home starts useful. The first time someone opens theirs, the AI writes its 
 | **Explore** | Stories, science, making things, and "Make your own app" |
 | **More** | Everything else: documents, albums, people, settings, changing the page |
 
-Explore opens with a card for each experience, such as Story or Discover. The Ask button shows the same cards above its box. A card sets what will be made; the person adds one idea.
+Explore offers different things to a child, an adult, the Owner and OwnerDelegate, and a grandparent. What each sees is one list in `shared/suggestions.ts`, and only what is turned on for them is shown. Pressing one opens a new chat with the kind already chosen or the first words in the box. Private planning is never in Explore.
 
-The bottom bar never changes, so nobody gets lost. The Ask button in the middle works from every page and knows what is on screen, so "make this bigger" or "share this with Grandpa" makes sense.
+The toolbar never changes, so nobody gets lost. Opening a module or an app opens its chat with the live thing in it, so "make this bigger" or "share this with Grandpa" makes sense there.
 
 The private planning tools appear in More, and can be pinned to Home, for the Owner and OwnerDelegate only.
 
@@ -47,7 +47,7 @@ A few pages are there from the start: what two people share, the family's histor
 ## Apps and modules
 
 - A **module** is one block on a page: groceries, birthdays, this week's chores.
-- An **app** is a whole page about one subject, with its own icon and its own ask bar that stays on that subject.
+- An **app** is a whole page about one subject, with its own icon and its own chat that stays on that subject.
 - A module can grow into an app, and an app can place a module on a home.
 
 Asking inside an app adds to it. If a request has nothing to do with the app's subject, WidToday offers to make it on its own instead. An app can hold modules and stories. Whoever has the app can open what is added to it.

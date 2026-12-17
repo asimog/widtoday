@@ -135,3 +135,15 @@ export const myThingsTool = defineTool({
   input: z.object({ kind: z.enum(["app", "discover", "make", "treasure"]).optional() }),
   output: z.object({ rows: z.array(z.object({ id: z.uuid(), kind: z.string(), title: z.string() })) }),
 });
+
+export const householdKnowsTool = defineTool({
+  name: "household_knows",
+  description:
+    "What keeps the home running, gathered from everywhere it is kept: who does what and who can step in, how things are done, what was decided, good things to know, where papers are, who to call and what is planned. " +
+    "`section` is responsibility, how_to, decision, fact, paper, contact or plan. `gap` says what only one person knows or can do, and is empty otherwise. `person` is who does it, by name.",
+  feature: "information",
+  kind: "read",
+  usedBy: "screen",
+  input: z.object({}),
+  output: z.object({ rows: z.array(z.object({ section: z.string(), id: z.string(), name: z.string(), detail: z.string(), person: z.string(), gap: z.string() })) }),
+});

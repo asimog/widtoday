@@ -211,6 +211,38 @@ export const creationKinds = {
     screen: true,
     details: z.object({ text: words(600) }),
   },
+  decision: {
+    feature: "information",
+    plural: "decisions",
+    about: "something the household decided, and why, so nobody has to ask again",
+    screen: true,
+    details: z.object({
+      text: words(600).optional().describe("what was decided"),
+      why: words(600).optional(),
+      decided_on: day.optional(),
+      decided_by: z.array(person).max(20).optional(),
+    }),
+  },
+  responsibility: {
+    feature: "information",
+    plural: "responsibilities",
+    about: "something that keeps the home running: who does it, who can step in, how often and how. The name is the job, such as Paying the rent",
+    screen: true,
+    details: z.object({
+      done_by: person.optional().describe("the id of the person who does it"),
+      stand_in: person.optional().describe("the id of who can step in"),
+      how_often: words(80).optional(),
+      how: words(1500).optional().describe("what someone would need to know to do it"),
+    }),
+  },
+  how_to: {
+    feature: "information",
+    plural: "how_tos",
+    about: "how something at home is done, such as restarting the boiler, step by step",
+    spoken: "how-to",
+    screen: true,
+    details: z.object({ steps: z.array(z.object({ name: words(300) })).min(1).max(30), where: words(200).optional() }),
+  },
   about_person: {
     feature: "information",
     plural: "people_cards",

@@ -52,7 +52,7 @@ export const cards: Card[] = [
     example: "Why do things fall slower on the Moon?",
     feature: "science",
     styles: [{ id: null, name: "Best way to show it" }],
-    when: "finding out how something in the world works or what it is made of: things falling, molecules, planets, elements, animals, plants, countries, floating, flying, electricity, sound, light, how things spread, how savings and loans work",
+    when: "finding out how something in the world works or what it is made of: engines, machines, the heart and the body, volcanoes, stars and galaxies, things falling, molecules, planets, elements, animals, plants, countries, floating, flying, electricity, sound, light, how things spread, how savings and loans work",
   },
   {
     id: "make",

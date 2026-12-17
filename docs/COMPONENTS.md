@@ -27,12 +27,12 @@ The owner agreed how components are divided and which open source they use. The 
 | Library | Root | Built on | Style |
 |---|---|---|---|
 | Shell (not AI-written) | none | Konsta UI, react-grid-layout, Tailwind, lucide | Calm, flat |
-| `components/basic` | `Panel` | recharts, react-photo-album, Yet Another React Lightbox, react-insta-stories, react-rewards, react-vertical-timeline-component, react-family-tree | Flat 2D |
+| `components/basic` | `Panel` | cult-ui's tabs and rolling number, recharts, react-photo-album, Yet Another React Lightbox, react-insta-stories, react-rewards, react-vertical-timeline-component, react-family-tree | Flat 2D |
 | `book` | `SketchbookStory` | @lassfar/sketchbook, GSAP | Storybook drawing |
 | `slides` | `SlideStory` | Spectacle, Motion | Comic drawing |
 | `dream` | `DreamStory` | Canvas UI | Ink drawing |
 | `guided` | `GuidedStory` | 8bitcn, with Sacred as a second look; anime.js | Pixel or scratchboard drawing |
-| `discover` | `Discovery` | Matter.js, 3Dmol, a ready-made solar system, formulas drawn with Recharts, fact cards | Its own engines |
+| `discover` | `Discovery` | Matter.js, 3Dmol, a ready-made solar system, fact cards, formulas with a moving picture each; and our own 3D in React Three Fiber, eased by anime.js: an engine, a heart, a volcano, space from the Moon to Andromeda, and `Model`, which the AI builds from simple moving parts | Its own engines |
 | `make` | `Creation` | decoupage, react-sketch-canvas, Tone.js | Paper |
 | `treasure` | `TreasuredObject` | React Three Fiber, drei | A 3D model the AI builds from simple solids |
 
@@ -46,7 +46,7 @@ Tested together in a browser on 16 December 2026:
 
 | Together | What went wrong | So |
 |---|---|---|
-| anime.js and GSAP on one element | One undoes the other's movement | One animation engine for each experience |
+| anime.js and GSAP on one element | One undoes the other's movement | Never two engines on one object |
 | decoupage inside Sketchbook or react-grid-layout | Pieces can't be picked up, or move twice as far | decoupage stays in `make` |
 | react-insta-stories inside a book | A tap turns the book's page, and sliders can't be dragged | Family life only |
 | Spectacle beside anything | It takes the window and the page's address | A page of its own |
@@ -90,7 +90,17 @@ Rules:
 
 Told stories and adventures print from the same program. Inside `Printing`, each story library lays its pages out flat, one to a sheet.
 
+## Arranging
+
+`Section`, `Row`, `Tabs` and `Tab` hold other parts. What they may hold is decided once, in `components/basic/layout.tsx`. `componentGroups` sort the library by what each part is for and say which of two similar ones to use.
+
+## What moves in a scene
+
+Every place has something that moves by itself, such as snow, waves, fireflies or a ship's lights. It is on a layer of its own, `components/art/living.tsx`, so no animation engine touches it and the AI never has to ask for it.
+
 ## Lessons from the first components
+
+- A wheel or a gear in a `Model` faces whoever looks. When it lay flat until it was turned, the AI got its size wrong.
 
 - An open sheet, book or slideshow must leave nothing reachable behind it. Closed sheets are empty.
 - Sketchbook shows the blank inside of its cover on a phone, so Next goes straight to page 1.

@@ -34,7 +34,7 @@ A feature in `config/features.ts` can list the components only it needs. The AI 
 
 ## Starting one: cards
 
-Explore shows a card for each experience: Story, Story with choices, Discover, Make something. The Ask button opens the same cards above its one box.
+Explore shows a card for each experience that suits the person: Story, Story with choices, Discover, Make something. Asking for one in a chat works the same way. A question about how the world works is always answered with something to try, never with a page of words.
 
 1. Tapping a card opens one sheet: one box to type in, and the styles as buttons with one already chosen. It is a single step, not a wizard.
 2. "Make it" sends the card's name, the idea and the style. It never sends rules.

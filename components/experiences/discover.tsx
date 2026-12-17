@@ -1,17 +1,24 @@
 "use client";
 
-import { createContext, lazy, Suspense, useContext, useEffect, useId, useRef, useState } from "react";
+import { Component, createContext, lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { action, createLibrary, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import Matter from "matter-js";
 import { z } from "zod/v4";
-import { curve, FACT_KINDS, TOPICS, topics, type Topic, type TopicName } from "@/shared/science";
-import { piecesOf, shown, usePress } from "@/components/kit";
+import { curve, FACT_KINDS, SPACE_STOPS, TOPICS, topics, type Topic, type TopicName } from "@/shared/science";
+import { listOf, piecesOf, shown, usePress } from "@/components/kit";
+import { FormulaPicture } from "./formula-picture";
+import type { ModelFlow, ModelPart } from "./inside-3d";
 
 /** A molecule's shape, from PubChem through our server. The app gives this; nothing here fetches by itself. */
 export type MoleculeFacts = { found: boolean; source: string; name?: string; formula?: string; one_molecule?: boolean; atoms?: { element: string; x: number; y: number; z: number }[]; bonds?: { from: number; to: number; order: number }[] };
 export const LookUpMolecule = createContext<(name: string) => Promise<MoleculeFacts>>(() => Promise.reject(new Error("Not connected")));
 
 const Curve = lazy(() => import("./curve"));
+const EngineView = lazy(() => import("./inside-3d").then((found) => ({ default: found.EngineView })));
+const HeartView = lazy(() => import("./inside-3d").then((found) => ({ default: found.HeartView })));
+const VolcanoView = lazy(() => import("./inside-3d").then((found) => ({ default: found.VolcanoView })));
+const SpaceView = lazy(() => import("./inside-3d").then((found) => ({ default: found.SpaceView })));
+const ModelView = lazy(() => import("./inside-3d").then((found) => ({ default: found.ModelView })));
 
 const WIDTH = 360;
 const FLOOR = 300;
@@ -253,6 +260,7 @@ export const TryFormula = defineComponent({
     const result = topic.work(values);
     return (
       <div className="wt-engine">
+        <FormulaPicture name={name} given={values} result={result} label={`${topic.result.label}: ${tidy(result)} ${topic.result.unit}`} />
         {topic.given.map((each) => (
           <div key={each.key} className="wt-field">
             <div className="wt-slider-top">
@@ -323,6 +331,170 @@ export const SolarSystem = defineComponent({
   },
 });
 
+/** A device that can't draw in 3D still gets the words and the sliders. */
+class Drawn extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  render() {
+    return this.state.failed ? <p className="wt-text">This device can&apos;t show it in 3D.</p> : <Suspense fallback={<div className="wt-stage" />}>{this.props.children}</Suspense>;
+  }
+}
+
+/** One of an engine's own sliders. Nothing else on the screen needs it, so it isn't a $variable. */
+function Own({ label, value, set, min, max, step = 1, says }: { label: string; value: number; set: (value: number) => void; min: number; max: number; step?: number; says?: string }) {
+  const id = useId();
+  return (
+    <div className="wt-field">
+      <div className="wt-slider-top"><label htmlFor={id}>{label}</label>{says && <output htmlFor={id}>{says}</output>}</div>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => set(Number(event.target.value))} />
+    </div>
+  );
+}
+
+const STROKES = ["In: air and fuel are pulled in.", "Squeeze: they are pressed tight.", "Bang: a spark lights them and pushes the piston down.", "Out: the used gas is pushed away."];
+export const EngineInside = defineComponent({
+  name: "EngineInside",
+  description: "A car's petrol engine, cut open and running, to speed up and take apart. Has its own sliders.",
+  props: z.object({ speed: z.number().min(1).max(8).optional().describe("how fast it starts, 3 is gentle") }),
+  component: function EngineInsideView({ props }) {
+    const [speed, setSpeed] = useState(Math.min(8, Math.max(0, Number(props.speed ?? 2))));
+    const [apart, setApart] = useState(0);
+    const [stroke, setStroke] = useState(0);
+    return (
+      <div className="wt-engine">
+        <Drawn><EngineView speed={speed} apart={apart / 100} onStroke={setStroke} /></Drawn>
+        <p className="wt-says" aria-live="off">{speed > 4 ? "Each piston takes its turn, so the shaft never stops turning." : `First piston. ${STROKES[stroke]}`}</p>
+        <Own label="Speed" value={speed} set={setSpeed} min={0} max={8} step={0.5} says={speed ? "" : "Stopped"} />
+        <Own label="Take it apart" value={apart} set={setApart} min={0} max={100} />
+      </div>
+    );
+  },
+});
+
+const BEATS = ["The upper chambers squeeze.", "The lower chambers squeeze, and blood rushes out.", "It rests and fills up again."];
+export const HeartInside = defineComponent({
+  name: "HeartInside",
+  description: "A simplified human heart you can see through, beating, with blood moving in it. Has its own sliders for resting, running and taking it apart.",
+  props: z.object({ beats: z.number().min(40).max(200).optional().describe("beats in a minute: 60 asleep, 80 sitting, 150 running") }),
+  component: function HeartInsideView({ props }) {
+    const [beats, setBeats] = useState(Math.min(200, Math.max(40, Number(props.beats ?? 70))));
+    const [apart, setApart] = useState(0);
+    const [phase, setPhase] = useState(0);
+    return (
+      <div className="wt-engine">
+        <Drawn><HeartView beats={beats} apart={apart / 100} onBeat={setPhase} /></Drawn>
+        <p className="wt-says" aria-live="off">{beats > 110 ? "When you run, it beats faster so your muscles get more oxygen." : BEATS[phase]}</p>
+        <Own label="Beats in a minute" value={beats} set={setBeats} min={40} max={200} says={`${beats}, ${beats < 60 ? "asleep" : beats < 100 ? "resting" : beats < 140 ? "walking fast" : "running"}`} />
+        <Own label="Take it apart" value={apart} set={setApart} min={0} max={100} />
+        <p className="wt-note">A simplified heart. Blue blood goes to the lungs for oxygen, and red blood carries it to the body. Real blood is always red.</p>
+      </div>
+    );
+  },
+});
+
+export const VolcanoInside = defineComponent({
+  name: "VolcanoInside",
+  description: "A volcano to look inside, whose pressure the person raises until it erupts. Has its own slider.",
+  props: z.object({ pressure: z.number().min(0).max(1).optional().describe("0 is sleeping, 1 is a large eruption") }),
+  component: function VolcanoInsideView({ props }) {
+    const [pressure, setPressure] = useState(Math.round(Math.min(1, Math.max(0, Number(props.pressure ?? 0.3))) * 100));
+    const [open, setOpen] = useState(true);
+    return (
+      <div className="wt-engine">
+        <Drawn><VolcanoView pressure={pressure / 100} open={open} /></Drawn>
+        <p className="wt-says">{pressure < 20 ? "Sleeping. Melted rock waits deep below." : pressure <= 50 ? "Gas pushes the melted rock up the pipe." : pressure < 80 ? "It reaches the top and spills out as lava." : "Gas bursts out all at once and throws lava and ash high into the air."}</p>
+        <Own label="Pressure below" value={pressure} set={setPressure} min={0} max={100} />
+        <button type="button" className="wt-button" data-style="quiet" aria-pressed={open} onClick={() => setOpen(!open)}>{open ? "Close it up" : "Look inside"}</button>
+      </div>
+    );
+  },
+});
+
+const STOP_NAMES = SPACE_STOPS.map((each) => each.name) as [string, ...string[]];
+export const SpaceScale = defineComponent({
+  name: "SpaceScale",
+  description: "How far away things in space are, from the Moon to the Andromeda galaxy, and how long their light takes to reach us. The only engine for anything beyond Neptune. Has its own slider.",
+  props: z.object({ to: z.enum(STOP_NAMES) }),
+  component: function SpaceScaleView({ props }) {
+    const first = Math.max(0, STOP_NAMES.indexOf(String(props.to)));
+    const [at, setAt] = useState(first);
+    const stop = SPACE_STOPS[at]!;
+    return (
+      <div className="wt-engine">
+        <Drawn><SpaceView at={at} /></Drawn>
+        <div className="wt-row" aria-live="polite">
+          <dl className="wt-stat"><dt>From Earth to {stop.name}</dt><dd>{stop.far}</dd></dl>
+          <dl className="wt-stat"><dt>Its light takes</dt><dd>{stop.light}</dd></dl>
+        </div>
+        <p className="wt-says">{stop.about}</p>
+        <Own label="Travel further" value={at} set={setAt} min={0} max={SPACE_STOPS.length - 1} says={stop.name.replace(/^the /, "")} />
+        <p className="wt-note">Each stop looks the same distance from the last. Really, every one is many times further away.</p>
+      </div>
+    );
+  },
+});
+
+const three = (says: string) => z.array(z.number()).min(3).max(3).describe(says);
+const SHAPES = ["box", "ball", "rod", "cone", "disc", "ring", "wheel", "gear"] as const;
+const MOVES = ["none", "wheel", "twirl", "slide", "swing", "pulse", "shake"] as const;
+export const Part = defineComponent({
+  name: "Part",
+  description: "One simple piece of a Model, with its name and how it moves. disc, ring, wheel and gear face you, so their size is [across, across, thick]. A rod and a cone stand up. moves: wheel goes round like a clock's hand as you look at it, twirl turns like a spinning top, slide goes up and down, swing rocks, pulse beats.",
+  props: z.object({
+    name: z.string().max(24).describe("what this piece is called, or an empty text for a piece that needs no name"),
+    shape: z.enum(SHAPES), colour: z.string().describe("such as #f2b134"),
+    size: three("[wide, high, deep]"), at: three("[right, up, towards you], the middle of the piece"),
+    moves: z.enum(MOVES).optional(), speed: z.number().min(-8).max(8).optional().describe("1 is gentle; below 0 turns the other way"),
+    away: three("[right, up, towards you] it goes when taken apart").optional(), turn: three("[x, y, z] in degrees; [90, 0, 0] points a rod towards you, [0, 0, 90] lays it on its side").optional(),
+    around: three("for a piece carried round by something else, such as a pedal or a paddle: the middle of what carries it. Use it with wheel").optional(),
+  }),
+  component: () => null,
+});
+export const Stream = defineComponent({
+  name: "Stream",
+  description: "Something moving through a Model along a path, such as water, air, food, electricity or a chain. End where it began for one that goes round and round.",
+  props: z.object({ points: z.array(z.array(z.number())).min(2).max(12).describe("each [right, up, towards you]"), colour: z.string(), speed: z.number().min(-8).max(8).optional() }),
+  component: () => null,
+});
+const triple = (value: unknown, fallback: number): [number, number, number] => {
+  const given = listOf(value as unknown[]).map(Number);
+  return [0, 1, 2].map((index) => (Number.isFinite(given[index]) ? given[index]! : fallback)) as [number, number, number];
+};
+const paint = (value: unknown) => (/^#[0-9a-f]{3,8}$/i.test(shown(value)) ? shown(value) : "#8b93c9");
+export const Model = defineComponent({
+  name: "Model",
+  description: "Anything else, built from simple pieces that move, to run and take apart: a bicycle's gears, a water wheel, the lungs, a lock. Has its own sliders. Always a simplified model, and it says so.",
+  props: z.object({
+    pieces: z.array(z.union([Part.ref, Stream.ref])).min(3).max(40),
+    looks: z.string().describe("what it looks like and does, for someone who can't see it"),
+    speed_label: z.string().max(40).optional().describe("what its speed slider is called, such as How fast you pedal"),
+  }),
+  component: function ModelShown({ props }) {
+    const [rate, setRate] = useState(1);
+    const [apart, setApart] = useState(0);
+    const key = JSON.stringify(piecesOf(props.pieces).map(({ typeName, props: given }) => ({ typeName, given })));
+    const { parts, flows } = useMemo(() => {
+      const all = JSON.parse(key) as { typeName?: string; given: Record<string, unknown> }[];
+      return {
+        parts: all.filter((each) => each.typeName === "Part").map(({ given }): ModelPart => ({
+          name: shown(given.name).slice(0, 24), shape: shown(given.shape), colour: paint(given.colour), size: triple(given.size, 1).map((each) => Math.max(0.01, Math.abs(each))) as [number, number, number],
+          at: triple(given.at, 0), turn: triple(given.turn, 0), moves: shown(given.moves), speed: Number(given.speed ?? 1) || 1, away: triple(given.away, 0), around: Array.isArray(given.around) && given.around.length ? triple(given.around, 0) : null,
+        })),
+        flows: all.filter((each) => each.typeName === "Stream").map(({ given }): ModelFlow => ({ points: listOf(given.points as unknown[]).map((each) => triple(each, 0)), colour: paint(given.colour), speed: Number(given.speed ?? 1) || 1 })).filter((each) => each.points.length > 1),
+      };
+    }, [key]);
+    if (!parts.length) return <p className="wt-waiting">Putting it together…</p>;
+    return (
+      <div className="wt-engine">
+        <Drawn><ModelView parts={parts} flows={flows} apart={apart / 100} rate={rate} looks={shown(props.looks)} /></Drawn>
+        {(flows.length > 0 || parts.some((each) => each.moves && each.moves !== "none")) && <Own label={shown(props.speed_label) || "Speed"} value={rate} set={setRate} min={0} max={4} step={0.25} says={rate ? "" : "Stopped"} />}
+        {parts.some((each) => each.away.some(Boolean)) && <Own label="Take it apart" value={apart} set={setApart} min={0} max={100} />}
+        <p className="wt-note">A simplified model, not to scale.</p>
+      </div>
+    );
+  },
+});
+
 export const Dial = defineComponent({
   name: "Dial",
   description: "Lets the person change a number and see what follows.",
@@ -374,7 +546,7 @@ export const Discovery = defineComponent({
   description: "One question answered by trying it.",
   props: z.object({
     question: z.string(),
-    show: z.union([FallingThings.ref, Molecule.ref, SolarSystem.ref, FactCard.ref, TryFormula.ref]),
+    show: z.union([FallingThings.ref, Molecule.ref, SolarSystem.ref, SpaceScale.ref, EngineInside.ref, HeartInside.ref, VolcanoInside.ref, Model.ref, FactCard.ref, TryFormula.ref]),
     why: z.string().describe("the reason, in plain words"),
     next: WhatIf.ref,
     controls: z.array(z.union([Dial.ref, Fact.ref])).optional(),
@@ -393,7 +565,7 @@ export const Discovery = defineComponent({
 export const library = createLibrary({
   id: "widtoday-discover",
   root: "Discovery",
-  components: [Discovery, FallingThings, Body, Molecule, SolarSystem, FactCard, TryFormula, Dial, Fact, WhatIf],
+  components: [Discovery, FallingThings, Body, Molecule, SolarSystem, SpaceScale, EngineInside, HeartInside, VolcanoInside, Model, Part, Stream, FactCard, TryFormula, Dial, Fact, WhatIf],
   componentGroups: [
     {
       name: "The discovery",
@@ -405,8 +577,21 @@ export const library = createLibrary({
     },
     {
       name: "Engines",
-      components: ["FallingThings", "Body", "Molecule", "SolarSystem", "FactCard", "TryFormula"],
-      notes: ["- The engine works out what happens. Never state a time, distance or result yourself.", "- TryFormula brings its own sliders and answer, so add no Dial or Fact beside it.", "- Pick the engine that answers the question. If none does, pick the closest and make the question one it can answer."],
+      components: ["EngineInside", "HeartInside", "VolcanoInside", "SpaceScale", "SolarSystem", "FallingThings", "Body", "Molecule", "TryFormula", "FactCard"],
+      notes: [
+        "- The engine works out what happens. Never state a time, distance or result yourself.",
+        "- EngineInside, HeartInside, VolcanoInside, SpaceScale, Model and TryFormula bring their own sliders, so add no Dial or Fact beside them.",
+        "- Pick the engine that truly answers the question, and prefer one that shows how it works. TryFormula only when the question is about that very formula: how a car engine works is never stopping distance.",
+      ],
+    },
+    {
+      name: "Building a model",
+      components: ["Model", "Part", "Stream"],
+      notes: [
+        "- When no engine above shows the thing asked about, build it with Model from 6 to 25 Parts. Think about how it really works, then place each Part so it touches its neighbours and moves the right way. Two gears that touch turn opposite ways; two joined by a chain turn the same way. A small one turns faster than a large one, by how many times smaller it is.",
+        "- Name the 3 to 6 Parts that matter. Give each of them an away, spread out, so nothing overlaps when it is taken apart.",
+        "- If it can't be shown honestly with simple pieces, use FactCard, or make the question one an engine can answer and say so in why.",
+      ],
     },
   ],
 });

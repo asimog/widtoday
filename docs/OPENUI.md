@@ -16,7 +16,7 @@ The AI never writes JavaScript, React, HTML, CSS or SQL.
 | `react`, `react-dom` | 19.3.1 |
 | `zod` | 4 (import from `zod/v4`) |
 
-Check the installed types before relying on any API. We use the plain `<Renderer />`. We don't use OpenUI's ready-made chat screen.
+Check the installed types before relying on any API. Agent Interface (`@openuidev/react-ui` 0.20.6) is the frame of the app, and every screen in it is our own `<Renderer />`, because each kind of experience has its own library. It needs version 4 of zustand, and React Three Fiber needs 5, so zustand 4 is listed in `package.json` and the others keep their own.
 
 ## The language
 
@@ -265,6 +265,10 @@ After the last line arrives, the server checks the program. It is good only if a
 - `meta.incomplete` is false, and there is a root
 
 Then our own checks:
+
+- only the components offered for this request, plus any the screen already had. The prompt, this check and the repair all read one list
+- the limits in a component's contract, such as `.max(4)` on a list. OpenUI writes them down, then ignores them and leaves them out of the prompt, so say them in the description too
+- how long a story may be, from `config/limits.ts`, for new and changed stories
 
 - every component is inside something that can hold it, because OpenUI doesn't check this
 - every component has the right values wherever it appears. OpenUI's parser and Autofix both miss wrong, missing or extra values inside a repeat, a condition or a function, and they show as blank spaces

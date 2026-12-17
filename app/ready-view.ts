@@ -15,6 +15,7 @@ import type { ModuleView } from "@/shared/programs";
  */
 async function readySource(session: Session, page: string): Promise<{ source: string; title: string }> {
   if (page === "history") return { source: readyPages.history(), title: "Our family" };
+  if (page === "knows") return { source: readyPages.knows(), title: "What our home knows" };
   if (page === "storybook") return { source: readyPages.storybook(), title: "The Family Storybook" };
   const other = page.startsWith("with:") ? page.slice(5) : "";
   if (!z.uuid().safeParse(other).success) throw new NotFound();

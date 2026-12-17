@@ -8,6 +8,18 @@ Everything in the docs that was found missing is built, except the Will Planner,
 
 ## Just finished
 
+17 December 2026, later: the app was rebuilt around chats, on OpenUI's Agent Interface. `docs/CHAT.md` says how it works.
+
+- A household chat, each person's own chat with WidToday, a chat for every module, app and story, and chats with several people. Answers stream in, and carry on while someone looks at another page.
+- WidToday now does things in the family's records ("add eggs"), not only makes screens. `agent/operate.ts` runs the same tools a screen uses, as the person asking.
+- "What our home knows", and keeping a message as a decision, a fact or a memory.
+- Explore for each kind of person, a wide layout with a toolbar that hides, and Made here.
+- Twelve more components, one list of allowed ones, contract limits and story lengths that are really checked.
+- 3D in Discover: an engine, a heart, a volcano, space, and models the AI builds. A moving picture for every formula. Scenes that move.
+- `npm run test:chat`: 29 steps in real browsers with the real AI, phone and desktop. All passed.
+
+Earlier the same day:
+
 17 December 2026:
 
 - A new home: one sentence about the family, then the AI writes each person's first modules. "Try asking", "Reset my page" with Undo, and offers to tidy what isn't used.
@@ -26,6 +38,13 @@ Everything in the docs that was found missing is built, except the Will Planner,
 
 ## Known problems
 
+- `test:new-home`, `test:browser`, `test:screens`, `test:ai` and `test:ai:screens` still press the Ask button, which is gone. They need rewriting for the chats. `test:chat` covers much of the same ground.
+- Two tests in `tests/server/experiences.test.ts` about playable stories fail. They failed before the chats were built too.
+- Once in about ten runs the AI service didn't answer a small change within 240 seconds. The person is told, and nothing is lost.
+- Asked for an app with a list, the AI once made two lists with the same name.
+- A `Model` is as right as the AI's idea of the thing. It is called a simplified model on screen, but nothing checks the mechanics.
+- Other people's messages reach an open chat within about 6 seconds, unless live updates are turned on.
+- Not tried yet: photos and voice notes in the new message box, changing a story in its chat, and all of it on a real phone.
 - `npm audit` reports 16 issues, 5 of them high. All come from two packages: an old `esbuild` inside `drizzle-kit`, whose server we never start, and old text and address readers inside `spectacle`, the slideshow. We give it no Markdown or code.
 - The owner asked for end-to-end tests only, so `npm test` has no tests for what was added on 17 December, and hasn't been run since.
 - Files in an S3 store were tested against a stand-in that doesn't check signatures. Try a real one before deploying.

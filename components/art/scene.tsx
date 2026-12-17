@@ -10,6 +10,7 @@ import { seeded } from "@/shared/seed";
 import { canMove, type Style } from "./doodle/draw";
 import { lookIn } from "./doodle/people";
 import { PLACES, TIMES, type PlaceName, type Time } from "./doodle/places";
+import { Living } from "./living";
 import { DrawnPicture } from "./picture";
 
 /** How the experience around a scene draws it. One style for everything on the page. */
@@ -167,6 +168,7 @@ export const Scene = defineComponent({
     return (
       <div ref={ref} className="wt-scene" data-style={style} role="img" aria-label={shown(props.description)}>
         <DrawnPicture className="wt-layer" picture={{ style, place, time, people: apart ? [] : people, layer: apart ? "place" : "both" }} />
+        <Living place={place} time={time} pixels={style === "pixel"} />
         {apart && (
           <span className="wt-layer" data-moves>
             <DrawnPicture className="wt-layer" picture={{ style, place, time, people, layer: "people" }} />

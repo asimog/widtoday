@@ -6,13 +6,17 @@ import { useRouter } from "next/navigation";
 import { DrawnPicture } from "@/components/art/picture";
 import { lookFrom } from "@/components/art/doodle/people";
 import type { Style } from "@/components/art/doodle/draw";
-import { cards, type LibraryId } from "@/shared/experiences";
+import type { PlaceName } from "@/components/art/doodle/places";
+import type { LibraryId } from "@/shared/experiences";
+import type { Role } from "@/shared/programs";
+import { offersFor } from "@/shared/suggestions";
 import { AGES, CLOTHES, HAIR, type Look } from "@/shared/looks";
 import { seeded } from "@/shared/seed";
 import type { Theme } from "@/shared/stories";
 import { AppSheet } from "@/app/shell/AppSheet";
 import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
+import { CATEGORIES } from "@/app/shell/chat/connect";
 import { CARD_PICTURES, coverOf } from "@/components/art/covers";
 import styles from "@/app/shell/shell.module.css";
 
@@ -24,19 +28,20 @@ type Props = {
   collection: { id: string; kind: string; name: string }[];
 };
 
+const HEADINGS: Record<Role, string> = { child: "What shall we do?", grandparent: "For you and the family", adult: "Ideas for you", owner: "Ideas for your home", owner_delegate: "Ideas for your home" };
 const COVER: Record<Theme, Style> = { storybook: "storybook", cinematic: "comic", dream: "ink", retro: "pixel", console: "scratchboard" };
 
 export function Explore({ stories, made, characters, collection }: Props) {
   const { home, openAsk } = useAsk();
   const [editing, setEditing] = useState<Character | "new" | null>(null);
-  const mine = cards.filter((card) => home.cards.includes(card.id));
+  const mine = offersFor({ role: home.person.role, features: new Set(home.features) });
   return (
     <main className={styles.home}>
-      <h1>Explore</h1>
+      <h1>{HEADINGS[home.person.role]}</h1>
       <div className={styles.cards}>
         {mine.map((card) => (
-          <button key={card.id} type="button" onClick={() => openAsk({ card: card.id })}>
-            <DrawnPicture picture={CARD_PICTURES[card.id]} width={500} />
+          <button key={card.name} type="button" onClick={() => openAsk("card" in card ? { card: card.card } : { words: card.words })}>
+            <DrawnPicture picture={"card" in card ? CARD_PICTURES[card.card] : { style: "storybook", place: card.picture.place as PlaceName, time: card.picture.time, people: [], layer: "both" }} width={500} />
             <strong>{card.name}</strong>
             <span>{card.about}</span>
           </button>
@@ -68,9 +73,11 @@ export function Explore({ stories, made, characters, collection }: Props) {
         </section>
       )}
 
-      {made.length > 0 && (
+      {(made.length > 0 || stories.length > 0) && (
         <section aria-labelledby="made">
-          <h2 id="made">Things you made</h2>
+          <h2 id="made">Made here</h2>
+          <p className={styles.quiet}>Only you see what you made, until you share it.</p>
+          <nav className={styles.chips} aria-label="Made here, by kind">{CATEGORIES.map((each) => <Link key={each.name} href={`/made/${encodeURIComponent(each.name)}`}>{each.name}</Link>)}</nav>
           <ul className={styles.list}>
             {made.map((each) => (
               <li key={each.id}><Link href={`/open/${each.id}`}>{each.title}</Link></li>

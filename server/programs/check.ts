@@ -22,6 +22,8 @@ export type CheckWith = {
   trackerFields: Map<string, string[]>;
   /** Words that belong to features this person must not know about. */
   hiddenWords: string[];
+  /** The components this request was offered. Left out for a screen that was written earlier. */
+  allowed?: ReadonlySet<string>;
   /** The blocked subjects found in some words, for a child. */
   blocked?: (text: string) => string[];
 };
@@ -83,7 +85,9 @@ function written(node: ASTNode | undefined): unknown {
   return undefined;
 }
 
-type Prop = { name: string; required: boolean; type: string[]; words?: unknown[]; action: boolean; joined: boolean };
+type Prop = { name: string; required: boolean; type: string[]; words?: unknown[]; action: boolean; joined: boolean; contract: Contract };
+/** Limits from a component's own contract. OpenUI writes them down and then ignores them, so they are kept here. */
+type Contract = { minItems?: number; maxItems?: number; minLength?: number; maxLength?: number; minimum?: number; maximum?: number };
 
 /** Everything about one library that checking needs, worked out once. */
 function readLibrary(id: LibraryId) {
@@ -98,13 +102,14 @@ function readLibrary(id: LibraryId) {
       return [
         name,
         Object.entries(schema?.properties ?? {}).map(([prop, given]): Prop => {
-          const shape = given as { type?: string | string[]; enum?: unknown[]; $ref?: string };
+          const shape = given as { type?: string | string[]; enum?: unknown[]; $ref?: string } & Contract;
           return {
             name: prop,
             required: required.has(prop),
             type: [shape.type ?? []].flat(),
             words: shape.enum,
             action: shape.$ref === "#/$defs/ActionExpression",
+            contract: shape,
             joined: new RegExp(`\\b${prop}\\??: \\$binding<`).test(signature),
           };
         }),
@@ -166,8 +171,16 @@ function wrongValues(call: Comp, byName: Map<string, ASTNode>, { propsOf, action
         if (value.k !== "Comp" || !actions.has(value.name)) wrong.push(`${call.name}'s "${prop.name}" must be an action.`);
         continue;
       }
+      const { minItems = 0, maxItems = Infinity, maxLength = Infinity, minimum = -Infinity, maximum = Infinity } = prop.contract;
+      // A list is only counted when every one in it is written out. One made from records has as many as there are.
+      if (value.k === "Arr" && value.els.every((each) => !couldBe(each).some((one) => one.k === "Comp" && one.name === "Each"))) {
+        if (value.els.length > maxItems) wrong.push(`${call.name}'s "${prop.name}" can have at most ${maxItems}, not ${value.els.length}.`);
+        if (value.els.length < minItems) wrong.push(`${call.name}'s "${prop.name}" needs at least ${minItems}.`);
+      }
       const fixed = written(value);
       if (fixed === undefined) continue;
+      if (typeof fixed === "string" && fixed.length > maxLength) wrong.push(`${call.name}'s "${prop.name}" can have at most ${maxLength} letters.`);
+      if (typeof fixed === "number" && (fixed < minimum || fixed > maximum)) wrong.push(`${call.name}'s "${prop.name}" must be from ${minimum} to ${maximum}.`);
       if (prop.words ? !prop.words.includes(fixed) : prop.type.length && !prop.type.includes(typeof fixed)) {
         wrong.push(`${JSON.stringify(fixed)} can't be ${call.name}'s "${prop.name}"${prop.words ? `. It can be: ${prop.words.join(", ")}` : ""}.`);
       }
@@ -224,7 +237,7 @@ function follows(node: ASTNode, byName: Map<string, ASTNode>, seen = new Set<str
   return partsOf(node).some((each) => follows(each, byName, seen));
 }
 
-export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, blocked }: CheckWith, id: LibraryId): Promise<Checked> {
+export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, allowed, blocked }: CheckWith, id: LibraryId): Promise<Checked> {
   const library = libraryOf(id);
   const { components, root: ROOT } = library;
   const problems: Problem[] = [];
@@ -342,7 +355,7 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
 
   // Every experience has pages to turn or something to try. Only a module could be nothing but words.
   let hasSomethingToUse = id !== "module";
-  const WORDS_ONLY = new Set(["Text", ROOT]);
+  const WORDS_ONLY = new Set(["Text", "Callout", "Section", "Row", "Tabs", "Tab", ROOT]);
   for (const { name, node } of statements) {
     checkFields(node, name, new Map());
     if (name.startsWith("$")) hasSomethingToUse = true;
@@ -358,6 +371,7 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
         if (each.name === "Query") hasSomethingToUse = true;
       }
       if (!components.has(each.name)) return;
+      if (allowed && !allowed.has(each.name)) ours("not-offered", `${each.name} isn't one of the components for this request. Use another.`, name);
       for (const message of wrongValues(each, byName, library)) ours("wrong-value", message, name);
       if (!WORDS_ONLY.has(each.name)) hasSomethingToUse = true;
       if (id === "discover" && each.name === "Fact" && each.args[1] && !follows(each.args[1], byName)) {
@@ -402,6 +416,16 @@ const strings = (statements: Statement[]) => {
   statements.forEach(({ node }) => visit(node));
   return found;
 };
+/** The components a program uses. */
+export function componentsIn(source: string): Set<string> {
+  const found = new Set<string>();
+  const visit = (node: ASTNode) => {
+    if (node.k === "Comp") found.add(node.name);
+    partsOf(node).forEach(visit);
+  };
+  statementsOf(source).forEach(({ node }) => visit(node));
+  return found;
+}
 export const wordsIn = (source: string) => strings(statementsOf(source));
 
 /** The words written straight into some components, in order, such as the words on each page. */

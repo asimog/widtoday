@@ -1,4 +1,4 @@
-import { APICallError, generateText, RetryError, type LanguageModelUsage } from "ai";
+import { APICallError, RetryError, streamText, type LanguageModelUsage } from "ai";
 import { Stopped } from "@/agent/failures";
 import { programIn } from "@/agent/edit";
 import { promptVersion } from "@/agent/prompt";
@@ -21,6 +21,8 @@ export type Writing = {
   also?: (program: string) => string[];
   signal: AbortSignal;
   note: (words: string) => void;
+  /** Shows what has been written so far, as it is written. */
+  show?: (source: string) => void;
 };
 
 export const reasonsIn = (problems: Problem[]) => problems.slice(0, 10).map(({ message, statement }) => (statement ? `${statement}: ${message}` : message));
@@ -52,16 +54,25 @@ export async function spending<T>(
   }
 }
 
-export async function writeExperience({ householdId, jobId, model, library, system, prompt, checks, also, signal, note }: Writing): Promise<CheckedProgram> {
+export async function writeExperience({ householdId, jobId, model, library, system, prompt, checks, also, signal, note, show }: Writing): Promise<CheckedProgram> {
   return spending({ householdId, jobId, model, prompt: system + prompt, calls: 2 }, async (spend) => {
     const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: prompt }];
     let wrong: string[] = [];
     for (const attempt of [1, 2]) {
-      const { text, usage } = await generateText({
+      const result = streamText({
+        onError: () => {},
         model: model.model, instructions: system, messages, maxOutputTokens: limits().aiAnswerTokens, reasoning: model.reasoning ?? "none",
         temperature: library === "discover" || library === "module" ? 0.2 : library === "treasure" ? 0.4 : 0.8, maxRetries: 2, abortSignal: signal,
       });
-      spend(usage);
+      let text = "";
+      for await (const part of result.stream) {
+        if (part.type === "text-delta") {
+          text += part.text;
+          if (show && part.text.includes("\n")) show(programIn(text));
+        } else if (part.type === "error") throw part.error;
+        else if (part.type === "abort") throw new DOMException("Stopped", "AbortError");
+      }
+      spend(await result.usage);
       const source = mendWords(programIn(text) || text.replace(/^```[\w-]*\n?|```\s*$/g, "").trim(), library);
       const { program, problems } = await checkProgram(source, { tools: [], trackerFields: new Map(), ...checks }, library);
       wrong = program ? (also?.(program) ?? []) : reasonsIn(problems);

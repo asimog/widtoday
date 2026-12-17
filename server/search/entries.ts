@@ -29,3 +29,6 @@ export async function used({ db, person }: { db: Database; person: { id: string 
     .values({ personId: person.id, thingId, at })
     .onConflictDoUpdate({ target: [recentUse.personId, recentUse.thingId], set: { at } });
 }
+
+/** For listing what someone made, by title. Holds no contents beyond what search already does. */
+export { searchEntries } from "./tables";

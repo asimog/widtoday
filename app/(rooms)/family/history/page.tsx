@@ -3,5 +3,5 @@ import { page } from "@/app/session";
 import { ReadyScreen } from "@/app/shell/ReadyScreen";
 
 export default async function FamilyReadyPage() {
-  return <ReadyScreen {...(await page((session) => readyPage(session, "history")))} path="/family/history" />;
+  return <ReadyScreen {...(await page((session) => readyPage(session, "history")))} />;
 }

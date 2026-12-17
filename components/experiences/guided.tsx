@@ -138,7 +138,6 @@ export const library = createLibrary({
       name: "The part",
       components: ["GuidedStory", "TwoChoices", "TheEnd"],
       notes: [
-        "- Write only the one part you are asked for, in at most 60 words.",
         "- Finish with TwoChoices and the two labels you are given, or with TheEnd when you are told this part is an ending.",
       ],
     },

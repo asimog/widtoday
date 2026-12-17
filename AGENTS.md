@@ -10,9 +10,10 @@ These are always true. No doc repeats them, and nothing may contradict them.
 
 - WidToday is a family home that builds itself around each person. You ask, and it makes the app you need.
 - One install serves one household: Owner, OwnerDelegate (the partner), adults, children and grandparents.
-- Everyone has the same four pages, Home, Family, Explore and More, with an **Ask** button in the middle to ask for anything.
+- Everyone has the same five pages, Home, Chat, Family, Explore and More, in a toolbar. Chat holds the household's shared chat, each person's own, and the rest.
+- One persistent assistant serves the household. Every request carries the signed-in person, with their own memories, preferences, chats and files.
 - An **app** is a saved page about one subject. A **module** is one block on a page. Modules share one set of **family records**.
-- The AI never answers with chat. It answers with a screen. People may message each other.
+- The AI never answers with a lot of text. Every reply is a screen, inside the chat. People may message each other.
 - The AI writes OpenUI Lang, plus the narrative of stories. Our code does the hard parts.
 - There are no games. Stories are either generated (no choices needed) or playable (choices needed).
 - Screens are 2D React by default. 3D appears only where it helps someone understand or explore.
@@ -28,6 +29,7 @@ Read this file and `PROGRESS.md`, then only the docs your task needs. Each one s
 | What WidToday is and why | `docs/VISION.md` |
 | Onboarding, homes, changing pages, modules and apps | `docs/PAGES.md` |
 | Expenses, planners, trackers, reminders, tasks, lists, dreams, careers, dependents, milestones, documents | `docs/EVERYDAY.md` |
+| The assistant, every chat, live screens in a chat, household continuity, the layout | `docs/CHAT.md` |
 | Feed, private chats, groups, sharing | `docs/FAMILY.md` |
 | Stories, science, making, quests, collections, memories, albums, books, people's own apps | `docs/EXPERIENCES.md` |
 | Medicines, appointments, routines, check-ins, emergency contacts | `docs/GRANDPARENTS.md` |
@@ -44,13 +46,13 @@ Never open `archive/`. It holds replaced docs that contradict these.
 
 ## Burn the chat: what it means
 
-WidToday is designed to eliminate the traditional AI chat interface. Instead of reading replies, people use rendered interfaces with components and actions.
+WidToday replaces reading an AI's replies with using them. There is a chat box, and what comes back inside the chat is a rendered interface with components and actions, which stays and keeps working.
 
 - Every response to a person is a rendered interface with a root component and at least one action, unless it is a finished result or a required refusal.
-- The AI produces no chat transcript, message list, prose reply, reasoning, plan text or tool trace.
+- The AI writes no paragraphs, reasoning, plan text or tool trace. At most one short line stands above a screen.
 - The AI never asks a question in prose. Clarification is a picker or **one** labelled input.
 - No sequence of questions. No wizard.
-- Asking WidToday starts an intent and returns an interface. It does not open a chat.
+- Every app, module and story opens inside its own chat, with the live thing in it.
 - A response with only prose and no root fails.
 
 This rule is about the AI. Family members can message each other, and stories contain narrative.

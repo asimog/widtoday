@@ -20,6 +20,10 @@ export type ModuleView = {
 
 export type HomeView = {
   person: { id: string; name: string; currency: string; role: Role };
+  /** Everyone else at home, to share with. */
+  others: { id: string; name: string; role: Role }[];
+  /** The features that are on for this person, by id. */
+  features: string[];
   /** Empty until something is added to the home. */
   id: string | null;
   version: number;
@@ -70,7 +74,7 @@ export type AskEvent =
   /** Something went wrong on the way and was dealt with. Always shown, so nothing fails silently. */
   | { type: "note"; message: string }
   /** The new screen so far. It is a preview until `saved`. */
-  | { type: "preview"; source: string }
+  | { type: "preview"; source: string; library: LibraryId }
   | { type: "saved"; module: ModuleView }
   /** A story is ready to open. */
   | { type: "story"; id: string; title: string }
@@ -81,6 +85,8 @@ export type AskEvent =
   /** They already have what they asked for. */
   | { type: "open"; moduleId: string }
   | { type: "shared"; message: string }
+  /** Something was added, ticked or changed in what they already have. The screen that shows it, if there is one. */
+  | { type: "did"; message: string; moduleId: string | null }
   /** It could mean more than one thing, so they pick. The AI never asks in words. */
   | {
       type: "choose";

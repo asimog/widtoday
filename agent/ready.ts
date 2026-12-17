@@ -45,6 +45,27 @@ relationBox = $adding ? Choice("They are the", $relation, ["parent", "child", "p
 ofBox = $adding ? Choice("of", $of, people.rows.name, people.rows.id) : null
 addBtn = $adding ? Button("Add them", Action([@Run(add), @Run(people), @Run(moments), @Reset($name, $born, $died, $adding)])) : null`,
 
+  knows: () => `root = Panel("What our home knows", [intro, missing, doing, ways, choices, facts, papers, calls, plans, nothing])
+known = Query("household_knows", {}, {rows: []})
+intro = Text("What keeps this home running. You see what you made and what was shared with you.")
+gaps = @Filter(known.rows, "gap", "!=", "")
+missing = @Count(gaps) > 0 ? Section("Only one person knows or can do this", [@Each(gaps, "g", Item(g.name, g.gap, [Button("Sort it out", @ToAssistant("Help me sort out who could step in for this, or who else should know: " + g.name), "quiet")], "bad"))]) : null
+jobs = @Filter(known.rows, "section", "==", "responsibility")
+doing = @Count(jobs) > 0 ? Section("Who does what", [@Each(jobs, "j", Item(j.name, j.detail, null, null, j.person))]) : null
+steps = @Filter(known.rows, "section", "==", "how_to")
+ways = @Count(steps) > 0 ? Section("How things are done", [@Each(steps, "s", Item(s.name, s.detail))]) : null
+decided = @Filter(known.rows, "section", "==", "decision")
+choices = @Count(decided) > 0 ? Section("What we decided", [@Each(decided, "d", Item(d.name, d.detail))]) : null
+told = @Filter(known.rows, "section", "==", "fact")
+facts = @Count(told) > 0 ? Section("Good to know", [@Each(told, "f", Item(f.name, f.detail))]) : null
+kept = @Filter(known.rows, "section", "==", "paper")
+papers = @Count(kept) > 0 ? Section("Where papers are", [@Each(kept, "p", Item(p.name, p.detail))]) : null
+people = @Filter(known.rows, "section", "==", "contact")
+calls = @Count(people) > 0 ? Section("Who to call", [@Each(people, "c", Item(c.name, c.detail))]) : null
+coming = @Filter(known.rows, "section", "==", "plan")
+plans = @Count(coming) > 0 ? Section("What is planned", [@Each(coming, "n", Item(n.name, n.detail))]) : null
+nothing = @Count(known.rows) == 0 ? Text("Nothing here yet. Press the bookmark beside a message to keep it, or tell WidToday who does what.") : null`,
+
   storybook: () => `root = Panel("The Family Storybook", [shelf, begin])
 book = Query("family_storybook", {}, {rows: []})
 shelf = Shelf(book.rows.title, book.rows.id, book.rows.kind, book.rows.by, "Nothing stands here yet. Open a story or something you made, and put it in.")

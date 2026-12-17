@@ -107,7 +107,7 @@ export const library = createLibrary({
     {
       name: "The book",
       components: ["SketchbookStory", "BookPage", "PhotoPage"],
-      notes: ["- Write 6 to 8 pages, each with at most 45 words.", "- PhotoPage is only for a book of the family's own photos or memories, when you are given photo ids. A story someone asks for uses BookPage.", "- No choices and no questions for the reader. The story ends on the last page."],
+      notes: ["- PhotoPage is only for a book of the family's own photos or memories, when you are given photo ids. A story someone asks for uses BookPage.", "- No choices and no questions for the reader. The story ends on the last page."],
     },
     artGroup,
   ],

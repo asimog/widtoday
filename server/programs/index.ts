@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, like, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, like, lt, lte, ne, not, notInArray, or, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { namesOf } from "@/server/people";
 import { createThing, guarded, hasAccess, sharedWith, type Context } from "@/server/permissions/guard";
@@ -11,7 +11,7 @@ import { blockedIn, safetyFor } from "@/server/safety";
 import { titleOf, wordsIn, type CheckedProgram } from "./check";
 import { versionOf } from "./libraries";
 import { pageProgram, readPage, type Placed } from "./page";
-import { index, titlesOf, used } from "@/server/search/entries";
+import { index, searchEntries, titlesOf, used } from "@/server/search/entries";
 import { recentUse } from "@/server/search/recent";
 import { storyPages } from "@/server/records/stories/pages";
 import { placements, programs, programVersions } from "./tables";
@@ -98,6 +98,42 @@ export const myThings = guarded({ name: "see_my_things", feature: "household", k
     .limit(limits().itemsPerPage);
   return found.map((each) => ({ id: each.id, title: each.title, kind: each.kind === "app" ? "app" : each.uses })).filter((each) => !kind || each.kind === kind);
 });
+
+/**
+ * Everything someone made or was given, for the list of things made. Stories live in their own table,
+ * so this asks the search index, which holds a title for each thing. Nothing here opens for anyone who
+ * couldn't open it already.
+ */
+export const madeHere = guarded(
+  { name: "see_made_here", feature: "household", kind: "read" },
+  async ({ db, person, mayUse }, { name, type, mine, oldest, cursor }: { name?: string; type?: string[]; mine?: boolean; oldest?: boolean; cursor?: string }) => {
+    const order = oldest ? asc : desc;
+    const most = limits().itemsPerPage;
+    const kind = sql<string>`case when ${searchEntries.kind} = 'module' then (case when ${programs.uses} = 'module' then 'screen' else ${programs.uses} end) else ${searchEntries.kind} end`;
+    const found = await db
+      .select({ id: searchEntries.thingId, title: searchEntries.title, type: kind, updatedAt: searchEntries.changedAt, isOwner: sql<boolean>`${mayUse(searchEntries.thingId, "own")}`, isEditable: sql<boolean>`${mayUse(searchEntries.thingId, "change")}`, version: programs.version })
+      .from(searchEntries)
+      .leftJoin(programs, eq(programs.id, searchEntries.thingId))
+      .where(
+        and(
+          inArray(searchEntries.kind, ["module", "app", "story"]),
+          mayUse(searchEntries.thingId, "see"),
+          mine === undefined ? undefined : mine ? mayUse(searchEntries.thingId, "own") : not(mayUse(searchEntries.thingId, "own")),
+          name?.trim() ? ilike(searchEntries.title, `%${name.trim().replace(/[%_\\]/g, "\\$&")}%`) : undefined,
+          type?.length ? inArray(kind, type) : undefined,
+          cursor ? (oldest ? gt : lt)(searchEntries.changedAt, new Date(cursor)) : undefined,
+        ),
+      )
+      .orderBy(order(searchEntries.changedAt))
+      .limit(most + 1);
+    const shown = found.slice(0, most);
+    const safety = await safetyFor(db, person);
+    return {
+      artifacts: shown.filter((each) => !blockedIn(each.title, safety).length).map(({ updatedAt, version, ...each }) => ({ ...each, updatedAt: updatedAt.toISOString(), version: String(version ?? 1) })),
+      nextCursor: found.length > most ? shown.at(-1)!.updatedAt.toISOString() : undefined,
+    };
+  },
+);
 
 export const saveNewModule = guarded(
   { name: "make_module", feature, kind: "save" },

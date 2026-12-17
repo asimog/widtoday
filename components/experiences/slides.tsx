@@ -104,7 +104,7 @@ export const library = createLibrary({
     {
       name: "The slides",
       components: ["SlideStory", "StorySlide"],
-      notes: ["- Write 6 to 10 slides. A heading has at most 6 words, and words at most 28.", "- No choices and no questions for the reader. The last slide ends the story."],
+      notes: ["- A heading is a few words.", "- No choices and no questions for the reader. The last slide ends the story."],
     },
     artGroup,
   ],

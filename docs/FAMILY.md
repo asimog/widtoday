@@ -2,10 +2,10 @@
 
 ## Faces on top
 
-The Family page opens with a row of faces: **Everyone**, then each person or group, then **+**.
+The Family page opens with a row of faces: **Our household**, then each person or group, then **+**. The feed is under them.
 
-- Tap **Everyone** to see the feed.
-- Tap **a person** to open a private conversation with them.
+- Tap **Our household** to open the chat everyone at home shares.
+- Tap **a person** to open a private conversation with them, on the Chat page.
 - Tap **+** to start a group with only the people you pick, such as "Grandparents" or "Just us". Children don't see this button.
 
 This keeps private chats one tap away without a crowded list. A dot shows that something is new. It never shows what it says, so nobody reads a private message over a shoulder.

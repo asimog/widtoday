@@ -62,6 +62,20 @@ const definitions = {
   /** How long one live connection stays open before the browser opens it again. */
   liveSeconds: limit("LIVE_SECONDS", 240, whole),
   messageCharacters: limit("MESSAGE_CHARACTERS", 4000, whole),
+  threadsShown: limit("THREADS_SHOWN", 60, whole),
+  threadMessages: limit("THREAD_MESSAGES", 120, whole),
+  /** How much of a person's own chat WidToday reads before it answers. */
+  messagesRemembered: limit("MESSAGES_REMEMBERED", 8, whole),
+  /** How often an open chat with others looks for news, when live updates are off. */
+  chatSeconds: limit("CHAT_SECONDS", 6, whole),
+
+  /** How long stories are. The prompt and the checks both read these. */
+  storyPages: limit("STORY_PAGES", 8, whole),
+  storyLeastPages: limit("STORY_LEAST_PAGES", 3, whole),
+  bookPageWords: limit("BOOK_PAGE_WORDS", 45, whole),
+  slideWords: limit("SLIDE_WORDS", 28, whole),
+  momentWords: limit("MOMENT_WORDS", 24, whole),
+  storyPartWords: limit("STORY_PART_WORDS", 60, whole),
 
   webSearchesPerMonth: limit("WEB_SEARCHES_PER_MONTH", 200, whole),
   pictureSearchesPerMonth: limit("PICTURE_SEARCHES_PER_MONTH", 200, whole),

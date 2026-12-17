@@ -2,7 +2,7 @@
 
 import { createLibrary, defineAction, defineFunction } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { basicComponents } from "./basic/components";
+import { basicComponents, basicGroups } from "./basic/components";
 
 const moneyIn = (currency: string | undefined) =>
   defineFunction({
@@ -29,6 +29,7 @@ function build(currency?: string) {
     id: "widtoday-module",
     root: "Panel",
     components: basicComponents,
+    componentGroups: basicGroups,
     functions: [moneyIn(currency)],
     actions: [openModule],
   });
