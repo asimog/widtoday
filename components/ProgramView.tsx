@@ -122,7 +122,7 @@ export function ProgramView({
         <Renderer
           library={library}
           response={source}
-          isStreaming={streaming}
+          isStreaming={streaming || changing}
           toolProvider={tools}
           initialState={startingValues}
           onStateUpdate={onValues}

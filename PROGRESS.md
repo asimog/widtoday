@@ -19,6 +19,8 @@ The combined plan of 17 December is in `PLAN.md`, on the owner's computer only (
 
 ## Just finished
 
+- **Streaming was checked with a stand-in for the AI.** A new screen grew line by line in an empty chat. A change kept the whole open screen until its new lines began, then grew without shrinking or blanking. Typed text survived both a change and a mended replacement. Two bugs were fixed: a change look showed a half-arrived copy because the old screen was matched by only its first 200 letters, and a screen being changed was parsed as finished. A new unrelated screen now keeps the old one visible until it is saved.
+- **The planner was checked again.** Dragging Grandpa onto Aarav in a real browser made the line "Grandpa looks after Aarav" and changed what is left to settle. The page was looked at on desktop and as Raj. Printing found a blank page, because the Renderer wraps the picture; the print stylesheet now shows only the one-page summary, and a real browser print produced it. A child, a grandparent and another adult each got no planning row, the same "There's nothing here" address, no search result and no planning resource. What the two write about their plans in an ordinary chat is still plain text; the options are in `DECISIONS.md` and need the owner's choice.
 - **Screens compose from pieces.** `Card`, `Heading`, `Facts`, `Cover` and `Amount` are in `components/basic/pieces.tsx`. A Card holds pieces, Rows and Stacks; a Row or Stack holds pieces and Cards; a Card inside a Card is refused, directly and through a holder. A Card with an action opens when pressed, and a Button inside still works by itself. The six named accents, twelve named icons, two sizes and three tones are the only choices.
 - **The pieces are offered in the everyday library and all sixteen family-life libraries.** The prompt groups now put composing first, say what a good card is, and include two neutral composing examples. The old ready-made cards still come after the pieces and keep their exact look, so saved screens open as they were.
 - **The pieces were looked at** in a temporary gallery at 390 px and desktop width: each alone, in every holder, with long words, with parts missing, half streamed, ten cards made only from pieces, and the old cards beside them. The gallery was deleted. This found a class name clash (`wt-cover`) and a card-grid rule from the old cards, both fixed.
@@ -32,11 +34,9 @@ The combined plan of 17 December is in `PLAN.md`, on the owner's computer only (
 
 ## Left to do, in the owner's order
 
-1. **Finish checking the planner:** drag again in a browser after `components/plan/picture.tsx` changed; desktop and as Raj; print the one page; check a child, a grandparent and another adult get no file or address that names it. Decide what happens to plan words written in an ordinary chat.
-2. **Check streaming:** a new screen line by line, a change into the open screen without blanking it, and a mended program replacing the streamed one without a flash.
-3. Remove `public/space` once the simulator's solar system is good enough.
-4. Bring five old scripts up to date: `test:new-home`, `test:browser`, `test:screens`, `test:ai`, `test:ai:screens`. `test:screens` still presses the old planning form.
-5. Only then: real-AI tests, starting with whether the AI builds good cards from the pieces; then the real repair service, a real phone, deploy and the video.
+1. Remove `public/space` once the simulator's solar system is good enough.
+2. Bring five old scripts up to date: `test:new-home`, `test:browser`, `test:screens`, `test:ai`, `test:ai:screens`. `test:screens` still presses the old planning form.
+3. Only then: real-AI tests, starting with whether the AI builds good cards from the pieces; then the real repair service, a real phone, deploy and the video.
 
 ## What exists
 

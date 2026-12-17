@@ -24,7 +24,10 @@ The AI makes and runs interfaces instead of making people do everything by chatt
 
 ## What comes back
 
-- A new screen streams into the chat as it is written. The language and safety checks, the one repair and the one rewrite all happen after the stream ends. Nothing is saved until it passes.
+- A new screen streams into the chat as it is written, line by line, in an empty chat.
+- A change streams into the screen that is open. The whole old screen stays until the new lines begin, so it never shrinks or blanks. Typed text, values and scroll stay.
+- If a mended program replaces what streamed, the saved screen takes its place without losing what was typed.
+- The language and safety checks, the one repair and the one rewrite all happen after the stream ends. Nothing is saved until it passes.
 - "Add 500 for milk" does it, then shows the screen it changed. Nothing is made.
 - A screen that appears twice in a chat is live only the last time. The earlier one is a short line.
 - Choosing between two meanings, asking a grown-up, and anything that went wrong are cards with buttons.

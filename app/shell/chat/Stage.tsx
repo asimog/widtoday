@@ -57,8 +57,9 @@ export function Stage({ open }: { open: string | null }) {
   const card = !running && last?.reply && answered > asked ? last : null;
   // What the AI writes is on the screen as it writes it, in place of what was there.
   const writing = running ? writingIn(messages) : null;
-  // A change is written after what is there, so it goes into the screen that is open.
-  const draft = writing && on?.shown?.kind === "screen" && writing.source.startsWith(on.shown.module.source.slice(0, 200)) ? writing.source : undefined;
+  // A change is written after the whole screen that is there, so it goes into that screen. Until the
+  // whole of the old screen has arrived, the old one stays: a half-arrived copy would look blank.
+  const draft = writing && on?.shown?.kind === "screen" && writing.source.startsWith(on.shown.module.source) ? writing.source : undefined;
   const earlier = useMemo(() => {
     const seen = new Map<string, Answer>();
     for (const each of answers) if (each.shown && idOf(each.shown) && each.shown.kind !== "gone") seen.set(idOf(each.shown)!, each);
@@ -109,7 +110,9 @@ export function Stage({ open }: { open: string | null }) {
       <div className={styles.shown} data-working={running && Boolean(on)} key={selected ?? "new"}>
         {waiting && !on ? <p className="wt-waiting">Opening it…</p> : (
           <StageContext value={value}>
-            {writing && !draft ? <Writing {...writing} /> : on ? <Showing answer={on} draft={draft} /> : null}
+            {/* Something new arrives line by line in an empty chat. With a screen already there, the
+                old screen stays until the new one is ready, so nothing jumps or blanks. */}
+            {writing && !draft && !on ? <Writing {...writing} /> : on ? <Showing answer={on} draft={draft} /> : null}
           </StageContext>
         )}
       </div>
