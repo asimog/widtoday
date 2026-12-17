@@ -10,7 +10,9 @@ export type Person = {
   id: string;
   name: string;
   role: Role;
-  household: { id: string; currency: string; timeZone: string };
+  household: { id: string; currency: string; timeZone: string; sample: "start" | "copy" | null };
+  /** The device is in children's mode. */
+  childMode: boolean;
 };
 
 /** Proof that a sign-in was checked. It holds an id only, so every use is checked again. */
@@ -46,7 +48,8 @@ export async function personOf(db: Database, session: Session): Promise<Person |
       id: people.id,
       name: people.name,
       role: people.role,
-      household: { id: households.id, currency: households.currency, timeZone: households.timeZone },
+      household: { id: households.id, currency: households.currency, timeZone: households.timeZone, sample: households.sample },
+      childMode: signIns.childMode,
     })
     .from(signIns)
     .innerJoin(people, eq(people.id, signIns.personId))

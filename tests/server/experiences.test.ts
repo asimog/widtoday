@@ -4,8 +4,9 @@ import { recipes } from "@/agent/recipes";
 import { libraryFor } from "@/agent/prompt/library";
 import { runTool, toolsFor } from "@/agent/tools";
 import { features } from "@/config/features";
-import { begin, checkStory, choicesAt, take } from "@/server/engines/choices";
-import { seeded } from "@/server/engines/seed";
+import { joinStages, movesOn, twoEach } from "@/agent/stories";
+import { begin, checkStory, choicesAt, mendStory, take } from "@/server/engines/choices";
+import { seeded } from "@/shared/seed";
 import { personOf } from "@/server/people";
 import { setFeature } from "@/server/permissions/settings";
 import { setSharing } from "@/server/permissions/sharing";
@@ -36,8 +37,15 @@ const planet: StoryShape = storyShape.parse({
       outline: "A dragon by a locked door",
       choices: [
         { id: "open", label: "Open the door", to: "home", needs: [{ has: "brass_key" }] },
-        { id: "sing", label: "Sing to the dragon", to: "cave", does: [{ feeling: "dragon", by: 1 }] },
+        { id: "sing", label: "Sing to the dragon", to: "dragon", does: [{ feeling: "dragon", by: 1 }] },
+      ],
+    },
+    {
+      key: "dragon",
+      outline: "The dragon listens",
+      choices: [
         { id: "ride", label: "Ride the dragon", to: "sky", needs: [{ feeling: "dragon", least: 2 }] },
+        { id: "back", label: "Go back to the door", to: "cave" },
       ],
     },
     { key: "home", outline: "Home again", ending: true },
@@ -56,23 +64,51 @@ describe("the choice engine", () => {
     expect(choicesAt(planet, state)).toEqual([
       { id: "open", label: "Open the door", open: false, why: "You need the brass key first." },
       { id: "sing", label: "Sing to the dragon", open: true, why: null },
-      { id: "ride", label: "Ride the dragon", open: false, why: "The dragon doesn't trust you enough yet." },
     ]);
     expect(take(planet, state, "open")).toBeNull();
     expect(take(planet, state, "no_such_choice")).toBeNull();
-    const friends = take(planet, take(planet, state, "sing")!, "sing")!;
-    expect(take(planet, friends, "ride")).toMatchObject({ at: "sky", path: ["ship.walk", "cave.sing", "cave.sing", "cave.ride"] });
+    const heard = take(planet, state, "sing")!;
+    expect(choicesAt(planet, heard)[0]).toMatchObject({ id: "ride", open: false, why: "The dragon doesn't trust you enough yet." });
+    const friends = take(planet, take(planet, heard, "back")!, "sing")!;
+    expect(take(planet, friends, "ride")).toMatchObject({ at: "sky", path: ["ship.walk", "cave.sing", "dragon.back", "cave.sing", "dragon.ride"] });
+  });
+
+  it("puts right slips that have one sensible answer, and nothing else", () => {
+    const slips = changed((shape) => {
+      shape.parts[0]!.choices.push({ id: "run", label: "Run", to: "cave" });
+      shape.parts[2]!.choices[1]!.needs = [{ has: "brass_key" }];
+      shape.parts.push({ key: "moon", outline: "The moon", ending: true, choices: [] });
+    });
+    expect(checkStory(slips)).not.toEqual([]);
+    expect(checkStory(mendStory(slips))).toEqual([]);
+    expect(mendStory(planet).parts.map((part) => part.key)).toEqual(planet.parts.map((part) => part.key));
+    const stuck = changed((shape) => void (shape.parts[1]!.choices[1]!.to = "cave"));
+    expect(checkStory(mendStory(stuck))).not.toEqual([]);
+  });
+
+  it("joins a plan made in stages so it always moves forward and ends, whatever the plan got wrong", () => {
+    const part = (stage: number, key: string, one: string, two: string, more = {}) => ({ stage, key, outline: key, choices: [{ id: "a", label: "A", to: one, ...more }, { id: "b", label: "B", to: two }] });
+    const end = (key: string) => ({ stage: 3, key, outline: key, choices: [] });
+    const shape = joinStages({
+      items: { lamp: "a lamp" }, characters: {},
+      parts: [part(1, "start", "left", "left"), end("good"), part(2, "left", "start", "nowhere"), part(2, "right", "left", "good", { needs: [{ has: "lamp" }] }), end("strange")],
+    });
+    expect([...twoEach(shape), ...movesOn(shape), ...checkStory(shape)]).toEqual([]);
+    expect(shape.parts.map((each) => each.key)).toEqual(["start", "left", "right", "good", "strange"]);
   });
 
   it("accepts a story that can always be finished", () => expect(checkStory(planet)).toEqual([]));
 
   it.each([
-    ["a reader who could be stuck", changed((shape) => shape.parts[1]!.choices.splice(1, 2)), /stuck at "cave"/],
-    ["a loop with no way out", changed((shape) => void (shape.parts[1]!.choices = [{ id: "wait", label: "Wait", to: "cave" }])), /stuck at "cave"/],
+    ["a reader who could be stuck", changed((shape) => void (shape.parts[1]!.choices[1]!.to = "cave")), /stuck at "cave"/],
+    ["a loop with no way out", changed((shape) => void (shape.parts[1]!.choices = [{ id: "wait", label: "Wait", to: "cave" }, { id: "nap", label: "Nap", to: "cave" }])), /stuck at "cave"/],
     ["a part nobody can reach", changed((shape) => void shape.parts.push({ key: "moon", outline: "The moon", ending: true, choices: [] })), /Nobody can ever reach "moon"/],
     ["a choice that leads nowhere", changed((shape) => void (shape.parts[0]!.choices[0]!.to = "sea")), /leads to "sea"/],
     ["an item that isn't listed", changed((shape) => void (shape.items = {})), /item "brass_key", which isn't listed/],
-    ["no ending", changed((shape) => shape.parts.splice(2, 2)), /no ending/],
+    ["three choices", changed((shape) => shape.parts[0]!.choices.push({ id: "run", label: "Run", to: "cave" })), /exactly two choices/],
+    ["one choice", changed((shape) => shape.parts[0]!.choices.pop()), /exactly two choices/],
+    ["two closed doors", changed((shape) => void (shape.parts[1]!.choices[1]!.needs = [{ has: "brass_key" }])), /One must always be open/],
+    ["no ending", changed((shape) => shape.parts.splice(3, 2)), /no ending/],
   ])("refuses %s", (_, shape, words) => expect(checkStory(shape).join(" ")).toMatch(words));
 
   it("won't promise anything about a story too big to be sure of", () => {
@@ -87,7 +123,7 @@ describe("a playable story", () => {
   });
 
   it("is refused if a reader could be stuck, with the reason", async () => {
-    const broken = changed((shape) => shape.parts[1]!.choices.splice(1, 2));
+    const broken = changed((shape) => void (shape.parts[1]!.choices[1]!.to = "cave"));
     await expect(startStory(home.son, { title: "Stuck", theme: "retro", shape: broken })).rejects.toThrow(/stuck at "cave"/);
   });
 
@@ -115,14 +151,15 @@ describe("a playable story", () => {
 
   it("can be changed without moving anyone, and never so that someone is stranded", async () => {
     const aliens = changed((shape) => {
-      shape.parts[1]!.choices.push({ id: "wave", label: "Wave at the aliens", to: "aliens" });
-      shape.parts.push({ key: "aliens", outline: "Aliens wave back", choices: [{ id: "leave", label: "Fly home", to: "home" }] });
+      shape.parts[1]!.choices[1] = { id: "wave", label: "Wave at the aliens", to: "aliens" };
+      shape.parts = shape.parts.filter((part) => !["dragon", "sky"].includes(part.key));
+      shape.parts.push({ key: "aliens", outline: "Aliens wave back", choices: [{ id: "leave", label: "Fly home", to: "home" }, { id: "talk", label: "Talk more", to: "cave" }] });
     });
     await changeStory(home.son, { id, shape: aliens });
     expect(await openStory(home.son, { id })).toMatchObject({ key: "cave", placeVersion: 1, has: ["the brass key"] });
     const noCave = changed((shape) => {
-      shape.parts = shape.parts.filter((part) => part.key !== "cave" && part.key !== "sky");
-      shape.parts[0]!.choices = [{ id: "go", label: "Go", to: "home" }];
+      shape.parts = shape.parts.filter((part) => !["cave", "dragon", "sky"].includes(part.key));
+      shape.parts[0]!.choices = [{ id: "go", label: "Go", to: "home" }, { id: "fly", label: "Fly", to: "home" }];
     });
     await expect(changeStory(home.son, { id, shape: noCave })).rejects.toThrow(/no longer a part/);
     await hidden(changeStory(home.grandfather, { id, title: "Mine now" }));
@@ -187,7 +224,7 @@ describe("what children start with", () => {
   it("is every experience, and no tasks, money, planners or private planning", async () => {
     const son = (await personOf(home.connection.db, home.son))!;
     const offered = new Set([...(await toolsFor(home.connection.db, son, "screen")), ...(await toolsFor(home.connection.db, son, "agent"))].map((tool) => tool.feature));
-    expect([...offered].sort()).toEqual(["characters", "collections", "household", "memories", "science", "stories"]);
+    expect([...offered].sort()).toEqual(["characters", "collections", "family", "household", "memories", "science", "stories"]);
     await setFeature(home.mother, { feature: "trackers", person: null, answer: "on" });
     expect((await toolsFor(home.connection.db, son, "agent")).map((tool) => tool.feature)).not.toContain("trackers");
     await setFeature(home.mother, { feature: "trackers", person: home.id("Son"), answer: "on" });
@@ -315,7 +352,7 @@ it("the AI is told only about the components a request needs", () => {
     expect(small.components.Panel!.signature).not.toMatch(/Slider|BarChart/);
     expect(small.components.Panel!.signature).toMatch(/Text \| Stat/);
     expect(generateSystemPrompt({ library: small })).not.toMatch(/Slider\(/);
-    expect(libraryFor(librarySpec, new Set(["science"]))).toBe(librarySpec);
+    expect(libraryFor(librarySpec, new Set(features.map((feature) => feature.id)))).toBe(librarySpec);
   } finally {
     delete science.components;
   }

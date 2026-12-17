@@ -1,153 +1,79 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Renderer } from "@openuidev/react-lang";
-import { ProgramView } from "@/components/ProgramView";
-import { ShowModule } from "@/components/page/components";
-import { library as pageLibrary } from "@/components/page-library";
-import type { AskEvent, HomeView, ModuleView } from "@/shared/programs";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { askWidToday, stopRequest } from "./ask";
-import { Asks } from "./Asks";
+import { useRouter } from "next/navigation";
+import GridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
+import "react-grid-layout/css/styles.css";
+import { Renderer } from "@openuidev/react-lang";
+import { DrawnPicture } from "@/components/art/picture";
+import { lookFrom } from "@/components/art/doodle/people";
+import type { PlaceName, Time } from "@/components/art/doodle/places";
+import { ProgramView } from "@/components/ProgramView";
+import { ShowModule, ShowTitle } from "@/components/page/components";
+import { library as pageLibrary } from "@/components/page-library";
+import type { HomeView, ModuleView } from "@/shared/programs";
+import type { DueItem } from "@/shared/reminders";
+import { seeded } from "@/shared/seed";
 import { appAction } from "./app-action";
-import { useTools } from "./use-tools";
+import { Asks } from "./Asks";
+import { useAsk } from "./AskProvider";
+import { Due } from "./Due";
 import styles from "./shell.module.css";
 
-type Draft = { source: string; saved: ModuleView | null };
+/** A picture at the top that suits the person. */
+const TOPS: Record<string, { place: PlaceName; age: "child" | "adult" | "elder" }> = {
+  child: { place: "space", age: "child" }, grandparent: { place: "garden", age: "elder" }, owner: { place: "living room", age: "adult" },
+  owner_delegate: { place: "living room", age: "adult" }, adult: { place: "park", age: "adult" },
+};
 
-export function Home({ home: first }: { home: HomeView }) {
+function timeNow(time: string): Time {
+  const hour = Number(time.slice(0, 2));
+  return hour < 5 || hour >= 20 ? "night" : hour < 11 ? "morning" : hour < 17 ? "day" : "evening";
+}
+
+export function Home({ home, due }: { home: HomeView; due: { now: { time: string }; missed: DueItem[]; coming: DueItem[] } }) {
   const router = useRouter();
-  const [home, setHome] = useState(first);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [working, setWorking] = useState<{ moduleId?: string; words: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [details, setDetails] = useState<string[]>([]);
-  const [choice, setChoice] = useState<Extract<AskEvent, { type: "choose" }> | null>(null);
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [refresh, setRefresh] = useState(0);
-  const [target, setTarget] = useState<ModuleView | null>(null);
-  const [request, setRequest] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  // After an answer or a yes, the server sends this page's records again.
-  const [seen, setSeen] = useState(first);
-  if (seen !== first) {
-    setSeen(first);
-    setHome(first);
-  }
-  // A new screen moves from its preview onto the page. This keeps what was typed in it.
-  const [typed] = useState(() => new Map<string, Record<string, unknown>>());
-  const [toolNames] = useState(first.tools);
-  const tools = useTools(toolNames, (message, outOfDate) => {
-    setNotice(message);
-    if (outOfDate) setRefresh((count) => count + 1);
-  });
+  const { tools, refresh, reload, ask, openAsk, working, typed } = useAsk();
+  const [moving, setMoving] = useState(false);
+  const top = TOPS[home.person.role] ?? TOPS.adult!;
+  const time = timeNow(due.now.time);
 
   // Shared things are loaded again when the person comes back to the app.
   useEffect(() => {
     const returned = () => {
-      if (document.visibilityState === "visible") setRefresh((count) => count + 1);
+      if (document.visibilityState !== "visible") return;
+      reload();
+      router.refresh();
     };
     document.addEventListener("visibilitychange", returned);
     return () => document.removeEventListener("visibilitychange", returned);
-  }, []);
+  }, [reload, router]);
 
-  const openModule = useCallback((id: string) => {
-    const found = document.getElementById(`module-${id}`);
-    if (found) found.scrollIntoView({ block: "start" });
-    else {
-      // It isn't on this home, so it is shown above it instead.
-      void appAction<ModuleView>("module", { id }).then((found) =>
-        found.ok ? setDraft({ source: found.result.source, saved: found.result }) : setNotice(found.message),
-      );
-    }
-  }, []);
-
-  const start = useCallback(async (words: string, module?: ModuleView, makeNew = false) => {
-    setNotice(null);
-    setDetails([]);
-    setChoice(null);
-    setJobId(null);
-    setWorking({ moduleId: module?.id, words: module ? "Changing this…" : "Making it…" });
-    if (!module) setDraft(null);
-    await askWidToday({ request: words, moduleId: module?.id, makeNew }, (event) => {
-      if (event.type === "job") setJobId(event.id);
-      // Anything that went wrong on the way is shown, even when it was put right.
-      if (event.type === "note") setDetails((now) => [...now, event.message]);
-      if (event.type === "choose") setChoice(event);
-      if (event.type === "shared") setNotice(event.message);
-      if (event.type === "open") openModule(event.moduleId);
-      if (event.type === "preview") setDraft({ source: event.source, saved: null });
-      if (event.type === "state" && event.state !== "working") {
-        const said = { checking: "Checking it works…", repairing: "Putting something right…", retrying: "Trying once more…" }[event.state];
-        setWorking((now) => now && { ...now, words: said });
-      }
-      if (event.type === "failed" || event.type === "asked") {
-        setNotice(event.message);
-        if (event.type === "failed") setDetails(event.details);
-        setDraft((now) => (now?.saved ? now : null));
-      }
-      if (event.type === "saved") {
-        const { module: saved } = event;
-        if (module) {
-          const updated = (each: ModuleView) => (each.id === saved.id ? { ...saved, addedBy: each.addedBy } : each);
-          setHome((now) => ({ ...now, modules: now.modules.map(updated) }));
-          setDraft((now) => (now?.saved?.id === saved.id ? { source: saved.source, saved } : now));
-        } else {
-          setDraft({ source: saved.source, saved });
-        }
-      }
-    });
-    setWorking(null);
-    setJobId(null);
-    router.refresh();
-  }, [openModule, router]);
-
-  const openAsk = useCallback((module: ModuleView | null) => {
-    setTarget(module);
-    dialog.current?.showModal();
-  }, []);
-
-  const addToHome = async (module: ModuleView) => {
-    const response = await fetch("/api/home", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ module: module.id, requestKey: crypto.randomUUID() }),
-    }).catch(() => null);
-    if (!response?.ok) {
-      setDetails([response ? `WidToday answered with error ${response.status}.` : "WidToday couldn't be reached."]);
-      return setNotice("That couldn't be added. Try again?");
-    }
-    setHome((await response.json()) as HomeView);
-    setDraft(null);
-  };
-
+  const openModule = useCallback((id: string) => router.push(`/open/${id}`), [router]);
   const view = useCallback(
     (module: ModuleView) => (
-      <article className={styles.card} id={`module-${module.id}`} aria-busy={working?.moduleId === module.id}>
+      <article className={styles.card} id={`module-${module.id}`}>
         {module.addedBy && <p className={styles.from}>New from {module.addedBy}</p>}
         <ProgramView
-          source={module.source}
-          currency={first.person.currency}
-          tools={tools}
-          refresh={refresh}
-          values={typed.get(module.id)}
-          onValues={(values) => void typed.set(module.id, values)}
-          onAsk={(words) => void start(words)}
-          onOpenModule={openModule}
+          source={module.source} library={module.library} currency={home.person.currency} tools={tools} refresh={refresh} looks={home.looks}
+          values={typed.get(module.id)} onValues={(values) => void typed.set(module.id, values)}
+          onAsk={(words) => ask({ request: words })} onOpenModule={openModule}
         />
-        {module.mayChange && home.mayMake && (
-          <button type="button" className={styles.change} disabled={Boolean(working)} onClick={() => openAsk(module)}>
-            Change <span className={styles.hidden}>{module.title}</span>
+        <div className={styles.under}>
+          <button type="button" onClick={() => openModule(module.id)}>
+            Open <span className={styles.hidden}>{module.title}</span>
           </button>
-        )}
-        {working?.moduleId === module.id && <p role="status">{working.words}</p>}
+          {module.mayChange && home.mayMake && (
+            <button type="button" disabled={working} onClick={() => openAsk({ module })}>
+              Change <span className={styles.hidden}>{module.title}</span>
+            </button>
+          )}
+        </div>
       </article>
     ),
-    [first.person.currency, home.mayMake, openAsk, openModule, refresh, start, tools, typed, working],
+    [ask, home.looks, home.mayMake, home.person.currency, openAsk, openModule, refresh, tools, typed, working],
   );
-
   const showModule = useMemo(() => {
     const byId = new Map(home.modules.map((module) => [module.id, module]));
     return (id: string) => {
@@ -158,139 +84,110 @@ export function Home({ home: first }: { home: HomeView }) {
 
   return (
     <main className={styles.home}>
-      <nav className={styles.top}>
-        <Link href="/more">More</Link>
-      </nav>
-      <Asks
-        toAnswer={home.toAnswer}
-        asked={home.asked}
-        newDevices={home.newDevices}
-        working={Boolean(working)}
-        onMake={(words) => void start(words)}
-      />
-      {(notice || details.length > 0) && (
-        <div className="wt-notice" role="alert">
-          <span>{notice ?? "Something went wrong on the way, and was put right."}</span>
-          {details.length > 0 && (
-            <details>
-              <summary>What went wrong</summary>
-              <ul>
-                {details.map((each, index) => (
-                  <li key={index}>{each}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <button
-            type="button"
-            className="wt-button"
-            data-style="quiet"
-            onClick={() => {
-              setNotice(null);
-              setDetails([]);
-            }}
-          >
-            OK
-          </button>
-        </div>
-      )}
-      {choice && (
-        <section className={styles.ask_card} aria-label={choice.message}>
-          <p>
-            <strong>{choice.message}</strong>
-          </p>
-          <div className={styles.buttons}>
-            {choice.options.map((option) => (
-              <button
-                key={option.moduleId ?? "new"}
-                type="button"
-                className="wt-button"
-                data-style={option.moduleId ? "main" : "quiet"}
-                onClick={() => {
-                  setChoice(null);
-                  const chosen = home.modules.find((each) => each.id === option.moduleId);
-                  if (!option.moduleId) void start(choice.request, undefined, true);
-                  else if (option.open || !chosen) openModule(option.moduleId);
-                  else void start(choice.request, chosen);
-                }}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {working && jobId && (
-        <button type="button" className="wt-button" data-style="quiet" onClick={() => void stopRequest(jobId).then((problem) => problem && setNotice(problem))}>
-          Stop
-        </button>
+      <header className={styles.top}>
+        <DrawnPicture
+          className={styles.top_picture}
+          width={1000}
+          picture={{ style: "storybook", place: top.place, time, layer: "both", people: [{ look: home.looks[home.person.name.toLowerCase()] ?? lookFrom(home.person.name, seeded, top.age), at: 0.8, pose: "wave", feeling: "happy" }] }}
+        />
+        <h1>{home.person.name}&apos;s home</h1>
+      </header>
+      <Asks toAnswer={home.toAnswer} asked={home.asked} newDevices={home.newDevices} offers={home.offers} offered={home.offered} working={working} onMake={(request) => ask({ request })} />
+      <Due missed={due.missed} coming={due.coming} />
+
+      {home.apps.length > 0 && (
+        <nav className={styles.apps} aria-label="Apps">
+          {home.apps.map((app) => (
+            <Link key={app.id} href={`/app/${app.id}`}>
+              <span aria-hidden>{app.icon ?? "✨"}</span>
+              {app.title}
+            </Link>
+          ))}
+        </nav>
       )}
 
-      {(draft || (working && !working.moduleId)) && (
-        <section className={styles.draft} aria-label="New">
-          {working && !working.moduleId && <p role="status">{working.words}</p>}
-          {draft?.saved ? (
-            <>
-              {view(draft.saved)}
-              <button type="button" className="wt-button" onClick={() => void addToHome(draft.saved!)}>
-                Add to my home
+      {moving && home.id ? (
+        <Arrange home={home} onDone={() => (setMoving(false), router.refresh())} />
+      ) : (
+        <>
+          <ShowModule value={showModule}>
+            <ShowTitle value={false}>
+              <Renderer library={pageLibrary} response={home.page} />
+            </ShowTitle>
+          </ShowModule>
+          {home.modules.length > 1 && (
+            <button type="button" className="wt-button" data-style="quiet" onClick={() => setMoving(true)}>
+              Move things around
+            </button>
+          )}
+        </>
+      )}
+      {!home.modules.length && (
+        <section className={styles.empty}>
+          <p>Nothing here yet.{home.mayMake && " Ask for something, and it stays here for you."}</p>
+          {home.mayMake && (
+            <div className={styles.buttons}>
+              <button type="button" className="wt-button" onClick={() => openAsk(home.cards.includes("story") ? { card: "story" } : {})}>
+                {home.cards.includes("story") ? "Start with a story" : "Ask for something"}
               </button>
-            </>
-          ) : (
-            draft && (
-              <article className={styles.card} inert>
-                <ProgramView source={draft.source} streaming currency={first.person.currency} tools={tools} />
-              </article>
-            )
+            </div>
           )}
         </section>
       )}
-
-      <ShowModule value={showModule}>
-        <Renderer library={pageLibrary} response={home.page} />
-      </ShowModule>
-      {!home.modules.length && !draft && !working && (
-        <p className={styles.empty}>
-          Nothing here yet.{home.mayMake && " Ask for something, like a grocery list."}
-        </p>
-      )}
-
-      {home.mayMake && (
-        <button type="button" className={styles.ask} disabled={Boolean(working)} onClick={() => openAsk(null)}>
-          Ask
-        </button>
-      )}
-
-      <dialog ref={dialog} className={styles.sheet} aria-labelledby="ask-label">
-        <form
-          method="dialog"
-          onSubmit={() => {
-            const words = request.trim();
-            if (!words) return;
-            setRequest("");
-            void start(words, target ?? undefined);
-          }}
-        >
-          <label id="ask-label" htmlFor="ask-words">
-            {target ? `What should change in “${target.title}”?` : "What would you like?"}
-          </label>
-          <textarea
-            id="ask-words"
-            rows={3}
-            required
-            value={request}
-            onChange={(event) => setRequest(event.target.value)}
-          />
-          <div className={styles.buttons}>
-            <button type="button" className="wt-button" data-style="quiet" onClick={() => dialog.current?.close()}>
-              Not now
-            </button>
-            <button type="submit" className="wt-button">
-              {target ? "Change it" : "Make it"}
-            </button>
-          </div>
-        </form>
-      </dialog>
     </main>
+  );
+}
+
+/** Moving modules by hand. Each is shown by its name only, so dragging is easy and nothing is pressed by mistake. */
+function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
+  const { say } = useAsk();
+  const { width, containerRef, mounted } = useContainerWidth();
+  const small = new Set([...home.page.matchAll(/Module\("([^"]+)", "small"\)/g)].map((found) => found[1]!));
+  const order = [...home.page.matchAll(/Module\("([^"]+)"/g)].map((found) => found[1]!);
+  const [layout, setLayout] = useState<Layout>(() => {
+    let [x, y] = [0, 0];
+    return order.map((id) => {
+      const w = small.has(id) ? 1 : 2;
+      if (x + w > 2) [x, y] = [0, y + 1];
+      const at = { i: id, x, y, w, h: 1, maxH: 1 };
+      x += w;
+      return at;
+    });
+  });
+  const save = async () => {
+    const modules = [...layout].sort((a, b) => a.y - b.y || a.x - b.x).map(({ i, w }) => ({ module: i, size: w === 1 ? "small" : "wide" }));
+    const done = await appAction("arrange", { id: home.id, modules }, { [home.id!]: home.version });
+    if (done.ok) onDone();
+    else say(done.message);
+  };
+  return (
+    <section className={styles.arrange} aria-label="Move things around">
+      <p>Drag to move. Pull a corner to make something narrow or wide.</p>
+      <div ref={containerRef}>
+        {mounted && (
+          <GridLayout width={width} layout={layout} gridConfig={{ cols: 2, rowHeight: 84, margin: [12, 12] }} onLayoutChange={setLayout}>
+            {layout.map(({ i }) => {
+              const found = home.modules.find((each) => each.id === i);
+              return (
+                <div key={i} className={styles.piece}>
+                  <strong>{found?.title}</strong>
+                  <button type="button" aria-label={`Take ${found?.title} off my home`} onPointerDown={(event) => event.stopPropagation()} onClick={() => setLayout((now) => now.filter((each) => each.i !== i))}>
+                    Take off
+                  </button>
+                </div>
+              );
+            })}
+          </GridLayout>
+        )}
+      </div>
+      <div className={styles.buttons}>
+        <button type="button" className="wt-button" data-style="quiet" onClick={onDone}>
+          Leave it as it was
+        </button>
+        <button type="button" className="wt-button" onClick={() => void save()}>
+          Keep this
+        </button>
+      </div>
+    </section>
   );
 }

@@ -21,6 +21,8 @@ Each home starts useful. It has modules that already work and one "Try asking…
 | **Explore** | Stories, science, making things, and "Make your own app" |
 | **More** | Everything else: documents, albums, people, settings, changing the page |
 
+Explore opens with a card for each experience, such as Story or Discover. The Ask button shows the same cards above its box. A card sets what will be made; the person adds one idea.
+
 The bottom bar never changes, so nobody gets lost. The Ask button in the middle works from every page and knows what is on screen, so "make this bigger" or "share this with Grandpa" makes sense.
 
 The private planning tools appear in More, and can be pinned to Home, for the Owner and OwnerDelegate only.
@@ -45,6 +47,8 @@ Defaults come from the person's role, the features turned on in the household, a
 - A **module** is one block on a page: groceries, birthdays, this week's chores.
 - An **app** is a whole page about one subject, with its own icon and its own ask bar that stays on that subject.
 - A module can grow into an app, and an app can place a module on a home.
+
+Asking inside an app adds to it. If a request has nothing to do with the app's subject, WidToday offers to make it on its own instead. An app can hold modules and stories. Whoever has the app can open what is added to it.
 
 Anyone can ask for a module or app nobody planned for. "Track when I water the plants" creates a tracker with the fields it needs: plant, date, amount.
 
@@ -88,6 +92,8 @@ Half-typed text, scroll position and progress survive the change.
 2. They choose what the other person can do: see it, or add to it as well.
 3. It appears on that page marked with who added it, such as "New from Mum".
 
+What a module shows is shared with it, such as its list, or the other person would see an empty box. Stopping sharing takes both back, unless something else still shows that person the list. Only the sharer's own records move.
+
 It is one module, not a copy. Each person sees only the records they're allowed to see, so a shared chore list shows a child their own chores.
 
 A child can move a module a parent added, but can't remove it. Adults can remove anything from their own page.
@@ -97,6 +103,8 @@ A child can move a module a parent added, but can't remove it. Adults can remove
 People refer to things the way they talk: "this", "the album from last week", "the story with the whale".
 
 WidToday looks in this order: what's on screen, what's selected, what was used recently, then a search of everything this person may see. If two things fit equally well, it shows both. It never guesses, and it never makes a new one when an existing one was meant.
+
+**Find something**, in More, searches everything this person may see and starts with what they used lately. Something without a page of its own, such as a list, opens with the screens that show it, or an offer to make one.
 
 ## When things go wrong
 

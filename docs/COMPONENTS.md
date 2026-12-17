@@ -1,17 +1,57 @@
 # WidToday: components
 
-**The full component list comes after the backend and business logic are working.** This doc holds only what every component must follow. Don't treat the examples as a final list.
+The owner agreed how components are divided and which open source they use. The exact list is in the code, one file for each library, and `npm run generate` writes it out for the prompts.
 
-## Four layers
+## The type of experience decides the components
 
-| Layer | Purpose | Examples used so far |
+**Not experiences**
+
+| Part | What it covers |
+|---|---|
+| Shell | Layout and arrangement. Stable, but its style can change |
+| Family life | Feed, albums, self-playing family stories, lists, trackers, charts. Mostly 2D. No 8-bit, 3D or anime.js; GSAP is allowed |
+| Show and change, basics | Text, numbers, buttons, boxes and sliders for the shell and family life |
+
+**Experiences.** Each has its own library and its own root, and the AI sees only that one.
+
+| Experience | What it covers |
+|---|---|
+| Told story | Three separate libraries: picture book, slideshow, dream |
+| Story with choices | Words, a scene and two choices |
+| Characters and art | A shared group used inside the story libraries, drawn by code |
+| Discover | Two or three existing simulation engines of its own |
+| Make and keep | Its own library for making things |
+
+## The libraries
+
+| Library | Root | Built on | Style |
+|---|---|---|---|
+| Shell (not AI-written) | none | Konsta UI, react-grid-layout, Tailwind, lucide | Calm, flat |
+| `components/basic` | `Panel` | recharts, react-photo-album, Yet Another React Lightbox, react-insta-stories, react-rewards | Flat 2D |
+| `book` | `SketchbookStory` | @lassfar/sketchbook, GSAP | Storybook drawing |
+| `slides` | `SlideStory` | Spectacle, Motion | Comic drawing |
+| `dream` | `DreamStory` | Canvas UI | Ink drawing |
+| `guided` | `GuidedStory` | 8bitcn, with Sacred as a second look; anime.js | Pixel or scratchboard drawing |
+| `discover` | `Discovery` | Matter.js, 3Dmol, a ready-made solar system, formulas drawn with Recharts, fact cards | Its own engines |
+| `make` | `Creation` | decoupage, react-sketch-canvas, Tone.js | Paper |
+
+Scenes and people are one shared group, `components/art`, drawn by Anidoodle in five styles. The same name always looks the same, in every style. What the family drew wins, and the story decides the age, so Grandpa can be a boy. The shell uses the same drawings for faces, cards and the picture on each home.
+
+Component names say what they are, so the AI can't mix two libraries up.
+
+## What must not share an experience
+
+Tested together in a browser on 16 December 2026:
+
+| Together | What went wrong | So |
 |---|---|---|
-| Layout | Arrange things | `Page`, `Module`, `Panel` |
-| Basic pieces | Show or change one thing | `Stat`, `Slider`, `BarChart`, `AddBox`, `CheckItem` |
-| Family components | A ready piece of family life | to be decided |
-| Experience components | Stories, books, simulations, 3D | `Scene3D`, `Ball3D`, `Ring3D` |
+| anime.js and GSAP on one element | One undoes the other's movement | One animation engine for each experience |
+| decoupage inside Sketchbook or react-grid-layout | Pieces can't be picked up, or move twice as far | decoupage stays in `make` |
+| react-insta-stories inside a book | A tap turns the book's page, and sliders can't be dragged | Family life only |
+| Spectacle beside anything | It takes the window and the page's address | A page of its own |
+| Sacred's and Tailwind's page-wide styles | Each restyles everything | Sacred only through its own small style files |
 
-Each job gives the AI only the layers it needs: layout to arrange a page; the first three for a family module; all four for an experience.
+Anidoodle worked in all of them.
 
 ## What every component must do
 
@@ -26,7 +66,7 @@ Each job gives the AI only the layers it needs: layout to arrange a page; the fi
 
 ## Using open source
 
-Build on strong libraries for solved problems and spend the effort on what makes WidToday special. Checked as maintained: shadcn/ui, Motion, Victory, 8bitcn/ui (retro stories), react-insta-stories (self-playing stories), wavesurfer.js, Yet Another React Lightbox, Schedule-X, rrule, d3-force, family-chart, Tone.js, DiceBear, Astronomy Engine. Keep licence notices with any code that is copied.
+Build on strong libraries for solved problems and spend the effort on what makes WidToday special. This includes the shell: don't write layout, bars, sheets or dragging ourselves. Checked as maintained: shadcn/ui, Motion, Victory, 8bitcn/ui (retro stories), react-insta-stories (self-playing stories), wavesurfer.js, Yet Another React Lightbox, Schedule-X, rrule, d3-force, family-chart, Tone.js, DiceBear, Astronomy Engine. Keep licence notices with any code that is copied.
 
 ## 3D
 
@@ -44,6 +84,12 @@ Rules:
 - The AI can control only what a component exposes: names, colours, sizes, distances, speeds. To let it do more, add a prop.
 
 ## Lessons from the first components
+
+- An open sheet, book or slideshow must leave nothing reachable behind it. Closed sheets are empty.
+- Sketchbook shows the blank inside of its cover on a phone, so Next goes straight to page 1.
+- The solar system ignores a press while it starts, so the choice is repeated until it holds.
+- Moving paper runs at 5 frames a second without a graphics chip. It measures itself once and stays still where it is slow.
+- Newer browsers return a promise from `scrollIntoView`. An effect must not return it.
 
 - A chart crashed because its numbers were empty for a moment while loading.
 - The Sun had a line through it because any tilt, even 0, drew an axis. Treat 0 and "not given" as different.

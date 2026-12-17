@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { lostTouch } from "./keep";
 import type { Tools } from "@/components/ProgramView";
 
 type Reply = { result: unknown; versions: Record<string, number> };
@@ -45,6 +46,7 @@ export function useTools(names: string[], onProblem: (message: string, outOfDate
             try {
               response = await post(`/api/tools/${name}`, { input, basedOn, requestKey: crypto.randomUUID() });
             } catch {
+              lostTouch();
               problem.current("We can't reach your home right now. Nothing was saved.", false);
               throw new Error("offline");
             }

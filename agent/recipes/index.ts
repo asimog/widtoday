@@ -64,6 +64,28 @@ average = Stat("Pages each time", @Round(@Avg(log.rows.pages), 1))
 chart = BarChart("Pages each time", log.rows.day, log.rows.pages)`,
   },
   {
+    name: "Jobs with who does each one",
+    request: "Chores for this week",
+    feature: "tasks",
+    program: `root = Panel("Chores this week", [empty, rows])
+$id = ""
+$date = ""
+jobs = Query("list_tasks", {list: "${EXAMPLE_LIST}", period: "next_7_days"}, {rows: []})
+tick = Mutation("tick_task", {id: $id, date: $date})
+empty = @Count(jobs.rows) == 0 ? Text("Nothing to do.") : null
+rows = @Each(jobs.rows, "j", Item(j.name, j.day, [Button(j.done ? "Not done" : "Done", Action([@Set($id, j.id), @Set($date, j.date), @Run(tick), @Run(jobs)]), "quiet")], "normal", j.who))`,
+  },
+  {
+    name: "A family vote, after create_vote returned its id",
+    request: "Let's vote on Sunday lunch",
+    feature: "family",
+    program: `root = Panel("Sunday lunch", [rows])
+$option = ""
+vote = Query("see_vote", {id: "${EXAMPLE_LIST}"}, {question: "", rows: []})
+cast = Mutation("cast_vote", {id: "${EXAMPLE_LIST}", option: $option})
+rows = @Each(vote.rows, "o", VoteRow(o.name, o.count, o.who, o.mine, Action([@Set($option, o.name), @Run(cast), @Run(vote)])))`,
+  },
+  {
     name: "Trying out numbers, with nothing to load or save",
     request: "How long will it take to save for a bicycle?",
     feature: null,

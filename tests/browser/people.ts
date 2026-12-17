@@ -50,7 +50,8 @@ try {
   await stranger.getByText("Open the link you were given").waitFor();
   for (const path of ["/more", "/more/people", "/more/devices"]) {
     await stranger.goto(address + path);
-    assert.equal(new URL(stranger.url()).pathname, "/");
+    await stranger.getByText("Open the link you were given").waitFor();
+    assert.equal(await stranger.getByRole("navigation").count() + (await stranger.getByRole("listitem").count()), 0, path);
   }
   step("Someone without a link sees nothing");
 
@@ -83,10 +84,10 @@ try {
   step("Raj and Aarav joined with their own links");
 
   await aarav.goto(`${address}/more`);
-  assert.deepEqual(await aarav.getByRole("listitem").allInnerTexts(), ["Where you're signed in"]);
+  assert.deepEqual(await aarav.getByRole("main").getByRole("listitem").allInnerTexts(), ["Find something", "Photos", "Made for you", "Put away", "Where you're signed in"]);
   const missing = await aarav.goto(`${address}/no-such-page`);
   const nothing = await aarav.locator("body").innerText();
-  for (const path of ["/more/people", "/more/features", "/more/activity"]) {
+  for (const path of ["/more/people", "/more/features", "/more/activity", "/more/children", "/more/house", "/more/planning"]) {
     const response = await aarav.goto(address + path);
     assert.equal(response!.status(), missing!.status(), path);
     assert.equal(await aarav.locator("body").innerText(), nothing, path);
@@ -106,7 +107,7 @@ try {
 
   const ask = async (page: Page, words: string) => {
     await page.getByRole("button", { name: "Ask", exact: true }).click();
-    await page.locator("dialog textarea").fill(words);
+    await page.getByRole("dialog").locator("textarea").fill(words);
     await page.getByRole("button", { name: "Make it" }).click();
   };
   await aarav.goto(address);
@@ -132,11 +133,11 @@ try {
   await picture(aarav, "6-yes");
   await aarav.getByRole("button", { name: "Make it" }).first().click();
   await aarav.getByRole("button", { name: "Add to my home" }).waitFor({ timeout: 60_000 });
-  await aarav.getByText("Raj said yes").waitFor({ state: "detached" });
+  assert.match(new URL(aarav.url()).pathname, /^\/open\//, "What was made should open by itself.");
   const box = aarav.locator(".wt-panel input").first();
   await box.fill("Tintin in Tibet");
   await aarav.getByRole("button", { name: "Add to my home" }).click();
-  await aarav.getByRole("button", { name: "Add to my home" }).waitFor({ state: "detached" });
+  await aarav.getByRole("heading", { name: "Aarav's home" }).waitFor();
   assert.equal(await box.inputValue(), "Tintin in Tibet", "Typed words were lost when the screen moved to the home.");
   await aarav.locator('.wt-panel .wt-button[data-style="main"]').first().click();
   await aarav.locator(".wt-panel").getByText("Tintin in Tibet").first().waitFor();
@@ -182,7 +183,7 @@ try {
   assert.equal(await raj.getByRole("button", { name: "Ask", exact: true }).count(), 0);
   step("With making modules turned off, the Ask button is gone");
 
-  await emma.getByRole("link", { name: "More" }).click();
+  await emma.getByRole("navigation").getByRole("link", { name: "More" }).click();
   await emma.getByRole("link", { name: "What has happened" }).click();
   await emma.getByRole("heading", { name: "What has happened" }).waitFor();
   const log = await emma.getByRole("main").innerText();

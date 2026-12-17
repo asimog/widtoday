@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const when = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -9,6 +9,8 @@ export const households = pgTable("households", {
   currency: text().notNull(),
   /** Such as Asia/Kolkata. */
   timeZone: text("time_zone").notNull(),
+  /** Only in an install that shows a made-up family: the one every copy starts from, or a visitor's copy. */
+  sample: text({ enum: ["start", "copy"] }),
   createdAt: when("created_at").notNull().defaultNow(),
 }).enableRLS();
 
@@ -38,6 +40,10 @@ export const signIns = pgTable(
     expiresAt: when("expires_at").notNull(),
     endedAt: when("ended_at"),
     lastUsedAt: when("last_used_at").notNull().defaultNow(),
+    /** The device shows only a child's home until the Owner or OwnerDelegate turns this off. */
+    childMode: boolean("child_mode").notNull().default(false),
+    /** Who was using the device before children's mode, so it can go back to them. */
+    heldFor: uuid("held_for").references(() => people.id),
     /** The person has been told about this new device. */
     toldAt: when("told_at"),
     createdAt: when("created_at").notNull().defaultNow(),

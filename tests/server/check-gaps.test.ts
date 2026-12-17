@@ -1,7 +1,7 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EXAMPLE_LIST } from "@/agent/recipes";
 import { toolWork } from "@/agent/tools";
-import { checkModule } from "@/server/programs/check";
+import { checkModule, mendWords } from "@/server/programs/check";
 
 /*
  * OpenUI's parser checks plain component calls, but not everything inside a condition, a repeat or a
@@ -44,4 +44,18 @@ it.each([
   ["a word chosen by a condition", `Text("Hello", $new == "" ? "good" : "bad")`],
 ])("allows %s", async (_, last) => {
   expect((await checkModule(program(last), checks)).problems).toEqual([]);
+});
+
+describe("a word a drawing doesn't know", () => {
+  const page = (person: string) => `root = SketchbookStory("Hi", [a])\na = BookPage("scared, \\"scared\\"", s)\ns = Scene("jungle", "day", [${person}], "x")`;
+  it("becomes the closest one, and the words of the story are left alone", () => {
+    const mended = mendWords(page('Person("scared", "kid", "left", "run", "scared")'), "book");
+    expect(mended).toContain('Person("scared", "child", "left", "walk", "worried")');
+    expect(mended).toContain('Scene("forest"');
+    expect(mended).toContain('BookPage("scared, ');
+  });
+  it("is left for the AI when there is no close one", () => {
+    const odd = page('Person("Al", "adult", "left", "stand", "calm")').replace("jungle", "volcano factory");
+    expect(mendWords(odd, "book")).toBe(odd);
+  });
 });

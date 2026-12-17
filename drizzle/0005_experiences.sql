@@ -1,0 +1,1 @@
+ALTER TABLE "programs" ADD COLUMN "uses" text DEFAULT 'module' NOT NULL;

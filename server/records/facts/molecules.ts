@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { LookupFailed } from "@/server/platform/search";
+import { getFact } from "./fetch";
 import type { FactSource } from "./index";
 
 const API = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound";
@@ -27,17 +27,7 @@ const record = z.object({
     .min(1),
 });
 
-async function get<T>(path: string, shape: z.ZodType<T>): Promise<T | null> {
-  let response: Response;
-  try {
-    response = await fetch(`${API}/${path}`, { signal: AbortSignal.timeout(15_000) });
-  } catch {
-    throw new LookupFailed("PubChem", undefined);
-  }
-  if (response.status === 404 || response.status === 400) return null;
-  if (!response.ok) throw new LookupFailed("PubChem", response.status, Object.fromEntries(response.headers));
-  return shape.parse(await response.json());
-}
+const get = <T>(path: string, shape: z.ZodType<T>) => getFact("PubChem", `${API}/${path}`, shape);
 
 /**
  * Real molecules from PubChem: formula, weight, and where each atom is. A salt such as table salt

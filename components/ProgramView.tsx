@@ -1,13 +1,48 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Renderer, useRendererQuery, type OpenUIError } from "@openuidev/react-lang";
+import type { LibraryId } from "@/shared/experiences";
+import type { Look } from "@/shared/looks";
+import { KnownLooks } from "./art/scene";
 import { moduleLibrary } from "./library";
 
 export type Tools = Record<string, (input: Record<string, unknown>) => Promise<unknown>>;
+type Library = ReturnType<typeof moduleLibrary>;
+
+/** Each experience's components load only when something made with them is opened. */
+const experiences: Record<Exclude<LibraryId, "module">, () => Promise<{ library: unknown }>> = {
+  book: () => import("./experiences/book"),
+  slides: () => import("./experiences/slides"),
+  dream: () => import("./experiences/dream"),
+  guided: () => import("./experiences/guided"),
+  discover: () => import("./experiences/discover"),
+  make: () => import("./experiences/make"),
+};
+const loaded = new Map<LibraryId, Library>();
+
+function useLibrary(id: LibraryId, currency: string): Library | "failed" | null {
+  const [, arrived] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const ready = id === "module" ? moduleLibrary(currency) : loaded.get(id);
+  useEffect(() => {
+    if (id === "module" || loaded.has(id)) return;
+    let gone = false;
+    experiences[id]()
+      .then(({ library }) => {
+        loaded.set(id, library as Library);
+        if (!gone) arrived((count) => count + 1);
+      })
+      .catch(() => !gone && setFailed(true));
+    return () => void (gone = true);
+  }, [id]);
+  return ready ?? (failed ? "failed" : null);
+}
 
 type Props = {
   source: string;
+  /** Which component library it was written for. */
+  library?: LibraryId;
   streaming?: boolean;
   currency: string;
   tools: Tools;
@@ -18,6 +53,10 @@ type Props = {
   onValues?: (values: Record<string, unknown>) => void;
   onAsk?: (request: string) => void;
   onOpenModule?: (id: string) => void;
+  /** One of the two choices in a story. */
+  onChoose?: (pick: "first" | "second") => void;
+  /** People the family has described, so they look the same everywhere. */
+  looks?: Record<string, Look>;
 };
 
 /** Loads every query again without rebuilding the screen. */
@@ -33,50 +72,78 @@ function Refresh({ when }: { when: number }) {
   return null;
 }
 
+const noLooks: Record<string, Look> = {};
+
+/** Gives an experience the few things it can't have by itself, such as real facts about a molecule. */
+function Connected({ library, tools, children }: { library: LibraryId; tools: Tools; children: ReactNode }) {
+  const [Provider, setProvider] = useState<null | ((props: { tools: Tools; children: ReactNode }) => ReactNode)>(null);
+  const needs = library === "discover" || library === "make";
+  useEffect(() => {
+    if (!needs) return;
+    let gone = false;
+    void import("./experiences/connect").then(({ ConnectDiscover, ConnectMake }) => {
+      if (!gone) setProvider(() => (library === "discover" ? ConnectDiscover : ConnectMake));
+    });
+    return () => void (gone = true);
+  }, [library, needs]);
+  if (!needs) return children;
+  return Provider ? <Provider tools={tools}>{children}</Provider> : <p className="wt-waiting">Getting it ready…</p>;
+}
+
 /** Shows one saved program. It never fetches or saves by itself; the app gives it its tools. */
-export function ProgramView({ source, streaming = false, currency, tools, refresh = 0, values, onValues, onAsk, onOpenModule }: Props) {
+export function ProgramView({
+  source, library: id = "module", streaming = false, currency, tools, refresh = 0, values, onValues, onAsk, onOpenModule, onChoose, looks = noLooks,
+}: Props) {
+  const library = useLibrary(id, currency);
   const [startingValues] = useState(values);
   const [problem, setProblem] = useState<"load" | "show" | null>(null);
 
-  const onError = (errors: OpenUIError[]) => {
+  const onError = useCallback((errors: OpenUIError[]) => {
     const real = errors.filter((error) => error.severity !== "warning");
     // A failed save is announced by the app, with the server's own words.
     if (real.some((error) => error.source === "query")) setProblem("load");
     else if (real.some((error) => error.source !== "mutation")) setProblem("show");
     else setProblem(null);
-  };
+  }, []);
+  const known = useMemo(() => looks, [looks]);
 
+  if (library === "failed") return <p className="wt-notice" role="alert">We couldn&apos;t load this. Check your connection and open it again.</p>;
+  if (!library) return <p className="wt-waiting">Getting it ready…</p>;
   return (
-    <>
-      <Renderer
-        library={moduleLibrary(currency)}
-        response={source}
-        isStreaming={streaming}
-        toolProvider={tools}
-        initialState={startingValues}
-        onStateUpdate={onValues}
-        onError={onError}
-        onAction={(event) => {
-          if (event.type === "continue_conversation") onAsk?.(event.humanFriendlyMessage);
-          if (event.type === "OpenModule") onOpenModule?.(String(event.params.module));
-        }}
-      >
-        <Renderer.DefaultContent />
-        <Refresh when={refresh} />
-        {problem === "load" && (
-          <div className="wt-notice" role="alert">
-            <span>We couldn&apos;t load this.</span>
-            <Renderer.Retry className="wt-button" data-style="quiet">
-              Try again
-            </Renderer.Retry>
-          </div>
-        )}
-      </Renderer>
+    <KnownLooks value={known}>
+      <Connected library={id} tools={tools}>
+        <Renderer
+          library={library}
+          response={source}
+          isStreaming={streaming}
+          toolProvider={tools}
+          initialState={startingValues}
+          onStateUpdate={onValues}
+          onError={onError}
+          onAction={(event) => {
+            const { type, params } = event as { type: string; params: Record<string, unknown> };
+            if (type === "continue_conversation") onAsk?.(event.humanFriendlyMessage);
+            if (type === "OpenModule") onOpenModule?.(String(params.module));
+            if (type === "Choose") onChoose?.(params.pick as "first" | "second");
+          }}
+        >
+          <Renderer.DefaultContent />
+          <Refresh when={refresh} />
+          {problem === "load" && (
+            <div className="wt-notice" role="alert">
+              <span>We couldn&apos;t load this.</span>
+              <Renderer.Retry className="wt-button" data-style="quiet">
+                Try again
+              </Renderer.Retry>
+            </div>
+          )}
+        </Renderer>
+      </Connected>
       {problem === "show" && (
         <p className="wt-notice" role="alert">
           Part of this couldn&apos;t be shown. Your records are safe.
         </p>
       )}
-    </>
+    </KnownLooks>
   );
 }

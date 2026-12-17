@@ -1,8 +1,25 @@
 import { appAction } from "./app-action";
+import { lostTouch } from "./keep";
+import type { CardId } from "@/shared/experiences";
 import type { AskEvent } from "@/shared/programs";
 
+export type AskBody = {
+  request: string;
+  moduleId?: string;
+  makeNew?: boolean;
+  /** The card they started from and how it should look. The server decides what those mean. */
+  card?: CardId;
+  style?: string | null;
+  /** Asked inside an app, which keeps to its subject. */
+  appId?: string;
+  /** From the card that makes a whole app. */
+  newApp?: boolean;
+  /** Asked inside a chat, for everyone in it. */
+  chat?: { person: string } | { group: string };
+};
+
 /** Sends a request and calls `on` for each thing that happens, as it happens. */
-export async function askWidToday(body: { request: string; moduleId?: string; makeNew?: boolean }, on: (event: AskEvent) => void) {
+export async function askWidToday(body: AskBody, on: (event: AskEvent) => void) {
   const failed = (message: string, details: string[] = []) => on({ type: "failed", message, details });
   try {
     const response = await fetch("/api/ask", {
@@ -28,6 +45,7 @@ export async function askWidToday(body: { request: string; moduleId?: string; ma
     }
     if (!finished) failed("We lost touch before this finished. Open your home again to see if it's there.");
   } catch {
+    lostTouch();
     failed("We can't reach your home right now. Try again soon.");
   }
 }

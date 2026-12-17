@@ -175,14 +175,28 @@ Every container must do the same for its children. OpenUI numbers children by po
 
 ## Stories
 
-Stories are not written in OpenUI Lang. A story part has two pieces:
+The AI writes both the storyline and the OpenUI Lang that shows it.
 
-1. **Story data:** the narrative and, for a playable story, the choices and what each one changes. It is ordinary structured data.
-2. **An optional scene** in OpenUI Lang.
+- **A told story** is one program holding every page.
+- **A playable story** is one program for each part: words, a scene and two choices, or an ending. The overall plan, and what each choice changes, stay ordinary data that our choice engine checks and saves first. Pressing a choice sends our own action, and the engine decides what happens.
 
-For a playable story, the AI sends the story data first through a tool. Our choice engine checks it and saves it. Then the AI writes the scene, which refers to the choices by their ids. Pressing a choice calls our custom action, and the engine decides what happens.
+The two choices are two separate text props, not a list, so the AI can't write one or three.
 
-For a simple part, one reply can hold narrative followed by a fenced `openui-lang` block. The parser reads only the block.
+## One library for each experience
+
+The type of experience decides which components the AI may use. Each has its own `createLibrary` with its own `root`, and the prompt is built from that library alone. This is stronger than a rule: the AI never sees the other components, and the parser refuses them.
+
+| What OpenUI gives | What we use it for |
+|---|---|
+| `root` | The one way in, such as `SketchbookStory`, `SlideStory`, `CanvasStory`, `StoryPart`, `Discovery` |
+| `z.union` | What may go inside: a part ends with two choices or an ending, nothing else |
+| `componentGroups` with `notes` | Length, number of pages, "no choices" |
+| `preamble`, `examples`, `additionalRules` | What this experience is, and one good example |
+| `defineAction` | `Create(card, idea, style)` to start something, `Choose(first or second)` in a story |
+
+The scene and character components are the same objects in every story library.
+
+`Create` is only a request. The server checks the card's name against its own list and takes the rules from there, never from the browser.
 
 ## Defining a component
 
@@ -293,6 +307,11 @@ Catch on-screen values with `onStateUpdate` and give them back with `initialStat
 Store the program and its on-screen values together with `buildMessage`, and read them with `parseMessage`. Record the library version with it. Family records are never stored inside a program.
 
 ## What we have seen
+
+- On 16 December 2026 DeepSeek 4.1 Flash wrote stories and discoveries with five small separate libraries, outside the app. The first try passed 12 of 14. Both failures were our components being too strict: it wanted a whale in a list of ten animals, and "morning" where only "sunrise" was allowed. After widening those two, 25 of 25 more story tries passed. Each prompt was 3,000 to 8,000 characters. This checked the language and, for a few, how they look. It didn't judge how good the stories are.
+- Both parts behind a choice were ready in 1 to 2 seconds. Nine parts were made for five read.
+- A fast model sorted 14 of 14 typed requests into the right card.
+- The AI wrote "whale" where an emoji was asked for. A component should accept the plain word as well.
 
 - On 16 December 2026 DeepSeek 4.1 Flash, through the real app in a phone-sized browser, passed all 30 runs of three requests: a shared grocery list, adding a box that counts what is left, and a plant tracker. All were right first time, in about 1 to 5 seconds. Fourteen other requests passed 68 of 70 checks; the other two were poems with nothing to do, which are meant to be refused.
 - Autofix kept every query, save and `$variable` in 15 programs, 11 of them deliberately broken. It called two broken ones valid, for the reason given above.

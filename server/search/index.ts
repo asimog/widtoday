@@ -1,6 +1,7 @@
 import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { guarded } from "@/server/permissions/guard";
+import { things } from "@/server/permissions/things";
 import { used } from "./entries";
 import { recentUse, searchEntries } from "./tables";
 
@@ -64,3 +65,14 @@ export const noteUse = guarded(
     return {};
   },
 );
+
+/** What this person's own things are called, even after they were put away, so they can bring one back. */
+export const titlesKept = guarded({ name: "see_titles", feature: "household", kind: "read" }, async ({ db, person }, { ids }: { ids: string[] }) => {
+  if (!ids.length) return {} as Record<string, string>;
+  const found = await db
+    .select({ id: searchEntries.thingId, title: searchEntries.title })
+    .from(searchEntries)
+    .innerJoin(things, eq(things.id, searchEntries.thingId))
+    .where(and(inArray(searchEntries.thingId, ids), eq(things.ownerId, person.id)));
+  return Object.fromEntries(found.map((each) => [each.id, each.title]));
+});

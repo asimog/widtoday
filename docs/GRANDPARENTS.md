@@ -39,6 +39,7 @@ Large faces and one tap to send a voice message, hear one, or see what the famil
 
 - People to call, in order, with large buttons.
 - Doctor, hospital, allergies, conditions and medicines on one clear page.
+- A card about someone is always shown to them too, and they can change it.
 - The person decides who in the family can see this page. It stays readable when the server can't be reached.
 
 ## Family events and updates

@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
-import { ACTION_STEPS, createParser, parseExpression, split, tokenize, type ASTNode, type LibrarySpec } from "@openuidev/lang-core";
-import moduleSpec from "@/components/generated/module.spec.json";
+import { ACTION_STEPS, createParser, parseExpression, split, tokenize, type ASTNode } from "@openuidev/lang-core";
+import type { LibraryId } from "@/shared/experiences";
 import type { Tool } from "@/shared/tools";
+import { specs, versionOf } from "./libraries";
 
 /** Only `checkModule` can make one, so a program that fails its checks can't be saved. */
 export type CheckedProgram = string & { readonly __checked: true };
@@ -22,16 +22,13 @@ export type CheckWith = {
   trackerFields: Map<string, string[]>;
   /** Words that belong to features this person must not know about. */
   hiddenWords: string[];
+  /** The blocked subjects found in some words, for a child. */
+  blocked?: (text: string) => string[];
 };
 
-type Spec = LibrarySpec & { schema: NonNullable<LibrarySpec["schema"]> };
-export const librarySpec = moduleSpec as unknown as Spec;
-export const libraryVersion = createHash("sha256").update(JSON.stringify(moduleSpec)).digest("hex").slice(0, 12);
+export const librarySpec = specs.module;
+export const libraryVersion = versionOf("module");
 
-const parser = createParser(librarySpec.schema, librarySpec.root);
-const components = new Set(Object.keys(librarySpec.components));
-const ROOT = librarySpec.root!;
-const WORDS_ONLY = new Set(["Text", ROOT]);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Comp = Extract<ASTNode, { k: "Comp" }>;
@@ -71,10 +68,10 @@ function partsOf(node: ASTNode): ASTNode[] {
   }
 }
 
-function everyNode(node: ASTNode, visit: (node: ASTNode, inside: Comp | null) => void, inside: Comp | null = null) {
+function everyNode(node: ASTNode, components: Set<string>, visit: (node: ASTNode, inside: Comp | null) => void, inside: Comp | null = null) {
   visit(node, inside);
   const within = node.k === "Comp" && components.has(node.name) ? node : inside;
-  for (const part of partsOf(node)) everyNode(part, visit, within);
+  for (const part of partsOf(node)) everyNode(part, components, visit, within);
 }
 
 const isCall = (node: ASTNode, name: string): node is Comp => node.k === "Comp" && node.name === name;
@@ -88,34 +85,60 @@ function written(node: ASTNode | undefined): unknown {
 
 type Prop = { name: string; required: boolean; type: string[]; words?: unknown[]; action: boolean; joined: boolean };
 
-/** What each component accepts, in order, read from the same generated file the prompt uses. */
-const propsOf = new Map(
-  Object.entries(librarySpec.components).map(([name, { signature }]) => {
-    const schema = librarySpec.schema.$defs?.[name];
-    const required = new Set(schema?.required ?? []);
-    return [
-      name,
-      Object.entries(schema?.properties ?? {}).map(([prop, given]): Prop => {
-        const shape = given as { type?: string | string[]; enum?: unknown[]; $ref?: string };
-        return {
-          name: prop,
-          required: required.has(prop),
-          type: [shape.type ?? []].flat(),
-          words: shape.enum,
-          action: shape.$ref === "#/$defs/ActionExpression",
-          joined: new RegExp(`\\b${prop}\\??: \\$binding<`).test(signature),
-        };
-      }),
-    ];
-  }),
-);
-const ACTIONS = new Set(["Action", ...Object.keys(ACTION_STEPS), ...Object.keys(librarySpec.actions ?? {})]);
+/** Everything about one library that checking needs, worked out once. */
+function readLibrary(id: LibraryId) {
+  const spec = specs[id];
+  const names = Object.keys(spec.components);
+  const components = new Set(names);
+  /** What each component accepts, in order, read from the same generated file the prompt uses. */
+  const propsOf = new Map(
+    Object.entries(spec.components).map(([name, { signature }]) => {
+      const schema = spec.schema.$defs?.[name];
+      const required = new Set(schema?.required ?? []);
+      return [
+        name,
+        Object.entries(schema?.properties ?? {}).map(([prop, given]): Prop => {
+          const shape = given as { type?: string | string[]; enum?: unknown[]; $ref?: string };
+          return {
+            name: prop,
+            required: required.has(prop),
+            type: [shape.type ?? []].flat(),
+            words: shape.enum,
+            action: shape.$ref === "#/$defs/ActionExpression",
+            joined: new RegExp(`\\b${prop}\\??: \\$binding<`).test(signature),
+          };
+        }),
+      ];
+    }),
+  );
+  /** What each component can hold. OpenUI doesn't check this, and shows nothing where it is wrong. */
+  const holds = new Map(
+    names.map((name) => {
+      const text = JSON.stringify(spec.schema.$defs?.[name]?.properties ?? {});
+      return [name, new Set([...text.matchAll(/#\/\$defs\/(\w+)/g)].map((found) => found[1]!).filter((each) => components.has(each)))];
+    }),
+  );
+  return {
+    parser: createParser(spec.schema, spec.root),
+    root: spec.root!,
+    components,
+    propsOf,
+    holds,
+    actions: new Set(["Action", ...Object.keys(ACTION_STEPS), ...Object.keys(spec.actions ?? {})]),
+  };
+}
+type Library = ReturnType<typeof readLibrary>;
+const libraries = new Map<LibraryId, Library>();
+function libraryOf(id: LibraryId): Library {
+  if (!libraries.has(id)) libraries.set(id, readLibrary(id));
+  return libraries.get(id)!;
+}
 
 /**
  * OpenUI checks plain component calls, but not those inside a condition, a repeat or a function.
  * A fault there shows as a blank space, so this checks every call wherever it is.
  */
-function wrongValues(call: Comp, byName: Map<string, ASTNode>): string[] {
+function wrongValues(call: Comp, byName: Map<string, ASTNode>, { propsOf, actions }: Library): string[] {
   const props = propsOf.get(call.name) ?? [];
   const wrong: string[] = [];
   if (call.args.length > props.length) wrong.push(`${call.name} takes ${props.length} values, not ${call.args.length}.`);
@@ -140,7 +163,7 @@ function wrongValues(call: Comp, byName: Map<string, ASTNode>): string[] {
     for (const value of couldBe(node)) {
       if (value.k === "Null") continue;
       if (prop.action) {
-        if (value.k !== "Comp" || !ACTIONS.has(value.name)) wrong.push(`${call.name}'s "${prop.name}" must be an action.`);
+        if (value.k !== "Comp" || !actions.has(value.name)) wrong.push(`${call.name}'s "${prop.name}" must be an action.`);
         continue;
       }
       const fixed = written(value);
@@ -153,12 +176,59 @@ function wrongValues(call: Comp, byName: Map<string, ASTNode>): string[] {
   return wrong;
 }
 
-export async function checkModule(
-  source: string,
-  { tools, mayUse, trackerFields, hiddenWords }: CheckWith,
-): Promise<{ program: CheckedProgram; problems: [] } | { program: null; problems: Problem[] }> {
+/** Words the AI uses for the ones a drawing knows. Anything else becomes the quiet choice for that place. */
+const ALIKE: Record<string, string> = {
+  joyful: "happy", excited: "happy", proud: "happy", delighted: "happy", laughing: "happy", scared: "worried", afraid: "worried", nervous: "worried", anxious: "worried",
+  angry: "cross", annoyed: "cross", curious: "calm", thoughtful: "calm", think: "calm", thinking: "calm", sleepy: "calm", asleep: "calm", brave: "calm", shocked: "surprised", amazed: "surprised", lonely: "sad", tired: "sad",
+  sit: "crouch", sitting: "crouch", kneel: "crouch", run: "walk", running: "walk", point: "reach", hold: "reach", hug: "reach", jump: "cheer", dance: "cheer", celebrate: "cheer", look: "stand", sleep: "crouch",
+  grandparent: "elder", old: "elder", baby: "child", kid: "child", teenager: "teen", noon: "day", afternoon: "day", midnight: "night", dusk: "evening", sunset: "evening", dawn: "morning", sunrise: "morning",
+  house: "living room", home: "living room", attic: "bedroom", hallway: "living room", hall: "living room", bathroom: "bedroom", office: "library", school: "classroom", town: "street", city: "street", village: "street",
+  jungle: "forest", woods: "forest", meadow: "park", field: "farm", lake: "river", ocean: "sea", island: "beach", planet: "space", moon: "space", sky: "sky", shed: "farm", station: "train", tunnel: "cave", big: "large", tiny: "small", floor: "ground", center: "middle", centre: "middle",
+};
+const QUIET: Record<string, string> = { feeling: "calm", pose: "stand", faces: "us", size: "medium", where: "ground", time: "day", spot: "middle", arrives: "fade" };
+
+/**
+ * Puts right a word that isn't one of the few a drawing accepts, such as "scared" for a feeling. It
+ * never touches what the story says, and a place it doesn't know is left to be asked for again.
+ */
+export function mendWords(source: string, id: LibraryId): string {
+  const { parser, propsOf } = libraryOf(id);
+  let mended = source;
+  for (const error of parser.parse(source).meta.errors) {
+    const prop = error.path?.replace(/^\//, "");
+    const given = /but got "([^"]*)"$/.exec(error.message)?.[1];
+    const props = propsOf.get(error.component ?? "") ?? [];
+    const words = props.find((each) => each.name === prop)?.words;
+    if (!given || !prop || !words || !error.statementId) continue;
+    const alike = ALIKE[given.toLowerCase()];
+    const right = words.includes(given.toLowerCase()) ? given.toLowerCase() : alike && words.includes(alike) ? alike : QUIET[prop];
+    const statement = right && statementsOf(mended).find((each) => each.name === error.statementId);
+    // Only in its own place, so a name that is the same word is left alone.
+    const before = props[0]?.name === prop ? `${error.component}(` : ", ";
+    if (statement) mended = mended.replace(statement.text, statement.text.replace(before + JSON.stringify(given), before + JSON.stringify(right)));
+  }
+  return mended;
+}
+
+type Checked = { program: CheckedProgram; problems: [] } | { program: null; problems: Problem[] };
+export const checkModule = (source: string, checks: CheckWith): Promise<Checked> => checkProgram(source, checks, "module");
+
+/** Checks a program against one library. Nothing is saved or shown until it passes. */
+/** Whether a value is worked out from something the person can change, however it gets there. */
+function follows(node: ASTNode, byName: Map<string, ASTNode>, seen = new Set<string>()): boolean {
+  if (node.k === "StateRef") return true;
+  if (node.k === "Ref" && !seen.has(node.n)) {
+    const to = byName.get(node.n);
+    return Boolean(to && follows(to, byName, seen.add(node.n)));
+  }
+  return partsOf(node).some((each) => follows(each, byName, seen));
+}
+
+export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, blocked }: CheckWith, id: LibraryId): Promise<Checked> {
+  const library = libraryOf(id);
+  const { components, root: ROOT } = library;
   const problems: Problem[] = [];
-  const parsed = parser.parse(source);
+  const parsed = library.parser.parse(source);
   const language = (code: string, message: string, statement?: string) =>
     problems.push({ from: "language", code, message, statement });
 
@@ -180,6 +250,8 @@ export async function checkModule(
 
   /** The fields of the rows a query loads. Null when they can't be known. */
   const fieldsOfQuery = new Map<string, string[] | null>();
+  /** What each query gives besides its rows, such as a total. */
+  const answersOfQuery = new Map<string, string[]>();
 
   for (const { name, node } of statements) {
     if (node.k !== "Comp" || (node.name !== "Query" && node.name !== "Mutation")) continue;
@@ -221,6 +293,7 @@ export async function checkModule(
         | { element?: { shape?: Record<string, unknown> } }
         | undefined;
       const known = rows?.element?.shape ? Object.keys(rows.element.shape) : null;
+      answersOfQuery.set(name, Object.keys(tool.output.shape));
       fieldsOfQuery.set(name, "tracker" in shape ? (tracked && known ? [...known, ...tracked] : null) : known);
     }
   }
@@ -248,6 +321,10 @@ export async function checkModule(
       }
     };
     if (isCall(node, "Filter") || isCall(node, "Sort")) need(rowFields(node.args[0]), written(node.args[1]));
+    const answers = node.k === "Member" && node.obj.k === "Ref" && !loops.has(node.obj.n) ? answersOfQuery.get(node.obj.n) : undefined;
+    if (answers && node.k === "Member" && ![...answers, "status", "error", "data"].includes(String(node.field))) {
+      ours("unknown-field", `This has no "${String(node.field)}". It has: ${answers.join(", ")}.`, statement);
+    }
     if (node.k === "Member" && node.field !== "length" && node.field !== "rows") {
       const looped = node.obj.k === "Ref" ? loops.get(node.obj.n) : undefined;
       need(looped !== undefined ? looped : (rowFields(node.obj) ?? oneRow(node.obj)), node.field);
@@ -263,11 +340,13 @@ export async function checkModule(
     for (const part of partsOf(node)) checkFields(part, statement, loops);
   };
 
-  let hasSomethingToUse = false;
+  // Every experience has pages to turn or something to try. Only a module could be nothing but words.
+  let hasSomethingToUse = id !== "module";
+  const WORDS_ONLY = new Set(["Text", ROOT]);
   for (const { name, node } of statements) {
     checkFields(node, name, new Map());
     if (name.startsWith("$")) hasSomethingToUse = true;
-    everyNode(node, (each, inside) => {
+    everyNode(node, components, (each, inside) => {
       if (each.k === "Str") {
         if (/\bhttps?:|\bwww\.|^\/\//i.test(each.v)) ours("outside-address", "Screens can't contain web addresses.", name);
         if (ID.test(each.v)) ids.add(each.v);
@@ -279,10 +358,13 @@ export async function checkModule(
         if (each.name === "Query") hasSomethingToUse = true;
       }
       if (!components.has(each.name)) return;
-      for (const message of wrongValues(each, byName)) ours("wrong-value", message, name);
+      for (const message of wrongValues(each, byName, library)) ours("wrong-value", message, name);
       if (!WORDS_ONLY.has(each.name)) hasSomethingToUse = true;
+      if (id === "discover" && each.name === "Fact" && each.args[1] && !follows(each.args[1], byName)) {
+        ours("made-up-number", "Fact shows a number worked out from a Dial. Never write a measurement yourself. For a real one use FactCard, or leave it out.", name);
+      }
       if (each.name === ROOT && name !== "root") ours("nested-panel", `${ROOT} can only be the root.`, name);
-      if (inside && inside.name !== ROOT) ours("wrong-place", `${inside.name} can't hold a ${each.name}.`, name);
+      if (inside && !library.holds.get(inside.name)?.has(each.name)) ours("wrong-place", `${inside.name} can't hold a ${each.name}.`, name);
     });
   }
   if (!hasSomethingToUse) ours("only-words", "The screen has nothing to do or look at, only words.");
@@ -292,6 +374,8 @@ export async function checkModule(
   }
   const words = source.toLowerCase();
   if (hiddenWords.some((word) => words.includes(word.toLowerCase()))) ours("not-offered", "This isn't something WidToday offers.");
+  const kept = blocked?.(strings(statements).join(" ")) ?? [];
+  if (kept.length) ours("blocked-subject", `This is for a child, so leave these out completely: ${kept.join(", ")}.`);
 
   return problems.length ? { program: null, problems } : { program: source as CheckedProgram, problems: [] };
 }
@@ -306,6 +390,33 @@ export function changedStatements(before: string, after: string) {
     added: [...now.keys()].filter((name) => !old.some((statement) => statement.name === name)),
     kept: old.filter(({ name, text }) => now.get(name) === text).map(({ name }) => name),
   };
+}
+
+/** Every piece of text in a program. */
+const strings = (statements: Statement[]) => {
+  const found: string[] = [];
+  const visit = (node: ASTNode) => {
+    if (node.k === "Str") found.push(node.v);
+    partsOf(node).forEach(visit);
+  };
+  statements.forEach(({ node }) => visit(node));
+  return found;
+};
+export const wordsIn = (source: string) => strings(statementsOf(source));
+
+/** The words written straight into some components, in order, such as the words on each page. */
+export function programStrings(source: string, names: string[]) {
+  const statements = statementsOf(source);
+  const found: string[] = [];
+  const visit = (node: ASTNode) => {
+    if (node.k === "Comp" && names.includes(node.name)) {
+      const said = node.args.flatMap((each) => (each.k === "Str" ? [each.v] : []));
+      found.push(...(node.name === "GuidedStory" ? said : [said.filter((each) => each.length > 3 && !["fade", "slide"].includes(each)).join(". ")]));
+    }
+    partsOf(node).forEach(visit);
+  };
+  statements.forEach(({ node }) => visit(node));
+  return found.filter(Boolean);
 }
 
 /** The title a module gives itself. */

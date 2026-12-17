@@ -1,0 +1,37 @@
+.screen { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; display: grid; gap: 1rem; }
+.screen h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+.screen h2 { margin: 0; font-size: 1.125rem; }
+.screen p { margin: 0; }
+.back { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--action); font-weight: 600; text-decoration: none; }
+.quiet { color: var(--quiet); }
+.list { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.card { display: grid; gap: 0.5rem; padding: 1rem 1.25rem; border-radius: 1.25rem; background: var(--card); box-shadow: 0 1px 3px rgb(20 18 74 / 12%); overflow-wrap: anywhere; }
+.card a { display: flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 600; text-decoration: none; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.form { display: grid; gap: 0.75rem; padding: 1.25rem; border-radius: 1.25rem; background: var(--card); }
+.form label, .choice label { display: grid; gap: 0.25rem; font-weight: 600; }
+.form input, .choice select, .form select, .link input { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; background: #fff; color: inherit; font: inherit; }
+.choice { display: grid; gap: 0.75rem; }
+.link { display: grid; gap: 0.75rem; justify-items: center; padding: 1.25rem; border: 2px solid var(--action); border-radius: 1.25rem; background: var(--card); text-align: center; }
+.link svg { max-width: 100%; height: auto; }
+.screen :focus-visible { outline: 3px solid var(--private); outline-offset: 2px; }
+.group { display: grid; gap: 0.75rem; }
+.form textarea { width: 100%; padding: 0.5rem 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; background: #fff; font: inherit; }
+.form .tick, .choice .tick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-weight: 400; }
+.tick input { flex: none; width: 1.5rem; min-height: 1.5rem; height: 1.5rem; }
+.form form { display: grid; gap: 0.75rem; }
+.choice legend { margin-bottom: 0.5rem; font-weight: 600; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.screen h3 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.card .call { display: flex; align-items: center; gap: 1rem; min-height: 4rem; }
+.call svg { flex: none; box-sizing: border-box; width: 3.25rem; height: 3.25rem; padding: 0.875rem; border-radius: 50%; background: var(--done); color: #fff; }
+.call span { display: grid; }
+.call strong { font-size: 1.1875rem; }
+.call small { color: var(--quiet); font-size: 0.9375rem; font-weight: 400; }
+.facts { display: grid; gap: 0.5rem; margin: 0; }
+.facts dt { color: var(--quiet); font-size: 0.9375rem; }
+.facts dd { margin: 0; font-weight: 600; }
+.sheet_form { display: grid; gap: 1rem; }
+.sheet_form label { display: grid; gap: 0.25rem; font-weight: 600; }
+.sheet_form :is(input:not([type="checkbox"]), select) { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; background: #fff; }
+.sheet_form .tick { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; font-weight: 400; }

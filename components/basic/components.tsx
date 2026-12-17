@@ -1,8 +1,11 @@
 "use client";
 
-import { Fragment, useId, useRef, useState, type ReactNode } from "react";
-import { action, defineComponent, reactive, useIsStreaming, useStateField, useTriggerAction } from "@openuidev/react-lang";
+import { useId } from "react";
+import { action, defineComponent, reactive, useIsStreaming, useStateField } from "@openuidev/react-lang";
 import { z } from "zod/v4";
+import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
+import { Face } from "./face";
+import { familyComponents } from "./family";
 
 /*
  * Saved screens store values by position. Never reorder or remove a prop here:
@@ -10,31 +13,6 @@ import { z } from "zod/v4";
  */
 
 const tone = z.enum(["normal", "good", "bad"]);
-
-/** Values can be empty for a moment while a screen loads. */
-const shown = (value: unknown) => (value === null || value === undefined ? "" : String(value));
-const listOf = <T,>(value: T[] | null | undefined): T[] => (Array.isArray(value) ? value : []);
-
-type ActionPlan = Parameters<ReturnType<typeof useTriggerAction>>[2];
-
-/** Runs an action, and ignores more presses until it has finished. */
-function usePress(label: unknown, plan: unknown) {
-  const trigger = useTriggerAction();
-  const running = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const press = async () => {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    try {
-      await trigger(shown(label), undefined, plan as ActionPlan);
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
-  return { press, busy };
-}
 
 export const Text = defineComponent({
   name: "Text",
@@ -67,10 +45,18 @@ export const Button = defineComponent({
     label: z.string(),
     action: action(),
     style: z.enum(["main", "quiet"]).optional().describe("main is the default; quiet is for less important ones"),
+    cheer: z.boolean().optional().describe("true throws confetti, for finishing something worth celebrating"),
   }),
   component: function ButtonView({ props }) {
     const { press, busy } = usePress(props.label, props.action);
     const streaming = useIsStreaming();
+    const calm = useCalm();
+    const cheer = async (from: HTMLElement) => {
+      await press();
+      if (props.cheer !== true || calm) return;
+      const { throwConfetti } = await import("./cheer");
+      throwConfetti(from);
+    };
     return (
       <button
         type="button"
@@ -78,7 +64,7 @@ export const Button = defineComponent({
         data-style={props.style ?? "main"}
         disabled={streaming}
         aria-busy={busy}
-        onClick={() => void press()}
+        onClick={(event) => void cheer(event.currentTarget)}
       >
         {shown(props.label)}
       </button>
@@ -199,23 +185,29 @@ export const BarChart = defineComponent({
   },
 });
 
-const inside = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart] as const;
+export const Item = defineComponent({
+  name: "Item",
+  description: "One record in a list, with its details under it and up to three buttons, such as a medicine with Taken and Skipped. Use CheckItem when it is only ticked.",
+  props: z.object({
+    title: z.string(),
+    detail: z.string().optional(),
+    buttons: z.array(Button.ref).optional(),
+    tone: z.enum(["normal", "good", "bad"]).optional(),
+    person: z.string().optional().describe("a family member's name, to show their face beside it"),
+  }),
+  component: ({ props, renderNode }) => (
+    <article className="wt-item" data-tone={props.tone ?? "normal"}>
+      {shown(props.person) && <Face name={shown(props.person)} />}
+      <div>
+        <strong>{shown(props.title)}</strong>
+        {shown(props.detail) && <p>{shown(props.detail)}</p>}
+      </div>
+      {listOf(props.buttons).length > 0 && <div className="wt-item-buttons">{keyed(props.buttons, renderNode)}</div>}
+    </article>
+  ),
+});
 
-type Child = { type?: string; componentId?: string; typeName?: string } | null;
-
-/**
- * OpenUI numbers children by position, so adding one at the top would rebuild all the others and
- * lose the cursor. Keying by statement keeps them. Rows of one @Each share an id, so count them.
- */
-function keyed(children: unknown, renderNode: (value: unknown) => ReactNode) {
-  const seen = new Map<string, number>();
-  return [children].flat(3).map((child, index) => {
-    const id = (child as Child)?.componentId ?? `at-${index}`;
-    const row = seen.get(id) ?? 0;
-    seen.set(id, row + 1);
-    return <Fragment key={`${id}:${row}`}>{renderNode(child)}</Fragment>;
-  });
-}
+const inside = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents] as const;
 
 export const Panel = defineComponent({
   name: "Panel",

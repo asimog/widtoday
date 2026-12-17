@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { people } from "@/server/people/tables";
 import { things } from "@/server/permissions/tables";
 
@@ -35,4 +35,16 @@ export const collected = pgTable(
     at: when("at").notNull().defaultNow(),
   },
   (table) => [unique("collected_once").on(table.personId, table.kind, table.key)],
+).enableRLS();
+
+/** What someone ticked in a routine on one day. The next day starts fresh. */
+export const routineDone = pgTable(
+  "routine_done",
+  {
+    routineId: uuid("routine_id").notNull().references(() => creations.id),
+    personId: uuid("person_id").notNull().references(() => people.id),
+    day: date({ mode: "string" }).notNull(),
+    step: integer().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.routineId, table.personId, table.day, table.step] })],
 ).enableRLS();

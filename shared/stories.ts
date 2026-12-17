@@ -33,10 +33,12 @@ export const storyPart = z.object({
   key,
   outline: z.string().min(1).max(600).describe("what happens here, for whoever writes it"),
   ending: z.boolean().optional(),
-  choices: z.array(storyChoice).max(6).default([]),
+  /** Exactly two, or none when it is an ending. The engine checks that. */
+  choices: z.array(storyChoice).max(2).default([]),
 });
 
 export const storyShape = z.object({
+  about: z.string().max(2000).optional().describe("the world, the feeling and who is in it"),
   start: key,
   items: z.record(key, z.string().max(80)).default({}).describe("things, clues and promises the reader can have, with their names"),
   characters: z.record(key, z.string().max(80)).default({}),
@@ -57,5 +59,5 @@ export const storyState = z.object({
 });
 export type StoryState = z.infer<typeof storyState>;
 
-export const THEMES = ["storybook", "cinematic", "retro"] as const;
+export const THEMES = ["storybook", "cinematic", "dream", "retro", "console"] as const;
 export type Theme = (typeof THEMES)[number];

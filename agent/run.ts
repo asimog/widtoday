@@ -16,16 +16,20 @@ import { COULD_NOT, failureFrom, SAFE, Stopped, type Failure } from "@/agent/fai
 import { promptVersion, systemPrompt } from "@/agent/prompt";
 import { runTool } from "@/agent/tools";
 import { understand, type Understood } from "@/agent/understand";
+import { makeFromCard } from "@/agent/experiences";
 import { limits } from "@/config/limits";
+import { peopleInChat, sendMessage, type ChatWith } from "@/server/family";
+import { blockedIn, soundsWorried } from "@/server/safety";
+import { cardOf, type CardId } from "@/shared/experiences";
 import { isCancelled, reserve, saveDraft, setJob, startJob } from "@/server/jobs";
 import type { Session } from "@/server/people";
 import { discard } from "@/server/permissions/guard";
 import { giveBackYes } from "@/server/permissions/approvals";
 import { AskFirst, NotFound, NotValid } from "@/server/permissions/refusals";
-import { setSharing, sharingOf, type Share } from "@/server/permissions/sharing";
+import { sharingOf, type Share } from "@/server/permissions/sharing";
 import { chooseModel, costOf, mostItCanCost, type ChosenModel } from "@/server/platform/models";
 import { repairPrice, repairProgram } from "@/server/platform/repair";
-import { openModule, saveModuleChange, saveNewModule } from "@/server/programs";
+import { addToApp, makeApp, openApp, openModule, saveModuleChange, saveNewModule, shareThing } from "@/server/programs";
 import { checkModule, librarySpec, type CheckedProgram, type CheckWith, type Problem } from "@/server/programs/check";
 import type { AskEvent, ModuleView } from "@/shared/programs";
 
@@ -35,7 +39,19 @@ export type AskInput = {
   moduleId?: string;
   /** They were shown something similar and chose to make a new one. */
   makeNew?: boolean;
+  /** The card they started from, and how they wanted it told. Names only; what each means is ours. */
+  card?: CardId;
+  style?: string | null;
+  /** Asked inside a chat. Only what everyone in it may see is used, and all of them can use the result. */
+  chat?: ChatWith;
+  /** Asked inside an app. What is made goes in it, if it fits what the app is about. */
+  appId?: string;
+  /** Asked from the card that makes an app. */
+  newApp?: boolean;
 };
+
+/** The app something is made for: one that is there, or one to make around it. */
+type ForApp = { id: string; title: string; subject: string } | { name: string; subject: string; icon: string };
 
 /** What happened inside one request, for tests and for studying failures. Never sent to a browser. */
 export type Trace = {
@@ -68,10 +84,11 @@ type Options = {
   onTrace?: (trace: Trace) => void;
 };
 
-type Work = { request: string; before: ModuleView | null; makeNew: boolean; jobId: string; made: string[]; note: (words: string) => void };
+type Work = { request: string; before: ModuleView | null; makeNew: boolean; card: CardId | null; style: string | null; chat: ChatWith | null; jobId: string; made: string[]; note: (words: string) => void; app: { for: ForApp | null; wanted: boolean } };
 
 const ASKED = "Someone who runs your home needs to say yes first. We've asked them for you.";
 const STOPPED = "Stopped. Nothing has changed.";
+const WORRIED = "That sounds like something to tell a grown-up you trust. Would you like to message one of them?";
 
 /**
  * One request from start to finish. It doesn't depend on the browser staying connected. Whatever
@@ -85,6 +102,9 @@ export async function ask(session: Session, input: AskInput, options: Options = 
 
   const before = input.moduleId ? await openModule(session, { id: input.moduleId }) : null;
   if (before && !before.mayChange) throw new NotFound();
+  const opened = input.appId ? await openApp(session, { id: input.appId }) : null;
+  if (opened && !opened.mayChange) throw new NotFound();
+  const app: Work["app"] = { for: opened && { id: opened.id, title: opened.title, subject: opened.subject }, wanted: input.newApp ?? false };
   const job = { id: randomUUID() };
   try {
     await startJob(session, { id: job.id, request, moduleId: before?.id }, { asked: { request, jobId: job.id } });
@@ -113,13 +133,20 @@ export async function ask(session: Session, input: AskInput, options: Options = 
     send({ type: "state", state: "working" });
     const outcome = await work(
       session,
-      { request, before, makeNew: input.makeNew ?? false, jobId: job.id, made, note },
+      { request, before, makeNew: input.makeNew ?? false, card: input.card ?? null, style: input.style ?? null, chat: input.chat ?? null, jobId: job.id, made, note, app },
       { ...options, send, signal },
     );
     const saved = outcome.type === "saved" ? outcome.module : null;
+    const id = saved?.id ?? (outcome.type === "story" ? outcome.id : null);
+    let inApp: AskEvent | null = null;
+    if (app.for && id && !before) {
+      const to = "id" in app.for ? app.for : await makeApp(session, { title: app.for.name, subject: app.for.subject, icon: app.for.icon, fromRequest: true });
+      await addToApp(session, { app: to.id, thing: id });
+      inApp = { type: "app", id: to.id };
+    }
     // What was made is already saved, so nothing that happens to the job can undo it.
     await setJob(session, { id: job.id, state: "saved", moduleId: saved?.id, details: notes }).catch(() => {});
-    send(outcome);
+    send(inApp ?? outcome);
     return saved;
   } catch (error) {
     if (error instanceof AskFirst) {
@@ -157,10 +184,16 @@ async function clearUp(session: Session, jobId: string, made: string[], keepYes:
 
 async function work(
   session: Session,
-  { request, before: selected, makeNew, jobId, made, note }: Work,
+  { request, before: selected, makeNew, card, style, chat, jobId, made, note, app }: Work,
   { send, signal: stopped, model: givenModel, onTrace }: Options & { send: (event: AskEvent) => void; signal: AbortSignal },
 ): Promise<AskEvent> {
-  const all = await gather(session);
+  const all = await gather(session, chat);
+  if (all.safety) {
+    // Before anything is made, and before a word of it leaves for the model.
+    if (soundsWorried(request)) return { type: "worried", message: WORRIED, people: all.grownUps };
+    const blocked = blockedIn(request, all.safety);
+    if (blocked.length) throw new Stopped("That isn't something we can make here. Try asking for something else, or ask a grown-up about it.");
+  }
   const { aiToolSteps, aiAnswerTokens, aiRequestSeconds } = limits();
   const fast = givenModel ?? chooseModel("fast");
   const strong = givenModel ?? chooseModel("strong");
@@ -210,14 +243,39 @@ async function work(
     let needed: string[] = [];
     if (!makeNew) {
       called = true;
-      const { understood, usage, certain } = await understand(request, all, fast, signal);
+      const { understood, usage, certain } = await understand(request, all, fast, signal, { about: app.for?.subject, wanted: app.wanted });
       if (!certain) note("It wasn't clear what kind of request this was, so it was treated as something new.");
       spend(fast, usage);
       trace.understood = understood;
       needed = understood.features;
+      if (app.for && "id" in app.for) {
+        if (!understood.inside && !selected) return notInside(app.for, request);
+      } else if (!selected && (app.wanted || (understood.app && understood.kind === "make"))) {
+        app.for = understood.app ?? { name: request.slice(0, 60), subject: request.slice(0, 160), icon: "✨" };
+        // They asked for an app, so something similar they already have isn't what they meant.
+        understood.modules = [];
+        understood.kind = "make";
+      }
       const settled = await settle(session, request, selected, understood, all);
       if ("type" in settled) return settled;
       before = settled.before;
+      if (!before && !card && understood.kind === "make" && understood.card !== "none") {
+        card = understood.card;
+        style = understood.style === "none" ? null : understood.style;
+      }
+    }
+    const about = app.for ? `\n\nThis is for an app that is only about: ${app.for.subject}. Stay on that subject.` : "";
+    // Something made from a card is made again from the same card, with what was asked added.
+    if (before && before.library !== "module") card = before.library as CardId;
+    if (card) {
+      if (!all.features.some((feature) => feature.id === cardOf(card!)?.feature)) throw new NotFound();
+      send({ type: "state", state: "working" });
+      const outcome = await makeFromCard(card, style, {
+        session, person: all.person, jobId, safety: all.safety, hiddenWords: (await checksFor(session, [])).hiddenWords, family: all.family, model: strong, signal, note,
+        request: before ? `${request}\n\nThis is what they have now. Keep everything they didn't ask to change:\n${before.source}` : `${request}${about}`,
+      });
+      if (chat) await showInChat(session, chat, outcome.type === "saved" ? outcome.module.id : outcome.type === "story" ? outcome.id : null);
+      return outcome;
     }
 
     // 2. Give the AI only what this request needs.
@@ -234,7 +292,7 @@ async function work(
       before
         ? `THE MODULE TO CHANGE:\n\`\`\`openui-lang\n${before.source}\n\`\`\`\nWrite only the statements that change or are new. Keep every other statement and every name as it is.`
         : "There is no module yet. Write the whole program.",
-      `${all.person.name} asks: ${request}`,
+      `${all.person.name} asks: ${request}${about}`,
     ].join("\n\n");
 
     // 3. Ask, running any tools it calls as the person asking.
@@ -322,7 +380,7 @@ async function work(
     // 4. Check it. Autofix mends the language once. Then the model gets one more try, with the reasons.
     await setJob(session, { id: jobId, state: "checking" });
     send({ type: "state", state: "checking" });
-    const checks = await checksFor(session, screenTools);
+    const checks = { ...(await checksFor(session, screenTools)), blocked: (text: string) => blockedIn(text, all.safety) };
 
     const first = await judge(answer, before, checks);
     trace.firstSource = first.source;
@@ -392,6 +450,7 @@ async function work(
           { basedOn: { [before.id]: before.version }, requestKey: jobId },
         )
       : await saveNewModule(session, { program: checked.program, shareWith: shares }, { requestKey: jobId });
+    if (chat) await showInChat(session, chat, saved.id);
     return { type: "saved", module: saved };
   } catch (error) {
     const last = RetryError.isInstance(error) ? error.lastError : error;
@@ -416,6 +475,23 @@ async function work(
     });
     onTrace?.(trace);
   }
+}
+
+/** An app keeps to its subject. What doesn't fit is offered on its own instead. */
+const notInside = (app: { title: string; subject: string }, request: string): AskEvent => ({
+  type: "choose",
+  message: `“${app.title}” is only about ${app.subject}. Shall we make this on its own?`,
+  request,
+  options: [{ label: "Make it on its own", moduleId: null, open: false, alone: true }],
+});
+
+/** Puts what was made into the chat it was asked for in. Everyone there can use it. */
+async function showInChat(session: Session, chat: ChatWith, id: string | null) {
+  if (!id) return;
+  const others = await peopleInChat(session, { chat });
+  const { person } = await gather(session);
+  await shareThing(session, { id, everyone: null, people: others.filter((each) => each !== person.id).map((each) => ({ person: each, can: "add" as const })) });
+  await sendMessage(session, { chat, thing: id, fromWidToday: true });
 }
 
 type Judged = { source: string | null; program: CheckedProgram | null; problems: Problem[] };
@@ -485,7 +561,7 @@ async function settle(
     if (!people.length) throw new Stopped("Say who to share it with, such as “share this with Grandpa”. Nothing was shared.");
     const now = await sharingOf(session, { id: target });
     const others = now.people.filter((each) => !people.some((share) => share.person === each.person));
-    await setSharing(session, { id: target, people: [...others, ...people], everyone: now.everyone }, { basedOn: { [target]: now.version } });
+    await shareThing(session, { id: target, people: [...others, ...people], everyone: now.everyone }, { basedOn: { [target]: now.version } });
     const names = people.map((share) => family.people.find((each) => each.id === share.person)?.name).join(" and ");
     return { type: "shared", message: `${names} can use “${selected?.title ?? title(target)}” now.` };
   }

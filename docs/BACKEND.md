@@ -238,6 +238,8 @@ Each is off until the Owner or OwnerDelegate turns it on, can be limited to some
 
 Each sits behind one small module with one function, so a provider can be changed in settings.
 
+Pictures and narration work with any address that takes OpenAI-style requests for images and speech. Each needs an address, a key, a model, a price and a monthly limit, or it doesn't appear in settings at all. The words come from the saved story, never from what a browser sends. The same words are made, and paid for, once. If it is off, slow, failing or at its limit, the drawing or the browser's voice is used.
+
 **Speech to text is deferred by the owner.** Build nothing for it now. Voice recordings can still be made, kept and played.
 
 ## Sample data stays outside the app
@@ -377,6 +379,10 @@ Check limits in the browser for a kind message, and again on the server, which d
 ## When the server can't be reached
 
 The browser keeps the last view of recent pages and emergency information, marked as saved earlier. Nothing can be changed. Private planning, documents and messages are not kept in the browser.
+
+- The page chooses what to keep (`app/shell/keep.ts`), and the server marks which answers may be kept. `public/keep.js` only answers once the network has failed.
+- Copies belong to one person. They are thrown away when someone else uses the device or it is signed out.
+- It works only in a built app, not in `npm run dev`.
 
 ## Lessons
 

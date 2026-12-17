@@ -8,6 +8,15 @@ export type Period = (typeof PERIODS)[number] | (typeof COMING)[number];
 /** Today where the household lives. */
 export const todayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
+/** The day and time now where the household lives, such as 2026-12-16 and 17:30. */
+export function nowIn(timeZone: string, at = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(at);
+  const part = (type: string) => parts.find((each) => each.type === type)!.value;
+  return { date: `${part("year")}-${part("month")}-${part("day")}`, time: `${part("hour")}:${part("minute")}` };
+}
+
 const monday = (date: string) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 /** The first and last day of a period. Weeks start on Monday. */

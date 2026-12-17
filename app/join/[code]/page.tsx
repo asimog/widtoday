@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { database } from "@/server/platform/database";
 import { whoseLink } from "@/server/people/join";
-import styles from "@/app/(home)/page.module.css";
+import styles from "@/app/(rooms)/front-door.module.css";
 import { JoinButton } from "./JoinButton";
 
 // The address holds the code, so it is never passed on to another site.

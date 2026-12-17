@@ -9,7 +9,12 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - The everyday family app is the centre. Its records feed private planning. (16 Dec 2026)
 - The Will Planner and What if I died today? are for the Owner and OwnerDelegate only, and are not a death simulator. (16 Dec 2026)
 - No games and no game engine. Stories are generated or playable. (16 Dec 2026)
-- Stories are not written in OpenUI Lang. A story part is narrative with an optional scene. (16 Dec 2026)
+- The AI writes both the storyline and the OpenUI Lang that shows it. This replaces "stories are not written in OpenUI Lang". (16 Dec 2026)
+- The type of experience decides the component library. Each experience has its own library and root, not one big list. (16 Dec 2026)
+- A told story has no choices, its pages are made in advance, and it uses one of three libraries. (16 Dec 2026)
+- A story with choices has exactly two at each step. What follows both is made ahead, and wasting one is fine. (16 Dec 2026)
+- A story starts from a card in Explore, or from the same cards in the Ask button. (16 Dec 2026)
+- The shell uses ready-made components, not our own. Discover uses existing open-source engines, not ones we write. (16 Dec 2026)
 - 2D is the default. The whole app must not be in 3D. (16 Dec 2026)
 - Four fixed pages: Home, Family, Explore, More. Home differs for each person. (16 Dec 2026)
 - People can customise their page and ask for any module or app. Parents can add modules to a child's page. (16 Dec 2026)
@@ -17,6 +22,10 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - The Will Planner has six parts. No drafted will, no local legal rules, no risk score. (15 Dec 2026)
 - How documents are shared after a death is not designed. (15 Dec 2026)
 - Scope is never cut or postponed without the owner's words. (15 and 16 Dec 2026)
+
+- Anidoodle draws for told stories and for stories with choices, not only one of them. anime.js moves the two-choice story. (16 Dec 2026)
+- Open source that conflicts never shares an experience. (16 Dec 2026)
+- The shell uses Konsta UI, react-grid-layout and shadcn/ui, so the app uses Tailwind. Space is the third Discover engine. Two-choice stories are 8-bit first, with Sacred as the second look. (16 Dec 2026)
 
 **Docs**
 
@@ -53,6 +62,8 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - OpenUI's install scripts, usage reporting and development widget stay on. (16 Dec 2026)
 - **Deferred by the owner:** speech to text. (16 Dec 2026)
 
+- Someone's role can be changed after they are added. (17 Dec 2026)
+
 ## Accepted as recommended, can still change
 
 The owner accepted these together. Treat them as the plan, and raise it if one turns out wrong.
@@ -68,7 +79,7 @@ The owner accepted these together. Treat them as the plan, and raise it if one t
 - The "no chat" rule is about the AI; family members can message each other
 - A child can move but not remove a module a parent added
 - The AI arranges each home, with the Ask button always available
-- A playable story's whole shape is planned first, then each part is written when reached
+- A playable story's whole shape is planned first, then parts are written one step ahead of the reader
 - A story picks its own theme
 - 3D in science, worlds, characters, treasured objects and key story scenes
 - Pictures from family photos, image search and drawn art, with AI-made pictures as an option
@@ -86,16 +97,22 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 
 ## Still open
 
-- The full component list, after the backend and business logic.
-- Which picture service and narration service to offer first. Neither is needed to build.
-- The starting list of blocked subjects for children, for the owner to review.
+- The space engine's positions cover 2026 only. Its data needs making again for 2027.
+- Asking 'What if our rent changes?' added a slider to Emma's existing money module. Should a what-if question change something someone already has, or make a new one?
+- Which picture service and narration service to use. The code is ready for any with OpenAI-style requests. Neither has been tried with a real service.
+- Chosen while building on 17 Dec 2026, for the owner to confirm:
+  - Sharing a screen also shares the records it shows, and stopping takes both back.
+  - The Owner or OwnerDelegate answers when someone asks to put something on a child's page.
+  - A card about someone is always shown to that person.
+  - A sample family allows 300 new copies a day, 30 AI requests from each copy a day, and keeps an unused copy for 3 days.
+- When whoever started a group leaves it, nobody can change who is in it. Should it pass to someone?
+- The starting list of blocked subjects for children is built in `config/safety.ts`, for the owner to review.
 - **How long each of these lasts before it stops working by itself.** Each one is saved in the database with the date and time it ends, and that is checked every time it is used. The lengths are settings in `config/limits.ts`.
   - A device staying signed in: 90 days for now. After that the person needs a new link. (`sign_ins.expires_at`)
   - A joining link that nobody has used: 72 hours for now. (`invitations.expires_at`)
   - A yes from an adult that hasn't been used: 24 hours for now. (`approvals.expires_at`)
 - Whether lists and trackers count as everyday features for children. They are in the everyday doc, so children start without them for now and the Owner can turn them on.
 - Which websites a child's search may reach. None for now, so a child's search doesn't run even when it is turned on.
-- Whether someone's role can be changed after they are added. Not possible yet; a wrong role means removing the person and adding them again.
 
 ## Not proven yet
 

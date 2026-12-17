@@ -266,10 +266,29 @@ export function guarded<Input, Output>(
       throw error;
     }
   };
-  return Object.assign(call, { action });
+  /**
+   * The same work from inside another guarded function, as the same person and in the same
+   * transaction. Their access to the thing it touches is checked again.
+   */
+  const inside = async (context: Context, input: Input): Promise<Output> => {
+    const thing = await action.touches?.(input, context.db);
+    if (action.touches && (!thing || !(await hasAccess(context.db, context.person, thing.id, thing.access)))) throw new NotFound();
+    return handler(context, input);
+  };
+  return Object.assign(call, { action, inside });
 }
 
 export type Guarded<Input, Output> = ReturnType<typeof guarded<Input, Output>>;
+
+/**
+ * The same work as another person in the household. Only for doing what that person asked for, once
+ * the one it needed a yes from has agreed. Everything after it is still checked, as them.
+ */
+export const insteadOf = (context: Context, person: Person): Context => ({
+  ...context,
+  person,
+  mayUse: (thingId, access) => inArray(thingId, usableBy(context.db, person, access)),
+});
 
 /** Makes the owned, shareable part of a new record. Called from inside a guarded save. */
 export async function createThing(
@@ -325,6 +344,22 @@ export async function shareIfNeeded({ db, person }: Context, thingId: string, pe
   if (!added) return;
   await db.update(things).set({ sharingVersion: thing.sharingVersion + 1 }).where(eq(things.id, thingId));
   await record({ db, person }, "shared", { kind: thing.kind, thingId, personId });
+}
+
+/**
+ * Lets people see something because its owner is showing it to them, such as in a message. Someone
+ * who only has it shared with them can point to it, but can't open it to anyone else.
+ */
+export async function letSee(context: Context, thingId: string, who: string[] | typeof EVERYONE) {
+  const { db, person } = context;
+  const [thing] = await db.select().from(things).where(eq(things.id, thingId)).for("update");
+  if (!thing || thing.ownerId !== person.id) return;
+  if (who !== EVERYONE) {
+    for (const id of who) if (id !== person.id) await shareIfNeeded(context, thingId, id, "see");
+  } else if (!thing.everyone) {
+    await db.update(things).set({ everyone: "see", sharingVersion: thing.sharingVersion + 1 }).where(eq(things.id, thingId));
+    await record(context, "shared", { kind: thing.kind, thingId });
+  }
 }
 
 /** Puts away something its owner has just made and nobody has used, such as after a failed request. */

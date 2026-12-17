@@ -15,6 +15,8 @@ Everything here is made up. It lives in the `mock/` folder and is loaded into it
 | Aarav, 8 | Child | The Lost Planet, make something, my apps |
 | Grandpa | Grandparent, Emma's father | Family photos, record a memory, his day |
 
+Load it and open it with `npm run mock:open`, then open the address it prints. No sign-in is needed. It uses its own database.
+
 **Records it starts with**
 
 - **Money this month:** income ₹95,000, mostly from Raj. Rent ₹22,000, groceries ₹14,500, school ₹12,000, loan ₹9,800, medicine ₹4,200, travel ₹6,500. Total ₹69,000, leaving ₹26,000.
@@ -32,6 +34,14 @@ In the sample family only, a row of four faces sits above the screen. Tapping on
 - It doesn't exist in a real family's install. It is separate from children's mode.
 
 Judges open the sample family without signing in. A "Start again" button restores the starting records, and each visitor gets their own copy so they can't disturb each other.
+
+**How it works**
+
+- `npm run mock -- <database address>` loads the starting family. `SAMPLE_FAMILY=on` then gives every visitor a copy. Both are needed, and a real family's home has neither.
+- A copy gets new ids, and its days move on, so a visit "tomorrow" is still tomorrow whenever someone looks.
+- A copy is made only by a real browser, so a link preview makes none.
+- Limits, all settings: new copies in a day, requests to the AI from each copy in a day, and how long an unused copy is kept. The monthly AI limit covers all visitors together.
+- The daily tidy removes unused copies, so the host's schedule must call it.
 
 ## Walkthrough
 

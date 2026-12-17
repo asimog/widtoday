@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { record } from "@/server/permissions/activity";
 import { guarded, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
@@ -55,6 +55,16 @@ export const listHousehold = guarded({ name: "see_names", feature, kind: "read" 
   (await householdPeople(db, person.household.id)).map(({ id, name }) => ({ id, name, me: id === person.id })),
 );
 
+/** Only one person helps run the household. One at a time, so two can't be added at once. */
+async function noOtherHelper({ db, person }: Context, except?: string) {
+  await lockHousehold(db, person.household.id);
+  const [already] = await db
+    .select({ name: people.name })
+    .from(people)
+    .where(and(eq(people.householdId, person.household.id), eq(people.role, "owner_delegate"), isNull(people.removedAt), except ? ne(people.id, except) : undefined));
+  if (already) throw new NotValid(`${already.name} already helps run the household.`);
+}
+
 /** Adds someone and makes their link. */
 export const addPerson = guarded(
   { name: "add_person", feature, kind: "save", roles: RUNS_HOUSEHOLD },
@@ -62,15 +72,7 @@ export const addPerson = guarded(
     const { db, person } = context;
     const name = input.name.trim();
     if (!name) throw new NotValid("Type their name first.");
-    if (input.role === "owner_delegate") {
-      // One at a time, so two can't be added at once.
-      await lockHousehold(db, person.household.id);
-      const [already] = await db
-        .select({ name: people.name })
-        .from(people)
-        .where(and(eq(people.householdId, person.household.id), eq(people.role, "owner_delegate"), isNull(people.removedAt)));
-      if (already) throw new NotValid(`${already.name} already helps run the household.`);
-    }
+    if (input.role === "owner_delegate") await noOtherHelper(context);
     const [added] = await db
       .insert(people)
       .values({ householdId: person.household.id, name, role: input.role })
@@ -89,6 +91,8 @@ export const makeLink = guarded(
   { name: "make_link", feature, kind: "save" },
   async (context, input: { person: string }) => {
     const { db, person } = context;
+    // A shared tablet in children's mode must not be a way to sign in somewhere else.
+    if (person.childMode) throw new NotFound();
     const target = await member(context, input.person);
     const own = target.id === person.id;
     if (!own && (!runs(person.role) || target.role === "owner")) throw new NotFound();
@@ -105,6 +109,7 @@ export const setStanding = guarded(
     const { db, person } = context;
     const target = await member(context, input.person);
     if (target.role === "owner" || target.id === person.id) throw new NotFound();
+    if (input.standing === "here" && target.role === "owner_delegate") await noOtherHelper(context, target.id);
     const now = new Date();
     await db
       .update(people)
@@ -119,6 +124,29 @@ export const setStanding = guarded(
     }
     const done = { here: "welcomed_back", paused: "paused", removed: "removed" } as const;
     await record(context, done[input.standing], { personId: target.id });
+    return { id: target.id };
+  },
+);
+
+/**
+ * Changes what someone is in the household. It takes effect at once, on every device. What they made
+ * and who it is shared with stay as they are. Nobody can change the Owner, or themselves.
+ */
+export const changeRole = guarded(
+  { name: "change_role", feature, kind: "save", roles: RUNS_HOUSEHOLD },
+  async (context, input: { person: string; role: Exclude<Role, "owner"> }) => {
+    const { db, person } = context;
+    const target = await member(context, input.person);
+    if (target.role === "owner" || target.id === person.id || target.removedAt) throw new NotFound();
+    if (target.role === input.role) return { id: target.id };
+    if (input.role === "owner_delegate") await noOtherHelper(context, target.id);
+    if (target.role === "child") {
+      // A shared tablet set to this child's home must not turn into a grown-up's.
+      await db.update(signIns).set({ personId: sql`${signIns.heldFor}`, childMode: false, heldFor: null }).where(and(active(target.id), isNotNull(signIns.heldFor)));
+      await db.update(signIns).set({ endedAt: new Date(), childMode: false }).where(and(active(target.id), eq(signIns.childMode, true)));
+    }
+    await db.update(people).set({ role: input.role }).where(eq(people.id, target.id));
+    await record(context, "changed_role", { personId: target.id });
     return { id: target.id };
   },
 );
@@ -155,6 +183,59 @@ export const signOutDevice = guarded(
     return ended;
   },
 );
+
+/** The devices in the household that children's mode can be turned on or off for. */
+export const childDevices = guarded({ name: "see_child_devices", feature, kind: "read", roles: RUNS_HOUSEHOLD }, async ({ db, person, signInId }) => {
+  const found = await db
+    .select({ id: signIns.id, device: signIns.device, person: people.name, role: people.role, personId: people.id, on: signIns.childMode })
+    .from(signIns)
+    .innerJoin(people, eq(people.id, signIns.personId))
+    .where(and(eq(people.householdId, person.household.id), isNull(signIns.endedAt), gt(signIns.expiresAt, new Date())));
+  // Their own devices and children's. Where other adults are signed in is nobody else's business.
+  return found
+    .filter((each) => each.role === "child" || each.personId === person.id)
+    .map(({ id, device, person: name, on }) => ({ id, device, person: name, on, thisOne: id === signInId }));
+});
+
+/**
+ * Turns children's mode on or off. On this person's own device it hands the device to a child, and
+ * back again afterwards. Only the Owner or OwnerDelegate can do either, so a child can't leave it.
+ */
+export const setChildMode = guarded(
+  { name: "set_child_mode", feature, kind: "save", roles: RUNS_HOUSEHOLD },
+  async (context, input: { device: string; child: string | null }) => {
+    const { db, person } = context;
+    const [found] = await db
+      .select({ device: signIns, role: people.role })
+      .from(signIns)
+      .innerJoin(people, eq(people.id, signIns.personId))
+      .where(and(eq(signIns.id, input.device), eq(people.householdId, person.household.id), isNull(signIns.endedAt)))
+      .for("update", { of: signIns });
+    if (!found || (found.role !== "child" && found.device.personId !== person.id)) throw new NotFound();
+    if (!input.child) {
+      await db
+        .update(signIns)
+        .set({ childMode: false, personId: found.device.heldFor ?? found.device.personId, heldFor: null })
+        .where(eq(signIns.id, input.device));
+      return { id: input.device };
+    }
+    const child = await member(context, input.child);
+    if (child.role !== "child" || child.removedAt || child.pausedAt) throw new NotFound();
+    if (found.role === "child" && child.id !== found.device.personId && !found.device.heldFor) throw new NotValid("That is another child's own device.");
+    await db
+      .update(signIns)
+      .set({ childMode: true, personId: child.id, heldFor: found.device.heldFor ?? (found.role === "child" ? null : found.device.personId) })
+      .where(eq(signIns.id, input.device));
+    return { id: input.device };
+  },
+);
+
+/** Moves this device to someone else in the household. Only the sample family's row of faces uses it. */
+export async function signedInAs(context: Context, to: string) {
+  const target = await member(context, to);
+  if (target.removedAt || target.pausedAt) throw new NotFound();
+  await context.db.update(signIns).set({ personId: target.id, childMode: false, heldFor: null, toldAt: new Date() }).where(eq(signIns.id, context.signInId));
+}
 
 const newOnes = (personId: string, signInId: string) =>
   and(active(personId), isNull(signIns.toldAt), ne(signIns.id, signInId));

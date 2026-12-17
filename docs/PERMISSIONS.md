@@ -21,6 +21,10 @@ Neither role gives access to other people's private messages, memories or docume
 
 Roles set the starting point. The Owner or OwnerDelegate can allow or limit things for one person.
 
+**Changing what someone is.** The Owner or OwnerDelegate can change anyone's role except the Owner's and their own. Only one person is the OwnerDelegate at a time. It takes effect at once. What the person made stays theirs. If a shared tablet is in children's mode for a child who becomes an adult, it goes back to the grown-up who lent it.
+
+**Asking to put something on someone's page.** An adult is asked about their own page, and nothing is shared until they say yes. For a child's page, the Owner or OwnerDelegate is asked.
+
 ## How permission works
 
 - The server checks every read, save and AI tool call, each time. Hiding a button is never the protection.

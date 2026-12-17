@@ -2,7 +2,7 @@ import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { householdPeople } from "@/server/people";
 import { record } from "./activity";
-import { EVERYONE, guarded, type ShareAccess } from "./guard";
+import { EVERYONE, guarded, type Context, type ShareAccess } from "./guard";
 import { NotFound } from "./refusals";
 import { shares, things } from "./tables";
 
@@ -56,6 +56,48 @@ export const setSharing = guarded(
     return { id: input.id, version };
   },
 );
+
+type Reach = { people: Share[]; everyone: ShareAccess | null };
+const rank = { see: 1, add: 2, change: 3 } as const;
+
+/** Who a thing reaches now. For the parts that keep what is inside it in step. */
+export async function reachOf({ db }: Pick<Context, "db">, id: string): Promise<Reach> {
+  const [thing] = await db.select({ everyone: things.everyone }).from(things).where(eq(things.id, id));
+  return { everyone: thing?.everyone ?? null, people: await db.select({ person: shares.personId, can: shares.access }).from(shares).where(eq(shares.thingId, id)) };
+}
+
+/**
+ * Sharing a list's screen is sharing the list, or the other person would see an empty box. So what a
+ * thing shows follows who that thing reaches: people who were added get in, and people who were taken
+ * off are let out, unless something else still shows it to them. Only this person's own records move.
+ */
+export async function followSharing(context: Context, inside: { id: string; alsoShownBy: string[] }[], before: Reach, after: Reach) {
+  const { db, person } = context;
+  for (const { id, alsoShownBy } of inside) {
+    const [thing] = await db.select().from(things).where(and(eq(things.id, id), eq(things.ownerId, person.id), isNull(things.deletedAt))).for("update");
+    if (!thing) continue;
+    const others = await Promise.all(alsoShownBy.map((each) => reachOf(context, each)));
+    for (const { person: to, can } of after.people) {
+      const was = before.people.find((each) => each.person === to);
+      if (was?.can === can) continue;
+      const [now] = await db.select().from(shares).where(and(eq(shares.thingId, id), eq(shares.personId, to)));
+      if (!now) {
+        await db.insert(shares).values({ thingId: id, personId: to, access: can, sharedBy: person.id });
+        await record(context, "shared", { kind: thing.kind, thingId: id, personId: to });
+      } else if (rank[can] > rank[now.access] || was) await db.update(shares).set({ access: can }).where(and(eq(shares.thingId, id), eq(shares.personId, to)));
+    }
+    for (const { person: from } of before.people) {
+      if (after.people.some((each) => each.person === from) || others.some((each) => each.people.some((one) => one.person === from))) continue;
+      await db.delete(shares).where(and(eq(shares.thingId, id), eq(shares.personId, from)));
+    }
+    if (before.everyone !== after.everyone) {
+      const wanted = after.everyone ?? others.find((each) => each.everyone)?.everyone ?? null;
+      if (wanted && !thing.everyone) await record(context, "shared", { kind: thing.kind, thingId: id });
+      if (!(wanted && thing.everyone && !before.everyone && rank[thing.everyone] >= rank[wanted])) await db.update(things).set({ everyone: wanted }).where(eq(things.id, id));
+    }
+    await db.update(things).set({ sharingVersion: thing.sharingVersion + 1 }).where(eq(things.id, id));
+  }
+}
 
 /** Puts something away. It can be brought back for as long as the household has chosen. */
 export const putAway = guarded(

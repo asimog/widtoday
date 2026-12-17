@@ -1,6 +1,8 @@
-import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { people } from "@/server/people/tables";
 import { things } from "@/server/permissions/tables";
+import { LIBRARIES } from "@/shared/experiences";
 
 const when = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -16,6 +18,8 @@ export const programs = pgTable("programs", {
   /** What an app is about. Requests made inside it stay on this subject. */
   subject: text(),
   icon: text(),
+  /** The component library it was written for. The kind of experience decides it. */
+  uses: text({ enum: LIBRARIES }).notNull().default("module"),
   changedAt: when("changed_at").notNull().defaultNow(),
 }).enableRLS();
 
@@ -43,6 +47,26 @@ export const placements = pgTable(
     createdAt: when("created_at").notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.pageOf, table.moduleId] }), index("placements_module").on(table.moduleId)],
+).enableRLS();
+
+/** Someone asking to put a module on another person's page, and the answer. */
+export const pageOffers = pgTable(
+  "page_offers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    moduleId: uuid("module_id").notNull().references(() => programs.id),
+    pageOf: uuid("page_of").notNull().references(() => people.id),
+    by: uuid("by").notNull().references(() => people.id),
+    /** What the person whose page it is could do with it. */
+    can: text({ enum: ["see", "add", "change"] }).notNull(),
+    answer: text({ enum: ["yes", "no"] }),
+    answeredBy: uuid("answered_by").references(() => people.id),
+    note: text(),
+    /** Whoever asked has seen the answer. */
+    seenAt: when("seen_at"),
+    createdAt: when("created_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("page_offers_waiting").on(table.moduleId, table.pageOf).where(sql`answer is null`), index("page_offers_page").on(table.pageOf), index("page_offers_by").on(table.by)],
 ).enableRLS();
 
 /**

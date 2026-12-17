@@ -8,7 +8,7 @@ import { NotFound, NotValid } from "@/server/permissions/refusals";
 import type { Share } from "@/server/permissions/sharing";
 import { index } from "@/server/search/entries";
 import { dayInWords, daysOf, todayIn, type Period } from "@/shared/days";
-import { daysItFallsOn, repeatInWords, type RepeatRule } from "@/shared/repeat";
+import { addDays, daysItFallsOn, repeatInWords, type RepeatRule } from "@/shared/repeat";
 import { moneyBooks, moneyEntries } from "./tables";
 
 const feature = "expenses";
@@ -224,3 +224,39 @@ export const removeMoney = guarded(
     return { id };
   },
 );
+
+/**
+ * What comes in and goes out in an ordinary month, from what repeats in the books this person may
+ * see. For private planning.
+ */
+export async function monthlyMoney({ db, person, mayUse }: Context) {
+  const today = todayIn(person.household.timeZone);
+  const found = await db
+    .select()
+    .from(moneyEntries)
+    .where(and(mayUse(moneyEntries.bookId, "see"), isNull(moneyEntries.deletedAt)))
+    .limit(limits().rowsPerQuery);
+  const year = { from: addDays(today, -364), to: today };
+  const aYear = (row: (typeof found)[number]) =>
+    (row.repeats ? daysItFallsOn(today, { ...row.repeats, on: undefined, until: undefined }, today, addDays(today, 364)).length : 0) * Number(row.amount);
+  const live = found.filter((row) => row.repeats && (!row.repeats.until || row.repeats.until >= today));
+  const once = found.filter((row) => !row.repeats && row.kind === "spending" && row.date >= year.from && row.date <= year.to);
+  const savings = found.filter((row) => row.kind === "saving");
+  const total = (rows: typeof found, of: (row: (typeof found)[number]) => number) => rows.reduce((sum, row) => sum + of(row), 0);
+  // One-off spending is spread over the months it was recorded in.
+  const months = once.length ? Math.max(1, Math.ceil((Date.parse(today) - Date.parse(once.map((row) => row.date).sort()[0]!)) / 86_400_000 / 30)) : 1;
+  const round = (amount: number) => Math.round(amount * 100) / 100;
+  return {
+    income: live.filter((row) => row.kind === "income" && row.paidBy).map((row) => ({ name: row.name, by: row.paidBy!, amount: round(aYear(row) / 12) })),
+    spending: round(total(live.filter((row) => ["bill", "loan", "spending"].includes(row.kind)), aYear) / 12 + total(once, (row) => Number(row.amount)) / months),
+    savings: savings.length
+      ? round(total(savings, (row) => Number(row.amount) * (row.repeats ? daysItFallsOn(row.date, row.repeats, row.date, today).length : 1)))
+      : null,
+    bills: live
+      .filter((row) => (row.kind === "bill" || row.kind === "loan") && row.paidBy)
+      .map((row) => ({
+        id: row.id, name: row.name, paidBy: row.paidBy!, amount: Number(row.amount),
+        next: daysItFallsOn(row.date, row.repeats, today, addDays(today, 366))[0] ?? null,
+      })),
+  };
+}

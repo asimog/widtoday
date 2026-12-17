@@ -1,3 +1,24 @@
+@import "tailwindcss";
+@import "konsta/react/theme.css";
+
+@theme {
+  --color-primary: #2f3cf0;
+}
+@theme inline {
+  --font-sans: var(--font-home), system-ui, sans-serif;
+  --font-ios: var(--font-home), system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+}
+
 :root {
   --background: #faf7f2;
   --text: #14124a;
@@ -10,15 +31,15 @@
   --card: #ffffff;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
 body {
   margin: 0;
   background: var(--background);
   color: var(--text);
   line-height: 1.5;
 }
+
+/* Tailwind takes the look off headings, lists and links. These give back what reading needs. */
+h1 { font-size: 1.75rem; font-weight: 800; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+button, summary, [role="radio"], select { cursor: pointer; }
+button:disabled { cursor: default; }

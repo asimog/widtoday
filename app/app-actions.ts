@@ -1,15 +1,29 @@
 import { z } from "zod/v4";
+import { describeFamily } from "@/agent/describe-family";
 import { cancelJob, readJob, unfinishedJob } from "@/server/jobs";
 import { describeFile, finishUpload, myFiles, startUpload, storageUsed } from "@/server/files";
 import type { Session } from "@/server/people";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
-import { awayThings, bringBack, putAway, setSharing, sharingOf } from "@/server/permissions/sharing";
+import { awayThings, bringBack, putAway, sharingOf } from "@/server/permissions/sharing";
 import type { Call } from "@/server/permissions/guard";
-import { arrange, looseModules, makeApp, openApp, openModule, restoreVersion, versionsOf } from "@/server/programs";
+import { answerOffer, offerForPage, pagesToOffer, seenOffer } from "@/server/programs/offers";
+import { addToApp, arrange, looseModules, makeApp, myApps, openApp, openModule, restoreVersion, screensShowing, shareThing, versionsOf } from "@/server/programs";
 import { goToPoint, keepPoint, myPlace, myPoints, savePlace } from "@/server/programs/progress";
 import { creationActions } from "@/server/records/creations";
 import { link, linksOf, unlink } from "@/server/records/links";
 import { forget, remember, remembered } from "@/server/records/memory";
+import * as family from "@/server/family";
+import { seeSpending } from "@/server/jobs";
+import { childDevices, setChildMode } from "@/server/people/manage";
+import { tickStep } from "@/server/records/creations";
+import { checkIn, planCheckin, seeCheckins } from "@/server/records/checkins";
+import { addMedicine, changeMedicine, checkMedicine, listMedicines, markDose } from "@/server/records/medicines";
+import { addPlan, changePlan, removePlan, runWhatIf, seePlans, setPlanLevel } from "@/server/records/planning";
+import { tickTask } from "@/server/records/tasks";
+import { addReminder, dealWith, listReminders, whatIsDue } from "@/server/reminders";
+import { closeReport, myChoices, openReports, reportWrong, seeSafety, setChoice } from "@/server/safety";
+import { PLAN_PARTS, SITUATIONS, type PlanLevel, type WhatIf } from "@/shared/planning";
+import { repeatRule } from "@/shared/repeat";
 import { choose, openStory, storySoFar, turnTo } from "@/server/records/stories";
 import { find, noteUse, recent } from "@/server/search";
 import { KINDS, type CreationKind } from "@/shared/creations";
@@ -32,6 +46,20 @@ const can = z.enum(["see", "add", "change"]);
 const share = z.object({ person: z.union([z.uuid(), z.literal("everyone")]), can });
 const fileKind = z.enum(["photo", "voice", "video", "drawing", "document"]);
 const end = z.union([z.strictObject({ person: z.uuid() }), z.strictObject({ thing: z.uuid() })]);
+const none = z.object({});
+const chat = z.union([z.strictObject({ person: z.uuid() }), z.strictObject({ group: z.uuid() })]);
+const before = z.object({ before: z.iso.datetime({ offset: true }).optional() });
+const clock = z.string().max(5);
+const medicine = {
+  name: z.string().max(120), dose: z.string().max(120), times: z.array(clock).max(12), how: z.string().max(400).nullish(),
+  with_food: z.enum(["with", "without", "either"]).nullish(), prescribed_by: z.string().max(120).nullish(), prescribed_on: z.iso.date().nullish(),
+  repeats: repeatRule.nullish(), left: z.number().int().min(0).nullish(), refill_at: z.number().int().min(0).nullish(),
+};
+const plan = {
+  title: z.string().max(160), words: z.string().max(8000).nullish(), person: z.uuid().nullish(), outside: z.string().max(160).nullish(),
+  agreed: z.enum(["yes", "no", "not_asked"]).nullish(), role: z.enum(["executor", "guardian"]).nullish(), kept_at: z.string().max(200).nullish(),
+  about_thing: z.uuid().nullish(), about_person: z.uuid().nullish(),
+};
 const creationKind = z.enum(KINDS as [CreationKind, ...CreationKind[]]);
 
 const actions: Record<string, AppAction> = {
@@ -46,11 +74,19 @@ const actions: Record<string, AppAction> = {
   versions: on(id, versionsOf),
   restore_version: on(id.extend({ version: z.number().int() }), restoreVersion),
   app: on(id, openApp),
+  apps: on(z.object({}), myApps),
+  add_to_app: on(z.object({ app: z.uuid(), thing: z.uuid() }), addToApp),
   make_app: on(
     z.object({ title: z.string().max(80), subject: z.string().max(200), icon: z.string().max(40).optional(), modules: z.array(z.uuid()).max(30).optional() }),
     makeApp,
   ),
   arrange: on(id.extend({ modules: z.array(z.object({ module: z.uuid(), size: z.enum(["small", "wide"]) })).max(60) }), arrange),
+
+  // Putting something on someone else's page
+  pages_to_offer: on(id, pagesToOffer),
+  offer_for_page: on(id.extend({ person: z.uuid(), can }), offerForPage),
+  answer_offer: on(id.extend({ yes: z.boolean(), note: z.string().max(300).nullish() }), answerOffer),
+  seen_offer: on(id, seenOffer),
 
   // Where someone is
   place: on(place, myPlace),
@@ -61,19 +97,23 @@ const actions: Record<string, AppAction> = {
 
   // Sharing, putting away and finding
   sharing: on(id, sharingOf),
-  set_sharing: on(id.extend({ people: z.array(share).max(50), everyone: can.nullable() }), setSharing),
+  set_sharing: on(id.extend({ people: z.array(share).max(50), everyone: can.nullable() }), shareThing),
   put_away: on(id, putAway),
   bring_back: on(id, bringBack),
   away: on(z.object({}), awayThings),
   find: on(z.object({ words: z.string().min(1).max(200), kinds: z.array(z.string().max(40)).max(20).optional() }), find),
   recent: on(z.object({ kinds: z.array(z.string().max(40)).max(20).optional() }), recent),
   note_use: on(id, noteUse),
+  screens_showing: on(id, screensShowing),
 
   // Stories
   story: on(place, openStory),
   take_choice: on(place.extend({ choice: z.string().max(40), placeVersion: z.number().int().min(0) }), choose),
   turn_page: on(place.extend({ page: z.number().int().min(1), placeVersion: z.number().int().min(0) }), turnTo),
   story_so_far: on(place, storySoFar),
+
+  // Setting up
+  describe_family: on(z.object({ text: z.string().max(4000) }), (session, input) => describeFamily(session, input)),
 
   // Photos, recordings and documents
   start_upload: on(
@@ -122,6 +162,75 @@ const actions: Record<string, AppAction> = {
   remembered: on(z.object({}), remembered),
   remember: on(z.object({ text: z.string().max(300), for_everyone: z.boolean().optional() }), remember),
   forget: on(id, forget),
+  tick_step: on(id.extend({ step: z.number().int().min(0) }), tickStep),
+
+  // What has come due
+  due: on(none, whatIsDue),
+  deal_with: on(z.object({ key: z.string().max(200) }), dealWith),
+  tick_task: on(id.extend({ date: z.iso.date().nullish() }), tickTask),
+  reminders: on(none, listReminders),
+  add_reminder: on(
+    z.object({ text: z.string().max(200), person: z.uuid().nullish(), date: z.iso.date().nullish(), time: clock.nullish(), repeats: repeatRule.nullish() }),
+    addReminder,
+  ),
+
+  // Care
+  medicines: on(none, listMedicines),
+  add_medicine: on(z.object({ ...medicine, person: z.uuid().nullish(), share_with: z.array(share).max(50).optional() }), addMedicine),
+  change_medicine: on(z.object(medicine).partial().extend({ id: z.uuid(), stopped: z.boolean().optional() }), changeMedicine),
+  check_medicine: on(id, checkMedicine),
+  mark_dose: on(id.extend({ date: z.iso.date(), time: clock, answer: z.enum(["taken", "skipped"]) }), markDose),
+  checkins: on(none, seeCheckins),
+  plan_checkin: on(z.object({ time: clock, seen_by: z.array(z.uuid()).max(20), tell_if_missed: z.boolean().optional() }), planCheckin),
+  check_in: on(z.object({ feeling: z.enum(["great", "good", "okay", "not_good"]), note: z.string().max(400).nullish(), recording: z.uuid().nullish() }), checkIn),
+
+  // The family page
+  chats: on(none, family.chatFaces),
+  chat: on(before.extend({ chat }), family.openChat),
+  send: on(z.object({ chat, text: z.string().max(20_000).nullish(), thing: z.uuid().nullish() }), family.sendMessage),
+  read_chat: on(z.object({ chat }), family.readChat),
+  remove_message: on(id, family.removeMessage),
+  start_group: on(z.object({ name: z.string().max(80), people: z.array(z.uuid()).max(50) }), family.startGroup),
+  change_group: on(z.object({ group: z.uuid(), name: z.string().max(80).optional(), people: z.array(z.uuid()).max(50).optional() }), family.changeGroup),
+  leave_group: on(z.object({ group: z.uuid() }), family.leaveGroup),
+  between: on(z.object({ person: z.uuid() }), family.sharedBetween),
+  feed: on(before, family.feed),
+  post: on(z.object({ text: z.string().max(20_000).nullish(), about: z.uuid().nullish(), people: z.array(z.uuid()).max(50).optional() }), family.makePost),
+  react: on(z.object({ post: z.uuid(), emoji: z.string().min(1).max(16) }), family.react),
+  comment: on(z.object({ post: z.uuid(), text: z.string().max(4000).nullish(), recording: z.uuid().nullish() }), family.addComment),
+  remove_comment: on(id, family.removeComment),
+  vote: on(id, family.seeVote),
+  cast_vote: on(id.extend({ option: z.string().max(120) }), family.castVote),
+  close_vote: on(id, family.closeVote),
+
+  // Safety and choices
+  my_choices: on(none, myChoices),
+  set_choice: on(z.object({ name: z.string().max(40), person: z.uuid().nullable(), value: z.unknown() }), (session, input, call) =>
+    setChoice(session, { ...input, value: input.value ?? null }, call)),
+  safety: on(none, seeSafety),
+  report: on(z.object({ about: z.uuid().nullish(), words: z.string().max(1000).nullish() }), reportWrong),
+  reports: on(none, openReports),
+  close_report: on(id, closeReport),
+  child_devices: on(none, childDevices),
+  child_mode: on(z.object({ device: z.uuid(), child: z.uuid().nullable() }), setChildMode),
+  spending: on(none, seeSpending),
+
+  // Private planning. Anyone else gets the same answer as for a name that isn't here.
+  plans: on(z.object({ part: z.enum(PLAN_PARTS).optional() }), seePlans),
+  add_plan: on(z.object({ ...plan, part: z.enum(PLAN_PARTS) }), addPlan),
+  change_plan: on(z.object(plan).partial().extend({ id: z.uuid() }), changePlan),
+  remove_plan: on(id, removePlan),
+  plan_level: on(
+    id.extend({
+      level: z.number().int().min(1).max(5).transform((level) => level as PlanLevel),
+      document_date: z.iso.date().nullish(), document_place: z.string().max(200).nullish(), reviewed_by: z.string().max(160).nullish(), reviewed_on: z.iso.date().nullish(),
+    }) as never,
+    setPlanLevel,
+  ),
+  what_if: on(
+    z.object({ person: z.uuid(), situation: z.enum(SITUATIONS), before: z.custom<WhatIf>((value) => Array.isArray((value as WhatIf | null)?.gaps)).optional() }),
+    runWhatIf,
+  ),
 };
 
 export async function runAppAction(session: Session, name: string, input: unknown, call: Call): Promise<unknown> {

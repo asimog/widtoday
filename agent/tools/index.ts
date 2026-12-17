@@ -6,7 +6,11 @@ import type { Database } from "@/server/platform/database";
 import { featuresFor, type Action, type Call } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { putAway } from "@/server/permissions/sharing";
-import { collect, creationActions, myCollection } from "@/server/records/creations";
+import { castVote, feed, makeVote, seeVote } from "@/server/family";
+import { checkIn, planCheckin, seeCheckins } from "@/server/records/checkins";
+import { addMedicine, checkMedicine, dosesToday, listMedicines, markDose } from "@/server/records/medicines";
+import { addReminder, listReminders } from "@/server/reminders";
+import { collect, creationActions, myCollection, routineToday, tickStep } from "@/server/records/creations";
 import * as events from "@/server/records/events";
 import * as expenses from "@/server/records/expenses";
 import { lookUpFact } from "@/server/records/facts";
@@ -47,6 +51,10 @@ function work<Input extends z.ZodObject, Output extends z.ZodObject, Given, Resu
     run: async (session, input, call) => shape(await does(session, given(input), call)),
   };
 }
+
+/** A screen offers two choices: only me, or everyone at home. */
+const withWho = ({ who, ...input }: Record<string, unknown>) =>
+  ({ ...input, share_with: who === "everyone" ? [{ person: "everyone", can: "see" }] : [] }) as never;
 
 const rows = { shape: (found: unknown) => ({ rows: found }) };
 
@@ -91,13 +99,40 @@ export const toolWork: Work[] = [
     work(tools.creationTools[kind].make, creationActions[kind].make),
     work(tools.creationTools[kind].list, creationActions[kind].list, rows),
     work(tools.creationTools[kind].change, creationActions[kind].change),
+    ...(tools.creationTools[kind].add ? [work(tools.creationTools[kind].add, creationActions[kind].make, { given: withWho })] : []),
   ]),
+  work(tools.tickStepTool, tickStep),
+  work(tools.routineTodayTool, routineToday, { ...rows, given: ({ routine }) => ({ id: routine }) }),
   work(tools.startStoryTool, startStory),
   work(tools.listStoriesTool, myStories, rows),
   work(tools.lookUpMoleculeTool, lookUpFact, { given: ({ name }) => ({ kind: "molecule", name }) }),
+  work(tools.trustedFactTool, lookUpFact),
   work(tools.collectTool, collect),
   work(tools.listCollectionTool, myCollection, rows),
   work(tools.listPhotosTool, myFiles, { ...rows, given: () => ({ kinds: ["photo" as const, "drawing" as const] }) }),
+
+  work(tools.createReminderTool, addReminder),
+  work(tools.addReminderTool, addReminder),
+  work(tools.listRemindersTool, listReminders, rows),
+  work(tools.removeReminderTool, putAway),
+
+  work(tools.listMedicinesTool, listMedicines, rows),
+  work(tools.dosesTodayTool, dosesToday, rows),
+  work(tools.addMedicineTool, addMedicine),
+  work(tools.markDoseTool, markDose),
+  work(tools.checkMedicineTool, checkMedicine),
+
+  work(tools.seeCheckinsTool, seeCheckins, rows),
+  work(tools.checkInTool, checkIn),
+  work(tools.planCheckinTool, planCheckin),
+
+  work(tools.createVoteTool, makeVote),
+  work(tools.seeVoteTool, seeVote),
+  work(tools.castVoteTool, castVote),
+  work(tools.familyNewsTool, feed, {
+    given: () => ({}),
+    shape: ({ posts }) => ({ rows: posts.map(({ id, by, text, about, at }) => ({ id, by, text, title: about?.title ?? "", at })) }),
+  }),
 
   work(tools.searchWebTool, lookUp, rows),
   work(tools.rememberTool, remember),
@@ -122,6 +157,13 @@ export async function toolNamesToOpen(db: Database, person: Person): Promise<str
     .filter(({ tool }) => (tool.kind === "read" ? mine.has(tool.feature) : mine.get(tool.feature)))
     .map(({ tool }) => tool.name);
 }
+
+/** Messages, documents and private planning never stay in a browser. */
+const NEVER_KEPT = ["family", "documents", "planning"];
+export const mayBeKept = (name: string) => {
+  const tool = toolWork.find((each) => each.tool.name === name && each.tool.usedBy === "screen")?.tool;
+  return tool?.kind === "read" && !NEVER_KEPT.includes(tool.feature);
+};
 
 /** Collects the version of every record in an answer, so a later save can say what it was based on. */
 function versionsIn(result: unknown, found: Versions = {}): Versions {

@@ -23,7 +23,7 @@ The server already does these, so an experience is components, words and a recip
 | Changing it, and going back | Versions. Going back makes a new one |
 | Characters, worlds, memories, treasured objects, albums, books, quests | One kind of record each, listed in `shared/creations.ts`. Adding a kind there gives it tools, search and permission checks |
 | Something private inside something shared | Left out for anyone who may not see it, such as a photo in an album |
-| Stories | The plan, parts written when reached, and a choice engine that refuses a story where a reader could be stuck. Changing a story can never strand a reader |
+| Stories | The plan, the parts, and a choice engine that refuses a story where a reader could be stuck. Changing a story can never strand a reader |
 | Collections | Each thing once for each person |
 | Trusted facts | Molecules from PubChem. Adding a source means adding one file |
 | Photos, voice, video, drawings, documents | Private, checked by what is really in the file. Documents are encrypted |
@@ -31,6 +31,17 @@ The server already does these, so an experience is components, words and a recip
 | Drawn art | The steady random numbers it needs. The drawings come with the components |
 
 A feature in `config/features.ts` can list the components only it needs. The AI is told about those only when a request uses that feature.
+
+## Starting one: cards
+
+Explore shows a card for each experience: Story, Story with choices, Discover, Make something. The Ask button opens the same cards above its one box.
+
+1. Tapping a card opens one sheet: one box to type in, and the styles as buttons with one already chosen. It is a single step, not a wizard.
+2. "Make it" sends the card's name, the idea and the style. It never sends rules.
+3. The server looks up the card and takes the component library, rules, example, tools and limits from its own list. It checks that this person may use that experience, as for any request.
+4. Someone who just types, without a card, gets the same result: WidToday sorts the request into one of the same cards first.
+
+Other screens can offer a card too. A memory can have a button that starts a story already filled in with that memory.
 
 ## Making your own app
 
@@ -48,14 +59,24 @@ A child's app sits on their Home with its own icon. It can be shared with a sibl
 
 ### Generated stories
 
-A generated story is simply told. It needs no choices. It can be read, listened to, or played like a slideshow with pictures and narration.
+A generated story is simply told. It needs no choices. All its pages are made first, and the person flips through them. It can be read, listened to, or played like a slideshow with pictures and narration.
+
+It is told in one of three ways. The AI gets the components of one only, so it can't mix them:
+
+| Way | Good for |
+|---|---|
+| Picture book, with pages that turn | Most stories |
+| Slideshow | True events in order, or when someone asks for one |
+| Dream: a few quiet moments drawn on a canvas | Short, poetic stories |
+
+The person can choose. Otherwise WidToday picks from the request.
 
 - "Tell me a story about a whale who is afraid of water."
 - "Turn Grandpa's bicycle memory into a bedtime story."
 
 ### Playable stories
 
-A playable story offers choices, and the choices change what happens.
+A playable story offers choices, and the choices change what happens. Each part has words, a scene and **exactly two choices**, until an ending.
 
 - "Let me fly a spaceship and explore planets."
 - "A mystery in our house, with Grandpa as the detective."
@@ -64,7 +85,7 @@ Rules:
 
 - Every choice leads somewhere. Most have a consequence that shows up later, not only on the next page.
 - The story remembers what the reader has: items, clues, promises, and how characters feel about them.
-- A choice that isn't available yet says why: "You need the brass key."
+- A choice that isn't available yet says why: "You need the brass key." The other choice is then always open.
 - A reader can never be stuck. Some ending is always reachable, and this is checked by our code before the story is offered.
 - Progress is saved at each part, before the next one opens. Leaving in the middle returns to the last finished part.
 - There are no reflex challenges, scores to beat or real-time steering. A spaceship is flown by choosing a course, setting a dial or reading a star map.
@@ -76,14 +97,15 @@ A story is a series of **parts**. Each part has narrative and may also have a sc
 For a playable story:
 
 1. The whole shape is planned first: the places, the turning points, the items and the endings.
-2. Each part is written when the reader reaches it, using what they have done so far.
-3. The choices and what they change are decided with the part, before it is shown.
+2. While the reader is on one part, the parts behind **both** choices are made, using what they have done so far. The one they pick appears at once, and the next two are started.
+3. The part they didn't pick is thrown away. That waste is accepted.
+4. The choices and what they change are decided with the part, before it is shown.
 
 This keeps a story surprising but never broken.
 
 ### Themes
 
-The story picks a look that fits: storybook, cinematic, or retro 8-bit. The reader can change it.
+The story picks a look that fits: storybook, cinematic, or retro 8-bit. The reader can change it. Changing it keeps the words and makes a new version.
 
 ### Changing a story
 
@@ -112,6 +134,8 @@ Learning by moving something and seeing what follows.
 - **The pattern:** a question, something to control, something that reacts, the reason in plain words, and a "what if you…" to try next.
 - **Real rules:** the behaviour comes from real formulas in our code. The AI never makes up a result.
 - **Trusted facts:** molecules, planets, animals and places come from reliable sources, named on the screen.
+- **What there is to try:** things falling, molecules, the solar system, and formulas with their own sliders: falling time, pendulums, levers, floating, wings, thunder, circuits, light, planet years, half-life, boiling on a mountain, spreading, stopping a car, heart beats, savings and loans. They are in `shared/science.ts`; adding one there is enough.
+- **Where facts come from:** elements and molecules from PubChem, planets from NASA, living things from GBIF, countries from the World Bank.
 - **Follow the curiosity:** any answer can lead to the next question: "Why is Mars red?"
 - **Beyond science:** the same pattern helps adults, such as "what if our rent goes up?" or "how does a home loan work?"
 

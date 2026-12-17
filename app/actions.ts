@@ -8,7 +8,7 @@ import { cookieOptions, currentSession, deviceName, SESSION_COOKIE } from "@/app
 import { database } from "@/server/platform/database";
 import type { Session } from "@/server/people";
 import { join } from "@/server/people/join";
-import { addPerson, knowNewDevices, makeLink, myDevices, setStanding, signOutDevice } from "@/server/people/manage";
+import { addPerson, changeRole, knowNewDevices, makeLink, myDevices, setStanding, signOutDevice } from "@/server/people/manage";
 import { decide, seenAnswer } from "@/server/permissions/approvals";
 import { kindOf, logFailure } from "@/server/log";
 import { NotFound, NotValid, SignedOut } from "@/server/permissions/refusals";
@@ -74,6 +74,11 @@ export async function linkFor(person: string) {
 export async function changeStanding(person: string, standing: string) {
   const shape = z.object({ person: id, standing: z.enum(["here", "paused", "removed"]) });
   return act(shape, { person, standing }, (session, input) => setStanding(session, input));
+}
+
+export async function changeRoleOf(person: string, role: string) {
+  const shape = z.object({ person: id, role: z.enum(["owner_delegate", "adult", "child", "grandparent"]) });
+  return act(shape, { person, role }, (session, input) => changeRole(session, input));
 }
 
 export async function signOut(device: string): Promise<Done> {

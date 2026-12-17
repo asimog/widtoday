@@ -4,8 +4,10 @@ A family home that builds itself around each person. You ask, and it makes the a
 
 Built with [OpenUI](https://www.openui.com) for the "Burn the Chat" buildathon. The AI never replies with chat. It replies with a working screen.
 
-**Status:** the core works. The AI writes modules that load and save real records, and a family can join, share and ask an adult.
+**Status:** the app works from end to end. The Will Planner waits for its design, and nothing has been tried on a real phone yet.
 
-To run it, copy `.env.example` to `.env.local`, then run `npm install`. Make the Owner's link with `npm run owner-link -- Emma --currency INR`, start the app with `npm run dev`, and open the link.
+To try it with a made-up family, run `npm run mock:open` and open the address it prints.
+
+To run it for your own family, copy `.env.example` to `.env.local`, then run `npm install`. Make the Owner's link with `npm run owner-link -- Emma --currency INR`, start the app with `npm run dev`, and open the link.
 
 Coding agents: start with `AGENTS.md`.

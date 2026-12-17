@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { runTool } from "@/agent/tools";
+import { mayBeKept, runTool } from "@/agent/tools";
 import { answer, jsonBody } from "@/app/session";
 import { NotValid } from "@/server/permissions/refusals";
 
@@ -16,6 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ nam
     if (!given.success) throw new NotValid("That couldn't be used. Try again.");
     const { name } = await params;
     const { input, ...call } = given.data;
-    return Response.json(await runTool(session, "screen", name, input, call));
+    // Says whether the browser may keep a copy for when the server can't be reached.
+    return Response.json(await runTool(session, "screen", name, input, call), { headers: mayBeKept(name) ? { "x-keep": "yes" } : {} });
   });
 }

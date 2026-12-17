@@ -22,6 +22,10 @@ export function encrypt(plain: Uint8Array): Uint8Array {
   return Buffer.concat([Buffer.from([VERSION]), iv, cipher.getAuthTag(), body]);
 }
 
+/** Words that may only be read through the app, such as about someone's health. Kept as text. */
+export const seal = (value: unknown) => Buffer.from(encrypt(Buffer.from(JSON.stringify(value)))).toString("base64");
+export const unseal = (kept: string): unknown => JSON.parse(Buffer.from(decrypt(Buffer.from(kept, "base64"))).toString("utf8"));
+
 /** Throws if the key is wrong or anything was changed. */
 export function decrypt(stored: Uint8Array): Uint8Array {
   const bytes = Buffer.from(stored);

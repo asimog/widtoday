@@ -30,6 +30,8 @@ export async function GET(request: Request, given: Params) {
       "content-disposition": "inline",
       "cross-origin-resource-policy": "same-origin",
       "accept-ranges": "bytes",
+      // Only small pictures are kept on the device, for when the server can't be reached.
+      ...(preview && file.type.startsWith("image/") ? { "x-keep": "yes" } : {}),
     };
     if (!file.partial || !range) return new Response(file.body, { headers: { ...headers, "content-length": String(file.bytes) } });
     if (range.start >= file.bytes) return new Response(null, { status: 416, headers: { "content-range": `bytes */${file.bytes}` } });

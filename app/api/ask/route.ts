@@ -5,11 +5,21 @@ import { ask } from "@/agent/run";
 import { answer, jsonBody } from "@/app/session";
 import { NotValid } from "@/server/permissions/refusals";
 import { keepRun } from "@/server/jobs/runs";
+import { CARDS } from "@/shared/experiences";
 import type { AskEvent } from "@/shared/programs";
 
 export const maxDuration = 300;
 
-const body = z.object({ request: z.string(), moduleId: z.uuid().optional(), makeNew: z.boolean().optional() });
+const body = z.object({
+  request: z.string(),
+  moduleId: z.uuid().optional(),
+  makeNew: z.boolean().optional(),
+  card: z.enum(CARDS).optional(),
+  appId: z.uuid().optional(),
+  newApp: z.boolean().optional(),
+  style: z.string().max(40).nullish(),
+  chat: z.union([z.strictObject({ person: z.uuid() }), z.strictObject({ group: z.uuid() })]).optional(),
+});
 
 /** Starts a request and sends what happens, one JSON object on each line. */
 export async function POST(request: Request) {

@@ -69,7 +69,8 @@ function faults(shape: StoryShape): string[] {
   };
   for (const part of shape.parts) {
     if (part.ending && part.choices.length) found.push(`"${part.key}" is an ending, so it can't have choices.`);
-    if (!part.ending && !part.choices.length) found.push(`"${part.key}" isn't an ending, but has no choices.`);
+    if (!part.ending && part.choices.length !== 2) found.push(`"${part.key}" isn't an ending, so it needs exactly two choices.`);
+    if (part.choices.length === 2 && part.choices.every((choice) => choice.needs?.length)) found.push(`Both choices in "${part.key}" need something. One must always be open.`);
     if (new Set(part.choices.map((choice) => choice.id)).size !== part.choices.length) found.push(`Two choices in "${part.key}" have the same id.`);
     for (const choice of part.choices) {
       const where = `"${choice.id}" in "${part.key}"`;
@@ -87,6 +88,30 @@ function faults(shape: StoryShape): string[] {
     }
   }
   return found;
+}
+
+/**
+ * Puts right small slips in a plan that have only one sensible answer: more than two choices, a
+ * need on both, an ending with choices, and parts nobody could ever reach. Anything that changes
+ * what the story means is left for `checkStory` to refuse.
+ */
+export function mendStory(shape: StoryShape): StoryShape {
+  const parts = shape.parts.map((part) => {
+    if (part.ending) return { ...part, choices: [] };
+    const [first, second] = part.choices;
+    if (!first || !second) return part;
+    const both = first.needs?.length && second.needs?.length;
+    return { ...part, choices: [first, both ? { ...second, needs: undefined, why_not: undefined } : second] };
+  });
+  const byKey = new Map(parts.map((part) => [part.key, part]));
+  const reached = new Set<string>();
+  const queue = [shape.start];
+  for (const key of queue) {
+    if (reached.has(key)) continue;
+    reached.add(key);
+    queue.push(...(byKey.get(key)?.choices.map((choice) => choice.to) ?? []));
+  }
+  return { ...shape, parts: parts.filter((part) => reached.has(part.key)) };
 }
 
 type Spot = Pick<StoryState, "at" | "has" | "feelings">;

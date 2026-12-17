@@ -1,3 +1,5 @@
+import { lostTouch } from "./keep";
+
 export type Done<T> = { ok: true; result: T } | { ok: false; message: string };
 
 const WORDS: Record<string, string> = {
@@ -19,6 +21,7 @@ export async function appAction<T>(name: string, input: object, basedOn: Record<
     if (response.ok) return { ok: true, result: body.result as T };
     return { ok: false, message: body.message ?? WORDS[body.error ?? ""] ?? `That didn't work (error ${response.status}). Try again?` };
   } catch {
+    lostTouch();
     return { ok: false, message: "We can't reach your home right now. Try again soon." };
   }
 }

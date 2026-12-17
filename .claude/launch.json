@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "widtoday", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+    { "name": "widtoday", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "sample-family", "runtimeExecutable": "node", "runtimeArgs": ["--env-file-if-exists=.env.local", "mock/open.mjs", "start"], "port": 3112 }
   ]
 }

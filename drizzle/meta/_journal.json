@@ -29,6 +29,41 @@
       "when": 1797397726917,
       "tag": "0003_late_shaman",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797412337961,
+      "tag": "0004_care_family_planning",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797413674313,
+      "tag": "0005_experiences",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797474902506,
+      "tag": "0006_sample_family",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797475416196,
+      "tag": "0007_page_offers",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797476375041,
+      "tag": "0008_made_files",
+      "breakpoints": true
     }
   ]
 }

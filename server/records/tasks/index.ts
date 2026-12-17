@@ -219,6 +219,34 @@ export const myTasks = guarded(
   },
 );
 
+/** Jobs this person was given that have come due and aren't done, each on the day it was due. */
+export async function tasksDueFor(context: Context, from: string, to: string): Promise<{ id: string; name: string; date: string }[]> {
+  const { db, person, mayUse } = context;
+  const found = await db.select().from(tasks).where(and(isNull(tasks.deletedAt), mayUse(tasks.listId, "see"))).limit(limits().rowsPerQuery);
+  const dated = found.flatMap((task) =>
+    task.due
+      ? daysItFallsOn(task.due, task.repeats, from, to)
+          .filter((day) => doerOn(task, day) === person.id)
+          .map((date) => ({ id: task.id, name: task.name, date }))
+      : [],
+  );
+  if (!dated.length) return [];
+  const finished = await db.select().from(taskDone).where(inArray(taskDone.taskId, dated.map((each) => each.id)));
+  const done = new Set(finished.map((each) => `${each.taskId} ${each.day}`));
+  return dated.filter((each) => !done.has(`${each.id} ${each.date}`));
+}
+
+/** Jobs that keep coming round, with who does each next and who else takes a turn. For private planning. */
+export async function repeatingTasks({ db, mayUse }: Context, today: string) {
+  const found = await db.select().from(tasks).where(and(isNull(tasks.deletedAt), mayUse(tasks.listId, "see"))).limit(limits().rowsPerQuery);
+  return found.flatMap((task) => {
+    const next = task.due && task.repeats ? daysItFallsOn(task.due, task.repeats, today, addDays(today, 366))[0] : undefined;
+    if (!next) return [];
+    const person = doerOn(task, next);
+    return person ? [{ id: task.id, name: task.name, person, others: (task.turns ?? []).filter((id) => id !== person), next }] : [];
+  });
+}
+
 export const addTask = guarded(
   {
     name: "add_task",

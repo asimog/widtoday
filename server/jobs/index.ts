@@ -3,7 +3,10 @@ import { limits } from "@/config/limits";
 import { lockHousehold } from "@/server/people";
 import { database } from "@/server/platform/database";
 import { guarded } from "@/server/permissions/guard";
-import { NotFound } from "@/server/permissions/refusals";
+import { NotFound, NotValid } from "@/server/permissions/refusals";
+import { env } from "@/config/env";
+import { RUNS_HOUSEHOLD } from "@/server/people/manage";
+import { chosen } from "@/server/safety";
 import { spendFromTestBudget } from "./test-budget";
 import { aiUse, jobs } from "./tables";
 
@@ -24,6 +27,15 @@ export const startJob = guarded(
     },
   },
   async ({ db, person }, input) => {
+    if (person.household.sample) {
+      const [today] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(jobs)
+        .where(and(eq(jobs.householdId, person.household.id), gte(jobs.createdAt, sql`now() - interval '1 day'`)));
+      if (today!.count >= limits().demoRequestsPerDay) {
+        throw new NotValid("You've made all this sample home can make in a day. Everything already here still works.");
+      }
+    }
     const [job] = await db
       .insert(jobs)
       .values({
@@ -36,6 +48,34 @@ export const startJob = guarded(
       })
       .returning({ id: jobs.id });
     return job!;
+  },
+);
+
+/** Writing the next parts of a story someone is already reading. Reading on needs no new yes. */
+export const startStoryJob = guarded(
+  { name: "continue_story", feature: "household", kind: "save", touches: async (input: { id: string }) => ({ id: input.id, access: "see" }) },
+  async ({ db, person }, { id }) => {
+    const [job] = await db
+      .insert(jobs)
+      .values({ householdId: person.household.id, personId: person.id, kind: "change", request: "Write the next part", moduleId: id, state: "working" })
+      .returning({ id: jobs.id });
+    return job!.id;
+  },
+);
+export const finishStoryJob = guarded(
+  { name: "finish_story", feature: "household", kind: "save" },
+  async ({ db, person }, { id, ...change }: { id: string; state: "saved" | "failed"; message?: string; details: string[] }) => {
+    await db.update(jobs).set({ ...change, changedAt: new Date() }).where(and(eq(jobs.id, id), eq(jobs.personId, person.id)));
+    return {};
+  },
+);
+
+/** Working out who is in the family from one sentence. What they wrote isn't kept. */
+export const startFamilyJob = guarded(
+  { name: "describe_family", feature: "household", kind: "save", roles: RUNS_HOUSEHOLD },
+  async ({ db, person }, { id }: { id: string }) => {
+    await db.insert(jobs).values({ id, householdId: person.household.id, personId: person.id, kind: "make", request: "Describe the family", state: "saved" });
+    return {};
   },
 );
 
@@ -123,17 +163,23 @@ export async function reserve(given: {
   promptVersion: string;
   dollars: number;
 }) {
-  const { aiMonthlySpend, aiTestSpend } = limits();
-  if (aiMonthlySpend === null && aiTestSpend === null) throw new SpendingLimit("No spending limit is set.");
+  const { aiMonthlySpend: most, aiTestSpend } = limits();
   const db = await database();
+  // The people who run the household can lower what the deployment allows, never raise it.
+  const lower = await chosen(db, given.householdId, "monthly_spend");
+  const aiMonthlySpend = most === null ? lower : lower === null ? most : Math.min(most, lower);
+  if (aiMonthlySpend === null && aiTestSpend === null) throw new SpendingLimit("No spending limit is set.");
   const id = await db.transaction(async (tx) => {
     // One at a time for each household, so two requests can't both fit under the limit.
     await lockHousehold(tx, given.householdId);
+    // Every visitor to a sample family has a home of their own, so there the limit covers them all together.
+    const together = env().sampleFamily;
+    if (together) await tx.execute(sql`select pg_advisory_xact_lock(hashtext('widtoday-spending'))`);
     if (aiMonthlySpend !== null) {
       const [spent] = await tx
         .select({ dollars: sql<number>`coalesce(sum(${aiUse.dollars}), 0)::float8` })
         .from(aiUse)
-        .where(and(eq(aiUse.householdId, given.householdId), gte(aiUse.createdAt, sql`date_trunc('month', now())`)));
+        .where(and(together ? undefined : eq(aiUse.householdId, given.householdId), gte(aiUse.createdAt, sql`date_trunc('month', now())`)));
       if (spent!.dollars + given.dollars > aiMonthlySpend) throw new SpendingLimit("The monthly limit is reached.");
     }
     const [row] = await tx.insert(aiUse).values(given).returning({ id: aiUse.id });
@@ -149,6 +195,15 @@ export async function reserve(given: {
     },
   };
 }
+
+/** What the AI has cost this month, for the people who run the household. Members are never charged. */
+export const seeSpending = guarded({ name: "see_spending", feature: "household", kind: "read", roles: RUNS_HOUSEHOLD }, async ({ db, person }) => {
+  const [spent] = await db
+    .select({ dollars: sql<number>`coalesce(sum(${aiUse.dollars}), 0)::float8`, requests: sql<number>`count(distinct ${aiUse.jobId})::int` })
+    .from(aiUse)
+    .where(and(eq(aiUse.householdId, person.household.id), gte(aiUse.createdAt, sql`date_trunc('month', now())`)));
+  return { ...spent!, most: limits().aiMonthlySpend, chosen: await chosen(db, person.household.id, "monthly_spend") };
+});
 
 /**
  * Part of the daily tidy: closes requests that were cut off, such as by a restart, so nobody is left

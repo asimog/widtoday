@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "./(home)/page.module.css";
+import styles from "./(rooms)/front-door.module.css";
 
 /** Shown when a page can't open. It says what happened, what is safe and what to do. */
 export default function PageFailed({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

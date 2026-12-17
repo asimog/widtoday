@@ -5,6 +5,9 @@ import { z } from "zod/v4";
  * Everything else asks `env()` or `readSetting()` and works with our own names.
  */
 
+/** Copies kept in the browser would hide changes while the app is being built. */
+export const inDevelopment = process.env.NODE_ENV !== "production";
+
 type Source = Record<string, string | undefined>;
 
 /** Names some hosts set for us, used only when our own name is missing. */
@@ -42,6 +45,8 @@ const schema = z.object({
   FILES_URL: z.string().default(".data/files"),
   /** Where people open WidToday. Used to write the links a command prints. */
   APP_ADDRESS: httpAddress.default("http://localhost:3000"),
+  /** "on" gives every visitor their own copy of the made-up family. Never set it for a real one. */
+  SAMPLE_FAMILY: z.enum(["on", "off"]).default("off"),
   LIVE_UPDATES: z.enum(["off", "chats", "shared"]).default("off"),
   MODEL_BASE_URL: httpAddress.optional(),
   MODEL_API_KEY: z.string().optional(),
@@ -71,6 +76,17 @@ const schema = z.object({
   AI_RUNS_FOLDER: z.string().optional(),
   SEARCH_BASE_URL: httpAddress.optional(),
   SEARCH_API_KEY: z.string().optional(),
+  PICTURE_BASE_URL: httpAddress.optional(),
+  PICTURE_API_KEY: z.string().optional(),
+  PICTURE_MODEL: z.string().optional(),
+  /** US dollars for one picture. */
+  PICTURE_PRICE: z.coerce.number().nonnegative().optional(),
+  NARRATION_BASE_URL: httpAddress.optional(),
+  NARRATION_API_KEY: z.string().optional(),
+  NARRATION_MODEL: z.string().optional(),
+  NARRATION_VOICE: z.string().optional(),
+  /** US dollars for a million characters read aloud. */
+  NARRATION_PRICE: z.coerce.number().nonnegative().optional(),
 });
 
 export function parseEnv(source: Source) {
@@ -93,6 +109,7 @@ export function parseEnv(source: Source) {
     dataKey: s.DATA_KEY ?? null,
     dailyKey: s.DAILY_KEY ?? null,
     appAddress: s.APP_ADDRESS.replace(/\/+$/, ""),
+    sampleFamily: s.SAMPLE_FAMILY === "on",
     liveUpdates: s.LIVE_UPDATES,
     aiRunsFolder: s.AI_RUNS_FOLDER ?? null,
     // Each service is null until everything it needs is set. The app must work without it.
@@ -115,6 +132,14 @@ export function parseEnv(source: Source) {
     search:
       s.SEARCH_BASE_URL && s.SEARCH_API_KEY
         ? { baseUrl: s.SEARCH_BASE_URL, apiKey: s.SEARCH_API_KEY }
+        : null,
+    pictures:
+      s.PICTURE_BASE_URL && s.PICTURE_API_KEY && s.PICTURE_MODEL
+        ? { baseUrl: s.PICTURE_BASE_URL, apiKey: s.PICTURE_API_KEY, model: s.PICTURE_MODEL, price: s.PICTURE_PRICE }
+        : null,
+    narration:
+      s.NARRATION_BASE_URL && s.NARRATION_API_KEY && s.NARRATION_MODEL && s.NARRATION_VOICE
+        ? { baseUrl: s.NARRATION_BASE_URL, apiKey: s.NARRATION_API_KEY, model: s.NARRATION_MODEL, voice: s.NARRATION_VOICE, price: s.NARRATION_PRICE }
         : null,
   };
 }

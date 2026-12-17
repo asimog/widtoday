@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
-import { creationKinds, KINDS, type CreationKind } from "@/shared/creations";
+import { addedFromScreen, creationKinds, KINDS, spokenName, type CreationKind } from "@/shared/creations";
+import { FACT_KINDS } from "@/shared/science";
 import { storyShape, THEMES } from "@/shared/stories";
 import { defineTool, saved, shareWith, type Tool } from "./define";
 
@@ -8,7 +9,7 @@ import { defineTool, saved, shareWith, type Tool } from "./define";
 export const creationTools = Object.fromEntries(
   KINDS.map((kind) => {
     const { feature, plural, about, details } = creationKinds[kind];
-    const named = kind === "object" ? "treasured object" : kind;
+    const named = spokenName(kind);
     return [
       kind,
       {
@@ -31,6 +32,17 @@ export const creationTools = Object.fromEntries(
           input: z.object({}),
           output: z.object({ rows: z.array(details.partial().extend({ id: z.uuid(), name: z.string() })) }),
         }),
+        add: addedFromScreen(kind)
+          ? defineTool({
+              name: `add_${kind}`,
+              description: `Add a ${named} from a screen. It stays private unless who is "everyone".`,
+              feature,
+              kind: "save",
+              usedBy: "screen",
+              input: z.object({ name: z.string().max(120), details, who: z.enum(["me", "everyone"]).optional() }),
+              output: saved,
+            })
+          : null,
         change: defineTool({
           name: `change_${kind}`,
           description: `Change a ${named} everywhere it appears. Pass only the details that change.`,
@@ -43,7 +55,27 @@ export const creationTools = Object.fromEntries(
       },
     ];
   }),
-) as unknown as Record<CreationKind, { make: Tool; list: Tool; change: Tool }>;
+) as unknown as Record<CreationKind, { make: Tool; list: Tool; change: Tool; add: Tool | null }>;
+
+export const tickStepTool = defineTool({
+  name: "tick_step",
+  description: "Tick or untick one step of a dream, career track, project or routine. `step` is its place, starting at 0.",
+  feature: "household",
+  kind: "save",
+  usedBy: "screen",
+  input: z.object({ id: z.uuid(), step: z.number().int().min(0) }),
+  output: saved,
+});
+
+export const routineTodayTool = defineTool({
+  name: "routine_today",
+  description: "The steps of one routine, with what the person looking has ticked today.",
+  feature: "routines",
+  kind: "read",
+  usedBy: "screen",
+  input: z.object({ routine: z.uuid() }),
+  output: z.object({ rows: z.array(z.object({ id: z.uuid(), step: z.number(), name: z.string(), time: z.string(), done: z.boolean() })) }),
+});
 
 /* Stories. Their parts are opened and chosen through the app, not through a screen's tools. */
 
@@ -96,6 +128,16 @@ export const lookUpMoleculeTool = defineTool({
     atoms: z.array(z.object({ element: z.string(), x: z.number(), y: z.number(), z: z.number() })).optional(),
     bonds: z.array(z.object({ from: z.number(), to: z.number(), order: z.number() })).optional(),
   }),
+});
+
+export const trustedFactTool = defineTool({
+  name: "trusted_fact",
+  description: "A few facts about one chemical element, planet, living thing or country, from a trusted source. A living thing is looked up by its scientific name. Always show `source`.",
+  feature: "science",
+  kind: "read",
+  usedBy: "screen",
+  input: z.object({ kind: z.enum(FACT_KINDS), name: z.string().max(120) }),
+  output: z.object({ found: z.boolean(), source: z.string(), page: z.string(), title: z.string().optional(), rows: z.array(z.object({ label: z.string(), value: z.string() })).optional() }),
 });
 
 export const collectTool = defineTool({

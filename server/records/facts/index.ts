@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { guarded } from "@/server/permissions/guard";
 import { NotValid } from "@/server/permissions/refusals";
+import { factCards } from "./cards";
 import { molecules } from "./molecules";
 import { facts } from "./tables";
 
@@ -13,7 +14,7 @@ export type FactSource = {
   fetch: (key: string) => Promise<{ value: Record<string, unknown>; page: string } | null>;
 };
 
-const sources: FactSource[] = [molecules];
+const sources: FactSource[] = [molecules, ...factCards];
 export const factKinds = () => sources.map(({ kind }) => kind);
 
 /** A fact with its source, from what is kept here or from the source itself. The AI never makes one up. */

@@ -1,19 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { answerAsk, gotAnswer, knowDevices } from "@/app/actions";
-import { useDo } from "@/app/more/parts";
+import { useDo } from "@/app/(rooms)/more/parts";
 import type { HomeView } from "@/shared/programs";
+import { appAction } from "./app-action";
 import styles from "./shell.module.css";
 
-type Props = Pick<HomeView, "toAnswer" | "asked" | "newDevices"> & { working: boolean; onMake: (request: string) => void };
+type Props = Pick<HomeView, "toAnswer" | "asked" | "newDevices" | "offers" | "offered"> & { working: boolean; onMake: (request: string) => void };
 
 /** Questions waiting for this person, answers to theirs, and devices they should know about. */
-export function Asks({ toAnswer, asked, newDevices, working, onMake }: Props) {
+export function Asks({ toAnswer, asked, newDevices, offers, offered, working, onMake }: Props) {
   const { run, busy, problem } = useDo();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  if (!toAnswer.length && !asked.length && !newDevices.length) return problem;
+  const router = useRouter();
+  const act = (name: string, input: object) => run(() => appAction(name, input), () => router.refresh());
+  if (!toAnswer.length && !asked.length && !newDevices.length && !offers.length && !offered.length) return problem;
 
   return (
     <section className={styles.asks} aria-label="For you">
@@ -64,6 +68,46 @@ export function Asks({ toAnswer, asked, newDevices, working, onMake }: Props) {
               </button>
             ))}
           </div>
+        </div>
+      ))}
+
+      {offers.map((offer) => (
+        <div key={offer.id} className={styles.ask_card}>
+          <p>
+            <strong>{offer.who}</strong> would like to put “{offer.title}” on {offer.page ? `${offer.page}'s` : "your"} home.
+          </p>
+          <label>
+            A note for {offer.who}, if you like
+            <input value={notes[offer.id] ?? ""} maxLength={300} onChange={(event) => setNotes((now) => ({ ...now, [offer.id]: event.target.value }))} />
+          </label>
+          <div className={styles.buttons}>
+            <button type="button" className="wt-button" disabled={busy} onClick={() => act("answer_offer", { id: offer.id, yes: true, note: notes[offer.id] })}>
+              Yes, put it there
+            </button>
+            <button type="button" className="wt-button" data-style="quiet" disabled={busy} onClick={() => act("answer_offer", { id: offer.id, yes: false, note: notes[offer.id] })}>
+              No, thank you
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {offered.map((offer) => (
+        <div key={offer.id} className={styles.ask_card}>
+          <p>
+            {offer.answer === null ? (
+              <>Waiting for a yes: “{offer.title}” on {offer.page}&apos;s home</>
+            ) : (
+              <>
+                <strong>{offer.by} said {offer.answer === "yes" ? "yes" : "not this time"}</strong> to “{offer.title}” on {offer.page === offer.by ? "their" : `${offer.page}'s`} home
+              </>
+            )}
+          </p>
+          {offer.note && <p>“{offer.note}”</p>}
+          {offer.answer && (
+            <button type="button" className="wt-button" data-style="quiet" disabled={busy} onClick={() => act("seen_offer", { id: offer.id })}>
+              OK
+            </button>
+          )}
         </div>
       ))}
 

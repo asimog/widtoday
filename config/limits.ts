@@ -48,14 +48,29 @@ const definitions = {
   storySavedPoints: limit("STORY_SAVED_POINTS", 3, whole),
   partCharacters: limit("STORY_PART_CHARACTERS", 8000, whole),
   placeCharacters: limit("PLACE_CHARACTERS", 50_000, whole),
+  /** How far back the catch-up list goes. */
+  catchUpDays: limit("CATCH_UP_DAYS", 14, whole),
+  /** A dose confirmed later than this is kept as late. */
+  doseLateMinutes: limit("DOSE_LATE_MINUTES", 60, whole),
   memoriesKept: limit("MEMORIES_KEPT", 50, whole),
+
+  /** How long one live connection stays open before the browser opens it again. */
+  liveSeconds: limit("LIVE_SECONDS", 240, whole),
+  messageCharacters: limit("MESSAGE_CHARACTERS", 4000, whole),
 
   webSearchesPerMonth: limit("WEB_SEARCHES_PER_MONTH", 200, whole),
   pictureSearchesPerMonth: limit("PICTURE_SEARCHES_PER_MONTH", 200, whole),
   webPageCharacters: limit("WEB_PAGE_CHARACTERS", 1500, whole),
   /** The only websites a child's search may reach. Empty until the family has chosen some. */
   childSites: limit<string[]>("CHILD_SITES", [], siteList),
+  /** For an install that shows the sample family: requests to the AI from each visitor's copy. */
   demoRequestsPerDay: limit("DEMO_REQUESTS_PER_DAY", 30, whole),
+  /** New copies of the sample family in a day, and how long one that nobody opens is kept. */
+  sampleCopiesPerDay: limit("SAMPLE_COPIES_PER_DAY", 300, whole),
+  sampleCopyDays: limit("SAMPLE_COPY_DAYS", 3, whole),
+
+  /** Pictures and readings from a service are kept this long, then made again if they are needed. */
+  madeFileDays: limit("MADE_FILE_DAYS", 60, whole),
 
   aiToolSteps: limit("AI_TOOL_STEPS", 8, whole),
   aiRequestSeconds: limit("AI_REQUEST_SECONDS", 240, whole),

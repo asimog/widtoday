@@ -10,9 +10,9 @@ export type Feature = {
   name: string;
   /**
    * `core` runs WidToday itself, so it is always on and isn't listed. Children start with every
-   * `experience` and nothing that is `everyday` or `care`, until the Owner or OwnerDelegate chooses.
+   * `experience` and everything `together`, and nothing that is `everyday` or `care`, until the Owner or OwnerDelegate chooses.
    */
-  group: "core" | "experience" | "everyday" | "care" | "private";
+  group: "core" | "experience" | "together" | "everyday" | "care" | "private";
   onlyFor?: readonly Role[];
   /** Words that must never reach anyone outside `onlyFor`. */
   privateWords?: string[];
@@ -30,17 +30,42 @@ export const features: Feature[] = [
   { id: "characters", name: "Characters and worlds", group: "experience", about: "characters, worlds and places to reuse in stories and pictures" },
   { id: "science", name: "Science and discovery", group: "experience", about: "molecules, planets and how things work, with trusted facts" },
   { id: "studio", name: "Art and inventions", group: "experience", about: "drawings, pictures, sounds and inventions" },
-  { id: "memories", name: "Memories and albums", group: "experience", about: "memories, recordings, photos, albums, books and treasured objects" },
+  { id: "memories", name: "Memories and albums", group: "experience", components: ["PhotoAlbum", "FamilyStories", "Recording"], about: "memories, recordings, photos, albums, books and treasured objects" },
   { id: "collections", name: "Collections and quests", group: "experience", about: "things someone has made, found or finished" },
 
   { id: "lists", name: "Shared lists", group: "everyday", about: "groceries, packing and other simple lists people tick" },
-  { id: "trackers", name: "Trackers", group: "everyday", about: "recording something again and again over time" },
+  { id: "trackers", name: "Trackers", group: "everyday", components: ["LineChart"], about: "recording something again and again over time" },
   { id: "tasks", name: "Tasks and chores", group: "everyday", about: "jobs someone does, given to people, with days and repeats" },
   { id: "events", name: "Calendar", group: "everyday", about: "events, birthdays and dates" },
-  { id: "expenses", name: "Money and expenses", group: "everyday", about: "income, bills, spending, savings and who owes whom" },
+  { id: "expenses", name: "Money and expenses", group: "everyday", components: ["LineChart", "Progress"], about: "income, bills, spending, savings and who owes whom" },
+  { id: "reminders", name: "Reminders", group: "everyday", about: "being reminded of something at a time, once or repeating" },
+  { id: "dreams", name: "Dreams", group: "everyday", components: ["Progress"], about: "hopes for one person, a couple or the family" },
+  { id: "careers", name: "Career tracks", group: "everyday", components: ["Progress"], about: "paths of work or learning, with steps and achievements" },
+  { id: "milestones", name: "Milestones", group: "everyday", components: ["PhotoAlbum"], about: "firsts, achievements and goals" },
+  { id: "projects", name: "Projects", group: "everyday", components: ["Progress"], about: "personal or shared work, with steps, notes and costs" },
+  { id: "dependents", name: "Dependents", group: "everyday", about: "who relies on whom, for what, and who can step in" },
+  { id: "documents", name: "Documents", group: "everyday", about: "where important papers are and who knows" },
+  { id: "information", name: "People and household information", group: "everyday", about: "contacts, household facts, and cards about people" },
+
+  { id: "family", name: "Messages, groups and the feed", group: "together", components: ["VoteRow", "FamilyStories"], about: "private chats, groups, votes and the family feed" },
+
+  { id: "medicines", name: "Medicines", group: "care", about: "what to take and when, as it was recorded" },
+  { id: "appointments", name: "Doctor visits", group: "care", about: "what to bring and ask before a visit, and what was said after" },
+  { id: "routines", name: "Daily routines", group: "care", about: "a gentle shape for the day" },
+  { id: "checkins", name: "Check-ins", group: "care", about: "a simple how are you today" },
+
+  {
+    id: "planning",
+    name: "Private planning",
+    group: "private",
+    onlyFor: ["owner", "owner_delegate"],
+    privateWords: ["will planner", "what if i died", "keepsake", "rolecall", "papertrail", "estatemap", "estateplan", "private planning"],
+    about: "what the family would need if one of the couple couldn't be there",
+  },
+
   { id: "web", name: "Looking things up on the web", group: "everyday", about: "finding facts and pictures on the web" },
 ];
 
 /** What someone starts with before anything is chosen for them. */
 export const startsOn = (feature: Feature, role: Role) =>
-  role !== "child" || feature.group === "core" || feature.group === "experience";
+  role !== "child" || feature.group === "core" || feature.group === "experience" || feature.group === "together";

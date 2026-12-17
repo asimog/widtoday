@@ -4,9 +4,12 @@ import { begin, checkStory, choicesAt, partOf, take } from "@/server/engines/cho
 import { createThing, guarded, hasAccess, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import type { Share } from "@/server/permissions/sharing";
-import { libraryVersion, type CheckedProgram } from "@/server/programs/check";
+import type { Person } from "@/server/people";
+import type { Database } from "@/server/platform/database";
+import { libraryVersion, wordsIn, type CheckedProgram } from "@/server/programs/check";
 import { placeOf, placesIn, putPlace } from "@/server/programs/progress";
 import { index } from "@/server/search/entries";
+import { blockedIn, safetyFor } from "@/server/safety";
 import { storyState, type StoryShape, type StoryState, type Theme } from "@/shared/stories";
 import { stories, storyParts } from "./tables";
 
@@ -122,20 +125,26 @@ export const openStory = guarded(
     const story = await storyOf(context, reading.id);
     const place = await placeOf(context, reading);
     const about = { id: story.id, title: story.title, kind: story.kind, theme: story.theme, version: story.version };
+    const safety = await safetyFor(db, context.person);
     const partAt = async (key: string) => {
       const [part] = await db.select().from(storyParts).where(and(eq(storyParts.storyId, story.id), eq(storyParts.key, key)));
+      // The blocked subjects apply when something is shown, not only when it is made.
+      if (part && blockedIn(`${story.title} ${part.narrative}`, safety).length) throw new NotValid("This story isn't one for you just now. Ask a grown-up about it.");
       return part ? { narrative: part.narrative, scene: part.scene, current: part.writtenFor === story.version } : null;
     };
     if (!story.shape) {
       const page = Number((place?.state as { page?: number } | undefined)?.page ?? 1);
       const [all] = await db.select({ count: count() }).from(storyParts).where(eq(storyParts.storyId, story.id));
       const part = await partAt(String(page));
-      return { ...about, key: String(page), written: part !== null, part, parts: all!.count, choices: [], ended: false, has: [], placeVersion: place?.version ?? 0 };
+      // A story written as one program keeps which of its own pages someone was on.
+      const leaf = Number((place?.state as { leaf?: number } | undefined)?.leaf ?? 0);
+      return { ...about, leaf, key: String(page), written: part !== null, part, parts: all!.count, choices: [], ended: false, has: [], placeVersion: place?.version ?? 0 };
     }
     const state = (place?.state as StoryState | undefined) ?? begin(story.shape);
     const part = await partAt(state.at);
     return {
       ...about,
+      leaf: 0,
       key: state.at,
       outline: partOf(story.shape, state.at)?.outline ?? "",
       written: part !== null,
@@ -146,6 +155,52 @@ export const openStory = guarded(
       has: state.has.map((item) => story.shape!.items[item] ?? item),
       placeVersion: place?.version ?? 0,
     };
+  },
+);
+
+/** A part's own words and what its pictures show, for reading it aloud or illustrating it. Whoever asks has already been checked. */
+export async function wordsForPart(db: Database, person: Person, { id, key }: { id: string; key: string }) {
+  const [found] = await db
+    .select({ title: stories.title, theme: stories.theme, narrative: storyParts.narrative, scene: storyParts.scene })
+    .from(storyParts)
+    .innerJoin(stories, eq(stories.id, storyParts.storyId))
+    .where(and(eq(storyParts.storyId, id), eq(storyParts.key, key)));
+  if (!found || blockedIn(`${found.title} ${found.narrative}`, await safetyFor(db, person)).length) return null;
+  return { theme: found.theme, narrative: found.narrative, pictures: wordsIn(found.scene ?? "") };
+}
+
+/**
+ * The parts to write so this reader never waits: the one they are on, and the one behind each choice
+ * they could take. One of those will be thrown away, and that is accepted.
+ */
+export const partsToWrite = guarded(
+  { name: "see_parts_to_write", feature, kind: "read", touches: (input: Reading) => at("see")(input) },
+  async (context, reading) => {
+    const story = await storyOf(context, reading.id);
+    const about = { title: story.title, about: story.shape?.about ?? "" };
+    if (!story.shape) return { story: about, parts: [] };
+    const shape = story.shape;
+    const written = await context.db.select().from(storyParts).where(eq(storyParts.storyId, reading.id));
+    const right = new Set(written.filter((part) => part.scene && part.writtenFor === story.version).map((part) => part.key));
+    const now = ((await placeOf(context, reading))?.state as StoryState | undefined) ?? begin(shape);
+    const ahead = choicesAt(shape, now).flatMap((choice) => {
+      const next = choice.open ? take(shape, now, choice.id) : null;
+      return next ? [next] : [];
+    });
+    const told = (state: StoryState) =>
+      state.path.map((step) => {
+        const [key, id] = step.split(".") as [string, string];
+        const said = written.find((part) => part.key === key)?.narrative ?? partOf(shape, key)?.outline ?? "";
+        return `${said} Then they chose: ${partOf(shape, key)?.choices.find((each) => each.id === id)?.label ?? ""}.`;
+      });
+    const seen = new Set<string>();
+    const parts = [now, ...ahead].flatMap((state, index) => {
+      const part = partOf(shape, state.at);
+      if (!part || right.has(state.at) || seen.has(state.at)) return [];
+      seen.add(state.at);
+      return [{ key: part.key, now: index === 0, outline: part.outline, ending: part.ending ?? false, choices: part.choices.map(({ id, label }) => ({ id, label })), before: told(state), has: state.has.map((item) => shape.items[item] ?? item) }];
+    });
+    return { story: about, parts };
   },
 );
 

@@ -1,16 +1,25 @@
+import type { CardId, LibraryId } from "./experiences";
+import type { Look } from "./looks";
+
+export type Role = "owner" | "owner_delegate" | "adult" | "child" | "grandparent";
+
 /** What a screen needs to show one module. */
 export type ModuleView = {
   id: string;
   title: string;
   source: string;
   version: number;
+  /** The component library that shows it. */
+  library: LibraryId;
   mayChange: boolean;
+  /** Only its maker shares it or puts it away. */
+  mine: boolean;
   /** Set when someone else put it on this person's page. */
   addedBy: string | null;
 };
 
 export type HomeView = {
-  person: { name: string; currency: string };
+  person: { id: string; name: string; currency: string; role: Role };
   /** Empty until something is added to the home. */
   id: string | null;
   version: number;
@@ -24,8 +33,22 @@ export type HomeView = {
   toAnswer: { id: string; who: string; what: string; request: string | null; affects: string[] }[];
   /** What this person asked an adult for, and the answers. */
   asked: { id: string; what: string; request: string | null; answer: "yes" | "no" | null; note: string | null; by: string | null }[];
+  /** Modules others would like to put on this person's page, or on a child's. `page` is null for their own. */
+  offers: { id: string; who: string; title: string; page: string | null }[];
+  /** What this person would like to put on someone else's page, and the answers. */
+  offered: { id: string; title: string; page: string; answer: "yes" | "no" | null; note: string | null; by: string | null }[];
+  /** Apps this person made or was given. */
+  apps: { id: string; title: string; icon: string | null }[];
   /** Devices signed in as this person that they haven't been told about. */
   newDevices: { id: string; device: string }[];
+  /** The cards this person can start something from. */
+  cards: CardId[];
+  /** How people and characters the family has described are drawn, by name. */
+  looks: Record<string, Look>;
+  /** Whether pictures and a reading voice from a service are on for this person. */
+  studio: { pictures: boolean; narration: boolean };
+  /** The device shows only a child's home. */
+  childMode: boolean;
 };
 
 /** Sent while a request is worked on, one JSON object on each line. */
@@ -37,6 +60,12 @@ export type AskEvent =
   /** The new screen so far. It is a preview until `saved`. */
   | { type: "preview"; source: string }
   | { type: "saved"; module: ModuleView }
+  /** A story is ready to open. */
+  | { type: "story"; id: string; title: string }
+  /** An app was made, or something was added to one. */
+  | { type: "app"; id: string }
+  /** A child may need a grown-up. It offers people to message, and makes nothing. */
+  | { type: "worried"; message: string; people: { id: string; name: string }[] }
   /** They already have what they asked for. */
   | { type: "open"; moduleId: string }
   | { type: "shared"; message: string }
@@ -45,7 +74,8 @@ export type AskEvent =
       type: "choose";
       message: string;
       request: string;
-      options: { label: string; moduleId: string | null; open: boolean }[];
+      /** `alone` leaves the app it was asked in. */
+      options: { label: string; moduleId: string | null; open: boolean; alone?: boolean }[];
     }
   /** An adult has to say yes first, and has been asked. */
   | { type: "asked"; message: string }

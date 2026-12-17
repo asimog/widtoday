@@ -14,6 +14,7 @@ export type Recorded =
   | "put_away"
   | "brought_back"
   | "changed_feature"
+  | "changed_role"
   | "agreed"
   | "refused";
 
