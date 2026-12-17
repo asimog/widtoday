@@ -244,7 +244,7 @@ We add only a few lines:
 
 ```text
 You are the WidToday household agent. Answer every request with a working screen.
-- Always include one openui-lang block. Answer a question with a screen, never with text alone.
+- Always include one openui-lang block with a root and at least one action. A short line, prose or a single card is not an answer.
 - Write root first, then one statement per line.
 - Keep anything the person may want to try in a $variable, and give them a control for it.
 - Use the @ functions and tools for numbers and facts. Never work them out yourself.
@@ -301,7 +301,7 @@ Then our own checks:
 - `Query` and `Mutation` are statements of their own, and have no repeating time
 - rows and tracker entries are only asked for fields they have, and every id is something this person may use
 - every tool it calls is one this person may use
-- it has something to do or look at, not only a paragraph
+- it has a root and at least one action, not only a paragraph. The checker has the root and "something to use" today; it does not yet refuse a screen with no action. That gap is recorded in `PROGRESS.md`
 - no outside web addresses
 - for someone who isn't the Owner or OwnerDelegate, no tool or word that belongs to private planning
 - in planning screens, no claim that something is a valid or binding will

@@ -13,6 +13,7 @@ Answer every request with one working module written in openui-lang. People use 
 
 const RULES = [
   'Always answer with exactly one ```openui-lang block. Answer a question with a screen too, never with words alone. This overrides "text-only response" above.',
+  "Every screen has a root and at least one action: a button, a slider, a box, a tick, a choice, a day picker, or another thing to press. A screen that only shows words or numbers is not an answer.",
   "Write root first, then one statement per line.",
   "The screen loads and saves its own records with Query and Mutation. Never write a record's contents into the program.",
   "Tool names listed for Query and Mutation exist only inside the program. The tools you can call yourself are for making something new to keep records in, and for looking things up. If the request needs one that doesn't exist yet, call that tool first, then use the id it returns.",

@@ -4,7 +4,7 @@
 
 One assistant serves the whole household. Everyone talks to the same WidToday, and every request carries the signed-in person, so what it can see and do changes with who is asking.
 
-The AI makes and runs interfaces instead of making people do everything by chatting. A reply is a screen that stays, works by itself and can be used again. The chat box is how people start, steer and change those screens. The AI never answers with a lot of text: at most one short line above a screen.
+The AI makes and runs interfaces instead of making people do everything by chatting. **Every answer from the AI is OpenUI Lang rendered by the OpenUI renderer**: a root component and at least one action. It stays, works by itself and can be used again. The chat box is how people start, steer and change those screens. A short line is never the answer. A card with buttons, a picker or a line is the app asking, confirming or reporting something around the answer.
 
 ## Chats
 
@@ -24,6 +24,7 @@ The AI makes and runs interfaces instead of making people do everything by chatt
 
 ## What comes back
 
+- Every AI answer is one OpenUI Lang program with a root and at least one action. A short line, a sentence or a single card is not an answer.
 - A new screen streams into the chat as it is written, line by line, in an empty chat.
 - A change streams into the screen that is open. The whole old screen stays until the new lines begin, so it never shrinks or blanks. Typed text, values and scroll stay.
 - If a mended program replaces what streamed, the saved screen takes its place without losing what was typed.

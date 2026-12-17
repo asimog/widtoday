@@ -87,6 +87,7 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - No speech, AI pictures or reading voice for now. (17 Dec 2026)
 - simulation-lab and hololab are rival entries; moi is under the Elastic License. Ideas may be taken from all three, never code. OpenUI's examples are MIT. (17 Dec 2026)
 - A saved screen stores values by position: never reorder or remove a prop, only add at the end. (17 Dec 2026)
+- Every answer from the AI is OpenUI Lang rendered by the OpenUI renderer, with a root component and at least one action. A short line, prose or a single card is not an answer. A line, card or picker is the app's own way of asking, confirming or reporting something. (17 Dec 2026)
 - Documentation comes first, and every doc describes the code as it is. (17 Dec 2026)
 
 ## Accepted as recommended, can still change

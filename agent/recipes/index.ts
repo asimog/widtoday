@@ -129,9 +129,10 @@ amount = Amount(@Money(4200), "This month", "bad")`,
     feature: null,
     program: `root = Panel("This week", [two])
 two = Stack([care, money])
-care = Card([careHead, careRow], null, null, "normal", "care")
+care = Card([careHead, careRow, careButton], null, null, "normal", "care")
 careHead = Heading("Care", "Who could step in", "care")
 careRow = Row([Stat("Done", 3), Stat("Left", 1)])
+careButton = Button("Change who could step in", @ToAssistant("Change who could step in"))
 money = Card([moneyHead, moneyAmount], null, null, "normal", "money")
 moneyHead = Heading("Money", "This month", "money")
 moneyAmount = Amount(@Money(26000), "Left over", "good", "large")`,

@@ -28,7 +28,7 @@ The combined plan of 17 December is in `PLAN.md`, on the owner's computer only (
 - **Autofix is in experiences, story scenes and the planner.** An experience or a story scene is checked after its stream ends; if the language is broken, the joined program goes to the repair service once, and only then is the AI asked once more. A playable story's plan is a tool call, so it keeps its three attempts. The planner checks against its own spec, mends once, and sends the mended program after a marker so `PlanScreen` replaces what it streamed. Only the program goes to the service, never the person's words. The repair price is held back and settled. Tests use a stand-in for mended, unmendable, failing, stopped and no planner words kept.
 - **`npm test` passed 359 tests on 17 December 2026.**
 - **The docs now describe the code.** Every file in `docs/` was checked against the code, not against `PLAN.md` or this file. `PLANNING.md` was rewritten: the planner is built as one living picture and one box, not six parts waiting for a design. `COMPONENTS.md`, `CHAT.md`, `OPENUI.md`, `DESIGN.md`, `PAGES.md`, `EXPERIENCES.md`, `EVERYDAY.md`, `GRANDPARENTS.md`, `FAMILY.md`, `PERMISSIONS.md`, `BACKEND.md`, `DEMO.md`, `VISION.md` and `DECISIONS.md` were corrected. Each says plainly what has not been tried.
-- **The chat rule in `AGENTS.md` was corrected.** A screen no longer has to hold an action; a short line and the screen it changed is a valid answer, and so is a card. What still fails is prose with no root.
+- **The chat rule in `AGENTS.md` was corrected to the owner's meaning.** Every AI answer is OpenUI Lang rendered by the OpenUI renderer, with a root component and at least one action. A short line, prose or a single card is not the answer. Lines and cards are the app asking, confirming or reporting something around the answer.
 - **Three open questions were added to `DECISIONS.md`:** whether the ready-made topic cards stay, whether the planner stays a page or becomes a chat for each of the two, and whether stand-ins chosen in the planner stay private.
 - **The OpenUI skill was installed** in `.agents/skills/openui`, and a copy is in `.claude/skills/openui`.
 
@@ -47,6 +47,7 @@ The combined plan of 17 December is in `PLAN.md`, on the owner's computer only (
 ## Known problems
 
 - The five old browser scripts are out of date (see above).
+- The checker requires a root and something to use, but it does not yet require an action, as `AGENTS.md` says an AI answer must have. A read-only screen can pass today. This is the next rule to enforce, and it will need the examples and old screens checked.
 - Since the trial run was removed, an experiment can be well written and still show the wrong thing. The prompt says not to; nothing checks it.
 - The present components, the sixteen libraries, the planner, and streaming a change into an open screen have not been tried with the real AI.
 - The repair service has only been tried with a stand-in; a real Autofix key is not set up.

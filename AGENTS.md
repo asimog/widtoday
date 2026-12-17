@@ -48,13 +48,13 @@ Never open `archive/`. It holds replaced docs that contradict these.
 
 WidToday replaces reading an AI's replies with using them. There is a chat box, and what comes back inside the chat is a rendered interface with components and actions, which stays and keeps working.
 
-- Every answer from the AI is a saved screen with a root component, except two cases. When the request only added, ticked or changed a record, the answer is one short line and the screen that shows it. When it must ask, ask first, or say that something went wrong, it is a card with buttons.
-- A screen does not have to contain an action. It does have to be something to look at or use, never a paragraph.
-- The AI writes no paragraphs, reasoning, plan text or tool trace. At most one short line stands above a screen.
+- Every answer from the AI is OpenUI Lang rendered by the OpenUI renderer: a root component and at least one action. Never a short line, never prose, and never a single card on its own.
+- A short line, a card with buttons, or a picker is the app's own way of asking, confirming or reporting something. It is not the AI's answer.
+- The AI writes no paragraphs, reasoning, plan text or tool trace. At most one short line may stand above a screen; it is not the answer.
 - The AI never asks a question in prose. Clarification is a card, a picker or **one** labelled input.
 - No sequence of questions. No wizard.
 - Every app, module and story opens inside its own chat, with the live thing in it.
-- A screen answer that has only prose and no root fails.
+- An answer with only prose, no root, or no action fails.
 
 This rule is about the AI. Family members can message each other, and stories contain narrative.
 
