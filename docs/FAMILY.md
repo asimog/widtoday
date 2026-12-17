@@ -10,7 +10,7 @@ The Family page opens with a row of faces: **Our household**, then each person o
 
 This keeps private chats one tap away without a crowded list. A dot shows that something is new. It never shows what it says, so nobody reads a private message over a shoulder.
 
-Under the faces, a short line always says who can see what you're looking at: "Only you and Grandpa can see this."
+Under the faces are the family's own pages: **What our home knows**, **Our family's history** and **The Family Storybook**.
 
 ## The feed
 
@@ -26,7 +26,7 @@ Nothing is posted by itself. When something is worth sharing, WidToday offers; t
 
 ## A page for each person
 
-Tap a person's name to open the page you share with them: messages, voice notes, photos, memories, appointments you help with, and things you made together. It holds only what the two of you already share.
+Each pair of people shares a page: messages, voice notes, photos, memories, appointments you help with, and things you made together. It holds only what the two of you already share. It is opened from what points to it, not from the row of faces; a face opens a chat.
 
 ## The week as a story
 
@@ -69,4 +69,12 @@ Changes to who can see something take effect straight away.
 
 ## Doing things together
 
-Two or more people can open the same story, album, list or project and see each other's changes when they open it or come back to it, or straight away if live updates are turned on. Playable stories can take turns, so a grandparent and grandchild can choose together from different homes.
+Two or more people can open the same story, album, list or project and see each other's changes when they open it or come back to it, or straight away if live updates are turned on. Playable stories can be read together, so a grandparent and grandchild in different homes can choose together.
+
+## What has been tried, and what has not
+
+- The faces, groups, feed, reactions, comments and the week's story have tests in `tests/server` and were walked through in a browser on 16 and 17 December.
+- The Family page was opened at 390 px and desktop width when it was redesigned.
+- **WidToday answering in a group has not been tried with the real AI since the current libraries were built.**
+- Live updates have not been proven.
+- Nothing has been tried on a real phone.

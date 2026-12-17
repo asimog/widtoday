@@ -12,29 +12,30 @@ There are no passwords, long forms or tours. A link works once, expires, and bel
 
 Each home starts useful. The first time someone opens theirs, the AI writes its first modules, all at once, for that person. One it can't write uses a version that is ready. It also has one "Try asking…" suggestion, a new one each day, sometimes about something the family really has. The sentence about the family also starts the family tree.
 
-## The four pages
+## The five pages
 
 | Page | What it holds |
 |---|---|
-| **Home** | This person's own modules and apps, arranged for them |
-| **Family** | The feed, private chats and groups |
-| **Explore** | Stories, science, making things, and "Make your own app" |
-| **More** | Everything else: documents, albums, people, settings, changing the page |
+| **Home** | A picture that suits the person, anything waiting for them, an ask bar, their apps, and their own modules arranged for them |
+| **Chat** | The household's shared chat, this person's own chat with WidToday, and every other chat |
+| **Family** | Faces to talk to, the family's own pages, the week as a story, and the feed |
+| **Explore** | Ideas for this person, their bookshelf, what they made, the people in their stories, and "Make your own app" |
+| **More** | Find something, emergency information, medicines and check-ins, photos, private planning, put away, devices, and what runs the home |
 
 Explore offers different things to a child, an adult, the Owner and OwnerDelegate, and a grandparent. What each sees is one list in `shared/suggestions.ts`, and only what is turned on for them is shown. Pressing one opens a new chat with the kind already chosen or the first words in the box. Private planning is never in Explore.
 
 The toolbar never changes, so nobody gets lost. Opening a module or an app opens its chat with the live thing in it, so "make this bigger" or "share this with Grandpa" makes sense there.
 
-The private planning tools appear in More, and can be pinned to Home, for the Owner and OwnerDelegate only.
+The private planning tools appear in More for the Owner and OwnerDelegate only. For anyone else the row is absent, and its address is the same as one that was never here.
 
 ## Default homes
 
 | Person | Starts with |
 |---|---|
-| Owner and OwnerDelegate | Today, shared expenses, chores, groceries |
-| Child | Continue a story, make something, my apps, something from the family |
-| Grandparent | What the family is doing, record a memory, family photos, messages, your day |
-| Any other adult | Today, tasks, calendar |
+| Owner and OwnerDelegate | Today, Our money, Chores, Groceries |
+| Child | Stories, Things to make, From the family |
+| Grandparent | From the family, Record a memory, Family photos, Your day |
+| Any other adult | Today |
 
 A new home always has at least one thing that does something real. Empty areas such as "shared with you" stay hidden until there is something to show, and a feature that's turned off is never advertised.
 

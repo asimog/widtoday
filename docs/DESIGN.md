@@ -39,9 +39,9 @@ Motion shows what changed.
 
 ## Sound and voice
 
-- Sounds are soft and optional: a page turn, a choice, a finished chore.
-- Anything written can be read aloud.
-- Recording always has a clear start, stop and sign that it's on.
+- There are no interface sounds yet.
+- A recording plays in the person's own voice, with a clear start, stop and sign that it's on.
+- There is no reading voice for now. The owner deferred it, and no screen offers to read words aloud.
 
 ## Easy to read and use
 
@@ -64,8 +64,12 @@ Motion shows what changed.
 
 - Grey boxes of equal cards with no focus.
 - Decoration that does nothing, including 3D that only spins.
-- Crowded bars and menus. If something doesn't fit the four pages, it goes in More.
+- Crowded bars and menus. If something doesn't fit the five pages, it goes in More.
 - Dark or alarming design in the private planning tools.
+
+## What has been looked at
+
+The redesigned Home, Family, More, the sixteen family-life libraries, the catalogue and the simulator were opened in a browser at 390 px, and some at desktop width, on 17 December 2026. The planner was looked at while it was being built. Nothing made by the real AI with the present components has been looked at.
 
 ## Lesson
 

@@ -78,6 +78,13 @@ People can still talk to each other. The rule is about the AI.
 - **Handed-down apps:** a grandparent's recipes or stories become an app given to a grandchild.
 - **Pull a thread:** tap any fact to see the memory, document or person behind it.
 
+## Where it stands
+
+- The everyday half is built: homes, chats, the family feed, the sixteen sides of family life, the catalogue, the simulator, stories and the maker.
+- The private half is built as one living picture and one box, for the Owner and OwnerDelegate only.
+- Most of it has been tried with hand-written programs or an earlier build. **None of the present components has been tried with the real AI since they were rebuilt**, and nothing has been tried on a real phone.
+- Speech, AI pictures and a reading voice are deferred by the owner.
+
 ## Lesson
 
 How good WidToday looks and feels will come from how rich, polished and combinable its components are. The language and renderer already work.

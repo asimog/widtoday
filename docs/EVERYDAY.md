@@ -21,14 +21,14 @@ The same records serve many screens. A bill entered once can appear in expenses,
 ## Finances and expenses
 
 - **People ask:** "Track our expenses together", "What if our rent changes?", "Who owes whom?"
-- **It does:** records income, bills, spending, savings and loans. It shows where money goes, what's left, who paid, and what changes if a number changes. A bill can be added by photo; unsure details are marked for checking.
+- **It does:** records income, bills, spending, savings and loans. It shows where money goes, what's left, who paid, and what changes if a number changes. Adding a bill from a photo is not built.
 - **Private or shared:** each expense belongs to one person or to a shared set. Children see only what is shared with them, such as pocket money.
 - **Feeds planning:** income that depends on one person, regular bills, loans, accounts, and who knows how to pay them.
 
 ## Trackers
 
 - **People ask:** "Track my running", "Track when I water the plants", "Track the car's service".
-- **It does:** keeps whatever fields the tracker needs, shows streaks, totals and trends, and lets several people add to it.
+- **It does:** keeps whatever fields the tracker needs, shows totals and trends, and lets several people add to it. There are no streaks.
 - **Feeds planning:** only when a tracker records a duty or something owned.
 
 ## Reminders
@@ -53,7 +53,7 @@ The same records serve many screens. A bill entered once can appear in expenses,
 ## Groceries and lists
 
 - **People ask:** "Only a grocery list", "A packing list".
-- **It does:** keeps any list, shared with whoever needs it, with quantities and who added what. A meal plan can fill the grocery list.
+- **It does:** keeps any list, shared with whoever needs it, with quantities and who added what. A meal plan filling the grocery list is not built.
 
 ## Dreams
 
@@ -97,6 +97,15 @@ The same records serve many screens. A bill entered once can appear in expenses,
 - **People ask:** "Add my sister", "What's Grandpa's blood group?"
 - **It does:** keeps a card for each person with relationships, birthday, interests and whatever they choose to share, plus household facts such as the Wi-Fi name or the plumber's number.
 - **Feeds planning:** who is in the family and how they're related.
+
+## What is built, and what has not been tried
+
+Every entry above is a record kind or a tool under `server/records`, and a screen is made by the AI from the parts in that side of life. The sixteen family-life libraries name the cards each one may use.
+
+- The records, tools and permissions have tests in `tests/server`.
+- The libraries and their cards were opened in a browser at 390 px on 17 December 2026.
+- **Nothing above has been tried with the real AI since those libraries were built.** A screen for any of these has only been hand-written or made by an earlier build.
+- Adding a bill from a photo, meal plans filling a list, and streaks are not built.
 
 ## Lesson
 

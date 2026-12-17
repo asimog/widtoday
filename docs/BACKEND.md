@@ -110,7 +110,7 @@ There is one household agent. It has one identity, saved memory, and no process 
 5. Call the model with the right components, recipe and tools.
 6. If the model asks for a tool, check permission, run it, return the result, and call again. Stop after a set number of steps.
 7. Send lines to the browser as they arrive.
-8. Check the program. Autofix mends mistakes in the language once. If it still doesn't pass, ask the AI once more with the reasons. Then save it as a version.
+8. Check the program. On the everyday screen path, Autofix mends mistakes in the language once. If it still doesn't pass, ask the AI once more with the reasons. Then save it as a version. An experience gets its one rewrite without Autofix; the planner gets no rewrite yet.
 
 Each request starts from the saved screen and records, not from a replayed conversation.
 
@@ -153,7 +153,7 @@ Each request starts from the saved screen and records, not from a replayed conve
 - Members are never charged.
 - Thesys's free models allow about 100 calls a day and may use requests for training, so they are only for trying things out, never for a real family's data.
 
-Repair uses Thesys Autofix: $0.02 for each fix, nothing if the program was already fine.
+Repair uses Thesys Autofix. Its price is a setting, `REPAIR_PRICE`, and costs nothing if the program was already fine. Repair is wired into the everyday screen path only; experiences, stories and the private planner do not use it yet.
 
 Prices are settings. Before each request the most it could cost is held back, then replaced by the real cost. With no price or no spending limit set, the AI doesn't run. `AI_TEST_SPEND_LIMIT` covers every test on one computer, and its total is kept in `.data/ai-test-spend.json`.
 
@@ -286,6 +286,15 @@ Two settings choose the parts: `DATABASE_URL` (a folder path for PGlite, or a Po
 - Before each deployment, run the tests once against a real Postgres as well: set `TEST_DATABASE_URL` and run `npm run test:postgres`.
 
 Measured on the owner's computer on 16 December 2026: PGlite took under 2 seconds to create a database, 0.15 seconds to reopen it, and about a third of a millisecond for each read or write. Drizzle and text search both worked.
+
+## What has not been proven
+
+- No real-AI test has run since the catalogue, the sixteen family-life libraries and the planner were built. `npm test` passed 344 tests on 17 December 2026, before the last small lint fixes.
+- The repair service has only been tried with a stand-in. A real Autofix key is not set up.
+- Files in an S3 store were tried against a stand-in that doesn't check signatures. Try a real one before deploying.
+- Live updates have not been proven under real use.
+- Nothing has been tried on a real phone.
+- `npm audit` reports 16 issues, 5 of them high. They come from an old `esbuild` inside `drizzle-kit`, whose server is never started, and old text and address readers inside `spectacle`, which is no longer used by any screen.
 
 ## Deployment
 

@@ -19,7 +19,7 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - Five fixed pages: Home, Chat, Family, Explore, More. Home and Explore differ for each person. (16 Dec 2026, changed 17 Dec 2026)
 - People can customise their page and ask for any module or app. Parents can add modules to a child's page. (16 Dec 2026)
 - No push alerts. (16 Dec 2026)
-- The Will Planner has six parts. No drafted will, no local legal rules, no risk score. (15 Dec 2026)
+- The Will Planner has six parts. No drafted will, no local legal rules, no risk score. (15 Dec 2026; the six-part layout is replaced by one living picture, 17 Dec 2026)
 - How documents are shared after a death is not designed. (15 Dec 2026)
 - Scope is never cut or postponed without the owner's words. (15 and 16 Dec 2026)
 
@@ -78,6 +78,17 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - Components may be based on cult-ui, which is under the MIT licence.
 - Time isn't spent on mock-ups or made-up data.
 
+**Decided on 17 Dec 2026: components, checks and scope**
+
+- We provide components. The AI builds the cards and screens by combining them in OpenUI Lang. It never writes code and never defines a component. There is no ready-made card for each topic. (17 Dec 2026)
+- Screens and experiments stream straight from the AI. Nothing is run or judged before someone sees it. The language and safety checks, Autofix and the one rewrite all happen after the stream ends. (17 Dec 2026)
+- No tests with the real AI until all the app code is finished. (17 Dec 2026)
+- The Will Planner is never a form: no page of fields, no steps, no Save button, and never more than one box on the screen. (17 Dec 2026)
+- No speech, AI pictures or reading voice for now. (17 Dec 2026)
+- simulation-lab and hololab are rival entries; moi is under the Elastic License. Ideas may be taken from all three, never code. OpenUI's examples are MIT. (17 Dec 2026)
+- A saved screen stores values by position: never reorder or remove a prop, only add at the end. (17 Dec 2026)
+- Documentation comes first, and every doc describes the code as it is. (17 Dec 2026)
+
 ## Accepted as recommended, can still change
 
 The owner accepted these together. Treat them as the plan, and raise it if one turns out wrong.
@@ -88,11 +99,11 @@ The owner accepted these together. Treat them as the plan, and raise it if one t
 - Thesys for repair and web search. Models come from any OpenAI-compatible address, with our own prompt so no language features are lost
 - A strong model for creating and a fast one for small changes
 - The sample family is a separate deployment with its own data
-- Voice recordings kept and played as recorded; the browser's own voice reads aloud unless a service is turned on
+- Voice recordings kept and played as recorded; a reading voice was later deferred. (17 Dec 2026: no reading voice for now, so no read-aloud button)
 - Faces on top for private chats, with a page for each person
 - The "no chat" rule is about the AI; family members can message each other
 - A child can move but not remove a module a parent added
-- The AI arranges each home, with the Ask button always available
+- The AI arranges each home, with a way to ask always available. (The central Ask button is gone; Home has an ask bar, and Chat is its own page.)
 - A playable story's whole shape is planned first, then parts are written one step ahead of the reader
 - A story picks its own theme
 - 3D in science, worlds, characters, treasured objects and key story scenes
@@ -113,7 +124,9 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 
 - Chosen while building the chat, for the owner to confirm: in the household's chat and in groups WidToday answers only when asked with "@WidToday"; a shared app's chat is seen by everyone who may use the app; a shared app's chat shows someone new only what comes after they first could open it.
 
-- The space engine's positions cover 2026 only. Its data needs making again for 2027.
+- **Whether the ready-made topic cards are still offered to the AI.** They are offered now, after the pieces. The owner will decide once composed cards have been looked at.
+- **Whether the planner stays a page with a box under More, or becomes a chat for each of the two,** as `PLAN.md` describes. It is a page today.
+- **Whether stand-ins chosen in the planner stay private.** A stand-in is an acting decision and can already be marked "only me"; whether every stand-in should start that way is not decided.
 - Asking 'What if our rent changes?' added a slider to Emma's existing money module. Should a what-if question change something someone already has, or make a new one?
 - Which picture service and narration service to use. The code is ready for any with OpenAI-style requests. Neither has been tried with a real service.
 - Chosen while building on 17 Dec 2026, for the owner to confirm:

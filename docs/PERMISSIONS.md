@@ -64,7 +64,7 @@ The checks run in this order, and the first failure stops the request:
 
 The private planning tools must never show up for anyone but the Owner and OwnerDelegate. Check all of these:
 
-- navigation, search, suggestions, the Ask button and "Try asking…"
+- navigation, search, suggestions, the ask bar on Home and "Try asking…"
 - the feed, notifications, messages and group answers
 - shared modules, and any note about why a module was made
 - the list of features, the activity log, error messages and page addresses
@@ -97,7 +97,7 @@ The adult sees a card saying what the child wants to do and who it affects. They
 - No links to outside sites. Web searches use approved sites only.
 - No buying, publishing or contact with anyone outside the household.
 - No pressure: no streaks to lose, no ranking against siblings, no tricks to keep them on the screen.
-- Every screen has "Something feels wrong". One tap tells the Owner and OwnerDelegate, who can see who reported it; nobody else can.
+- Every page has "Something feels wrong" beside the page. One tap tells the Owner and OwnerDelegate, who can see who reported it; nobody else can.
 - If a child says something worrying, WidToday encourages them to talk to a trusted grown-up and offers to message one. It doesn't act as a counsellor.
 
 ### Modules a parent adds
@@ -141,6 +141,13 @@ The Owner and OwnerDelegate can see important actions: who joined, what was shar
 ## Owner handover
 
 The Owner can name someone in advance to take over running the household. The details aren't designed and aren't a focus. Never transfer ownership automatically, and never claim to have confirmed a death.
+
+## What has not been checked
+
+- The role checks, invitations, devices, children's mode and feature switches have tests in `tests/server` and were walked through in a browser on 16 and 17 December.
+- The planning page's "not found" for everyone else has a test, but **a browser check as a child, a grandparent and another adult has not been done in this build.** It is on the list.
+- No real-AI test has run since the current components were built.
+- Children's mode on a shared phone has not been tried on a real device.
 
 ## Lesson
 

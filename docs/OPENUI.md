@@ -20,7 +20,7 @@ Check the installed types before relying on any API. Agent Interface (`@openuide
 
 ## The language
 
-This is the whole of OpenUI Lang 1.0. Teach and use all of it. A screen that only lays things out wastes the language. The installed OpenUI skill, `.claude/skills/openui/references/openui-lang.md`, is the longer reference.
+This is the whole of OpenUI Lang 1.0. Teach and use all of it. A screen that only lays things out wastes the language. The installed OpenUI skill, `.agents/skills/openui/references/openui-lang.md`, is the longer reference. A copy also sits in `.claude/skills/openui`.
 
 Every example below was run through the real parser and Renderer, with test tools standing in for our server.
 
@@ -284,7 +284,9 @@ A screen can also fail quietly: if a tool isn't found, `Query` keeps showing its
 
 Give the parser the root name as well: `createParser(spec.schema, spec.root)`.
 
-If it fails: send it once to Thesys Autofix, with the same library, using the helper in `@openuidev/server`. It returns the whole program, not a patch, so join a change first and compare every untouched line afterwards. If it still fails, keep the last working version and tell the person.
+If it fails: the everyday screen path sends it once to Autofix, with the same library, through `server/platform/repair`. It returns the whole program, not a patch, so join a change first and compare every untouched line afterwards. The AI is then asked once more with the reasons. If it still fails, the last working version stays and the person is told.
+
+Autofix is not wired into experiences, stories or the private planner yet. Those keep their one rewrite, and the planner has no rewrite at all. The owner has approved adding it to all three; that work is not done.
 
 ## Changing a screen
 
@@ -325,3 +327,10 @@ Store the program and its on-screen values together with `buildMessage`, and rea
 - On 16 December 2026 the examples above, the two-line change, a failed save, and typed text surviving a change all passed with the installed 1.3.0 packages, in a simulated browser. They were written by hand, so this says nothing yet about how well an AI writes them.
 - Nested modules, shared lists that differ per person, adding, reordering and removing modules all worked with the real renderer, using hand-written programs.
 - A screen can have zero errors and still look wrong. Look at screens; don't only check for errors.
+
+## What has not been tried
+
+- Since the catalogue, the sixteen family-life libraries and the planner were built, nothing has been checked with the real AI. The last real-AI runs were before those were in place.
+- Streaming a change into an open screen has not been tried with the real AI.
+- The repair service has only been tried with a stand-in. A real Autofix key is not set up in this build.
+- The results above are from 16 and 17 December, with the components and prompts as they were then. They are kept because they say what to look for, not because they prove the present build.

@@ -2,7 +2,7 @@
 
 ## What the demo must prove
 
-Someone asks for something nobody planned, a real screen appears, it thinks and reacts, it stays, it's shared, and it quietly helps the family plan. No chat appears at any point.
+Someone asks for something nobody planned, a real screen appears inside the chat, it thinks and reacts, it stays, it's shared, and it quietly helps the family plan. Nobody reads a wall of text: each answer is the screen itself.
 
 ## Sample family
 
@@ -74,3 +74,10 @@ For the Application track of OpenUI's "Burn the Chat" buildathon, checked on bur
 - Judged on usefulness, how well the interface fits the task, and polish.
 
 Check the site again before submitting.
+
+## What is ready, and what is not
+
+- The sample family and its records are in `mock/`, and the view switcher works. The sample family's planned estate is there too.
+- The walkthrough above was written before the catalogue, the sixteen family-life libraries and the planner were finished. Its steps still describe what the product should show, not something that has been run.
+- **Nothing has been tried with the real AI since those were built**, so the demo itself has not been rehearsed end to end.
+- The video, the live deployment and a real phone are still to do. Entries close on 20 December 2026.

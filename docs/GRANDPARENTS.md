@@ -33,7 +33,7 @@ A simple "How are you today?" at a chosen time, answered with one tap, a voice n
 
 ## Family Connect
 
-Large faces and one tap to send a voice message, hear one, or see what the family is doing. Messages can be read aloud.
+Large faces and one tap to send a voice message, hear one, or see what the family is doing. There is no reading voice for now; a voice note plays in the person's own voice.
 
 ## Emergency contacts and important information
 
@@ -53,10 +53,18 @@ Gardening, cricket, old songs, crosswords, learning a language. Anything in Expl
 ## How it should feel
 
 - Large text, strong contrast and few choices at a time.
-- Anything on screen can be read aloud. Buttons and pictures do most of the work, so little typing is needed.
+- "Bigger words and buttons" is a choice on More, and is remembered. Buttons and pictures do most of the work, so little typing is needed.
+- There is no reading voice for now.
 - It supports independence. It never talks down to anyone, and it never reports on someone without their knowledge.
 - "Make everything easier to read" works on any page.
 
 ## What this tells the private planning tools
 
 Who relies on whom, for what, and how often: medicine collection, rides to appointments, daily calls. The planning tools use the duty, such as "Raj collects the medicine every month". They don't show health details unless the person chose to share them.
+
+## What has been looked at, and what has not
+
+- The medicines, check-ins, appointments, routines and emergency records have tests in `tests/server`.
+- The care cards and the large-text parts were opened in a browser at 390 px, with the rest of the catalogue, on 17 December 2026.
+- **Nothing here has been tried with the real AI since those cards were built**, and nothing has been tried on a real phone.
+- The reading voice was deferred, so nothing offers to read a page aloud.

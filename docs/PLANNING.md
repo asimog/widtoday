@@ -6,102 +6,81 @@ Only the **Owner** and the **OwnerDelegate**. Nobody else can open these tools o
 
 Hiding the button is not enough. The tools must not be revealed through the feed, search, notifications, suggestions, shared modules, activity, error messages or the AI's answers to anyone else.
 
+The planning page checks the person's role before it renders anything. Everyone else gets the same page as an address that was never here. The More page leaves the row out entirely rather than showing a refusal, and the feature is marked `private` in `config/features.ts` with the words that must never reach anyone else.
+
 The Owner can give and take away the OwnerDelegate's access at any time.
 
 ## What it's for
 
 Two people, or one, looking honestly at their family's situation and deciding what to sort out. It is calm and practical. It isn't a prediction, a score or a simulation of dying.
 
-## What feeds it
+## What is built
 
-The tools fill themselves from everyday life, so nobody completes a long form.
+The planner is one page at `/more/planning`, with one living picture and one box. It is not a form: there is no page of fields, no steps, no Save button, no "required" and no percentage done. Nothing has to be finished, and closing it at any moment loses nothing.
 
-| Everyday records | What they tell the planner |
+| Part | What it is |
 |---|---|
-| Finances and expenses | Income that depends on one person, bills, loans, accounts |
-| Dependents and care | Who needs whom, and who could step in |
-| Tasks, chores and reminders | Duties only one person does |
-| Documents | What exists, where, and who can find it |
-| Belongings and treasured objects | What matters and who it came from |
-| Dreams, projects and careers | What someone would want finished or supported |
-| Milestones and education | What's coming for the children |
-| Memories and wishes | What someone wants said or kept |
+| The page | `app/(rooms)/more/planning/PlanScreen.tsx`. Only this file may import from `components/plan`; a test holds that |
+| The private library | `components/plan/library.tsx`. `PlanHome` is always the root. No other library names anything in it |
+| The picture | `components/plan/picture.tsx`: the thing in the middle, what is joined to it around it, and plain words on the line |
+| The box | One text box at the bottom. What is typed is sent to be understood and is not kept here or on the server |
+| Shapes | `shared/planning.ts` |
+| Calculations | `server/engines/plan.ts` |
+| Records and feeds | `server/records/planning` |
+| What is said | `agent/plan.ts` through `/api/plan` |
 
-It uses only what the Owner and OwnerDelegate may already see. If another person's private record would be needed, the planner shows a gap, not the record.
+There are seven ways to look, in the row above the picture: **The picture**, **What if**, **Who gets what**, **Who acts**, **Papers**, **Wishes** and **One page**. They are views of the same records, not six separate parts. Pressing anything in the picture moves it to the middle.
 
-Every fact shows where it came from: **recorded**, **inferred** or **unknown**. An inferred fact looks different and can be confirmed or corrected. Nothing is ever made up to fill a gap.
+### The three ways to decide something
 
-## It also helps everyday life
+None of them is filling something in.
 
-When a gap could be closed by a normal everyday module, the planner offers one. If nobody else knows how the school fees are paid, it can offer a shared school fees tracker. The module looks completely ordinary to everyone else and never says why it was made.
-
-## Will Planner
-
-**The owner is designing the Will Planner separately.** Keep its records, its privacy and its connections working, but don't design or build its screens or the EstatePlan summary until that design arrives. What follows is what is already decided.
-
-The first time it opens, it already shows the family, what they have, what's been decided and what's missing. It offers one useful thing to do next. There is no form, no questionnaire and no fixed order.
-
-It has six parts. Each is its own place, and they share the same records.
-
-| Part | The question it answers |
+| Way | What happens |
 |---|---|
-| **Keepsake** | Who should receive this? |
-| **RoleCall** | Who will act as executor or guardian, and have they agreed? |
-| **PaperTrail** | Where is each important document, and who knows? |
-| **EstateMap** | How do people, belongings, duties and decisions connect? |
-| **EstatePlan** | What does the whole plan look like in one summary? |
-| **Wish** | What do I want said, done or remembered, in my own words? |
+| **Join them** | Drag one thing onto another, or press one and then the other. A line appears: *the watch passes to Aarav*. It is kept at once, with Undo |
+| **Say it** | Type in the box. WidToday draws what it understood as dotted lines. A line is kept only when the person presses it; pushing it away keeps it away |
+| **Answer one thing** | The picture offers one question, such as "If Raj can't, who could look after Aarav?", with the family's faces. Press a face, or "not now" |
 
-- A decision made in one part shows up in the others straight away.
-- If two facts disagree, both are shown as disputed. Neither silently wins.
-- If a nominated person isn't in the household, the Owner records their answer. The app doesn't contact them.
+Details never need typing when they are known. Picking a paper or a reviewer uses what Documents and Contacts already hold. Wishes are the person's own words and are never reworded.
 
-### How settled something is
+### "What if I died today?"
 
-| Level | Shown as |
-|---|---|
-| 1. A hope | Wish |
-| 2. A stated intention | Intention |
-| 3. Structured facts | Planning information |
-| 4. A signed document exists, with its date and place | Recorded — not checked |
-| 5. A professional reviewed it, with name and date | Reviewed by [name], [date] — recorded by the member |
+This is the same picture with one thing changed. A person is picked from faces, then **away for a while**, **unable to act** or **no longer here**. Nothing happens until it is pressed. The picture redraws, lines that depend on that person fade or move to a stand-in, and anything with nobody is left open in a calm colour.
 
-Only a person can move something up a level. Moving it down is allowed and remembered. The AI never works out a level from a document.
+A slider moves along **Tomorrow**, **This week**, **This month** and **Later**. What is open can be settled there and then, in any of the three ways. **Before and after** shows what is solved, what is left and what is new. A Run is not saved unless the person presses **Keep this one**; it is then dated. The whole thing can be stopped and thrown away.
 
-## What if I died today?
+It follows what is written down. It isn't a prediction, and it never acts out a death.
 
-This helps the couple see what their family would need if one of them couldn't be there.
+### What sits underneath
 
-1. **Choose a person and a situation:** away for a while, unable to act for some time, or died. A clear notice says it uses recorded facts and isn't a prediction.
-2. **Start it.** Nothing runs until someone chooses to. It can be stopped and thrown away.
-3. **See what depends on them:** people, bills, duties, accounts, documents and decisions, shown as a map that can be explored.
-4. **See the gaps:** what would be left without anyone, what nobody else could reach, and what isn't decided.
-5. **Fix one.** Each gap opens the right place: a missing guardian opens RoleCall, an unplaced document opens PaperTrail, an unassigned heirloom opens Keepsake, unspoken words open Wish.
-6. **Look again** and compare before and after: what's solved, what's left, what changed.
+- Three kinds of decision: **Passing**, **Acting** and **Wish**, with typed conditions. One decision can cover many things, including everything not otherwise given
+- Everything else is read from its own record and never copied
+- The five levels of how settled something is. Only a person can move one up; moving it down is allowed and remembered
+- Kept from the earlier code: encrypted records, showing disagreements, a loop finder, comparing two looks, and "not found" for everyone else
+- For *unable to act*, income always stops. The planner says who decided that the person is unable; the app never decides it
+- The AI words things and turns sentences into dotted lines. Code does every calculation
 
-It answers questions such as:
+### The one-page summary
 
-- Who would take Aarav to school tomorrow?
-- Which bills would stop being paid, and when?
-- Could the family live on one income, and for how long?
-- Which accounts and documents could nobody reach?
-- What would happen to photos and online accounts?
-- What have we never decided?
+**One page** is built: people, who acts, who gets what, papers, accounts and cover, wishes, and what only one person can see. The person chooses what goes on it. It prints from the browser. It always says **"Planning information — not a will, and not legal advice."**
 
-The map must show the difference between "depends on" and "is done by". Two people who rely on each other are shown as a loop, not followed forever.
+## What is not built or not proven
 
-The same facts always give the same answer. The calculation is done by our code, never by the AI.
+- **A real AI has not been tried.** The planner was pressed through with a made-up AI answer. The repair service is not wired into it yet, so a broken answer is shown as far as it can be and no rewrite is asked for
+- **Dragging has not been retested** since the drop-finding code in `components/plan/picture.tsx` changed. The last browser check was before that change
+- **The printed page has not been printed**, and the page has not been looked at on desktop or as the OwnerDelegate in this build
+- **What the two write about their plans in an ordinary chat is still saved as plain text.** That path is the normal chat, not the planner page. It needs a decision before it changes
+- **Nobody else has been checked in a browser** against the planner's files and addresses in this build. The role check and the hidden row exist; the browser proof is still to do
+- The sample family's planned estate is in `mock/`; the app works without it
 
 ## Legal rules
 
-- The EstatePlan always shows this label, and it can't be dismissed: **"Planning information — not a will, and not legal advice."**
+- The summary always shows its label, and it can't be dismissed: **"Planning information — not a will, and not legal advice."**
 - WidToday never writes a will or any document to sign.
 - It never says something is legally valid, binding or enough without a lawyer.
 - It gives no country-specific legal rules and doesn't answer "Is my will valid?". It offers to note the question for a professional.
 - It never shows a risk score, a chance of death, a readiness percentage, or a ranking of family members.
 - It never names itself as executor, trustee or beneficiary.
-
-The summary will be exportable to take to a professional; its contents and format are part of the separate design. The Owner or OwnerDelegate chooses what goes in it.
 
 ## Sharing documents after a death
 
@@ -109,7 +88,7 @@ How documents would reach others after a death is not designed. Nothing in the a
 
 ## Tone
 
-Plain, warm and unhurried. One thing at a time. No dark imagery, countdowns or alarm colours. It's always possible to stop and come back.
+Plain, warm and unhurried. One thing at a time. No dark imagery, countdowns or alarm colours.
 
 ## Lesson
 

@@ -24,7 +24,7 @@ The AI makes and runs interfaces instead of making people do everything by chatt
 
 ## What comes back
 
-- A new screen streams into the chat as it is written. A child's is checked line by line before it appears.
+- A new screen streams into the chat as it is written. The language and safety checks, the one repair and the one rewrite all happen after the stream ends. Nothing is saved until it passes.
 - "Add 500 for milk" does it, then shows the screen it changed. Nothing is made.
 - A screen that appears twice in a chat is live only the last time. The earlier one is a short line.
 - Choosing between two meanings, asking a grown-up, and anything that went wrong are cards with buttons.
@@ -34,7 +34,7 @@ The AI makes and runs interfaces instead of making people do everything by chatt
 
 The knowledge, responsibilities, decisions, plans and memories that let a home keep running are ordinary records: who does what and who can step in, how things are done, what was decided and why, where papers are, who to call, what is planned.
 
-- Anyone can press a message and keep it as a decision, a thing to know, or a memory. The AI doesn't read along to collect things.
+- In a chat between people, anyone can press a message and keep it as a decision, a thing to know, or a memory. The AI doesn't read along to collect things.
 - **What our home knows**, on the Family page, shows it all to each person as far as they may see it, and says what only one person knows or can do.
 - Something kept from the household's chat is shared with the household. From a private chat it stays private.
 
@@ -44,7 +44,7 @@ Everything starts private to the person who made it. **Made here** lists what so
 
 ## One layout
 
-There is a toolbar and one page, never three panes. On a phone the toolbar is along the bottom; on a wide screen it is down the side, with the chats in it, and can be hidden. "Fill the page" opens one thing alone, with a way back.
+There is a toolbar and one page, never three panes. On a phone the toolbar is along the bottom; on a wide screen it is down the side, with the chats in it, and can be hidden. A screen fills the chat; its own address, `/open/<id>`, opens it alone with a way back.
 
 ## How Agent Interface is used
 
