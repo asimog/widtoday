@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createParser } from "@openuidev/lang-core";
 import { recipes, EXAMPLE_LIST, EXAMPLE_TRACKER } from "@/agent/recipes";
 import { applyEdit, programIn } from "@/agent/edit";
 import { checksFor, gather } from "@/agent/context";
 import { createList } from "@/server/records/lists";
 import { addEntry, createTracker, entriesOfTracker } from "@/server/records/trackers";
 import { addToHome, myHome, openModule, saveModuleChange, saveNewModule } from "@/server/programs";
-import { checkModule, type CheckWith } from "@/server/programs/check";
+import { checkModule, librarySpec, type CheckWith } from "@/server/programs/check";
 import { startOf } from "@/shared/days";
 import { freshHome, type TestHome } from "./home";
 
@@ -59,6 +60,60 @@ describe("checking a program", () => {
       recipes[2]!.program.replaceAll(EXAMPLE_TRACKER, tracker).replace("pages: $pages", "chapters: $pages"), "unknown-field"],
   ])("refuses %s", async (_, source, code) => {
     expect(await codes(source())).toContain(code);
+  });
+});
+
+describe("pieces, Cards and nesting", () => {
+  const pieces = `root = Panel("A bill", [bill])
+bill = Card([head, facts, cover, amount, stats], null, null, "normal", "money")
+head = Heading("Electricity", "Due on the 4th", "home")
+facts = Facts(["Paid by", "Account"], ["Sam", "Household"], null)
+cover = Cover("Sam", null, "pays it", "could step in")
+amount = Amount(4200, "This month", "bad")
+stats = Row([Stat("Done", 2), Stat("Left", 3)])`;
+
+  it("lets a Card hold pieces, a Row and a Stack", async () => {
+    expect(await codes(pieces)).toEqual([]);
+    expect(await codes(pieces.replace("stats = Row([Stat(\"Done\", 2), Stat(\"Left\", 3)])", "stats = Stack([Stat(\"Done\", 2), Stat(\"Left\", 3)])"))).toEqual([]);
+  });
+
+  it("refuses a Card inside another Card, straight or through a Row", async () => {
+    const inside = (between: string) => `root = Panel("One", [outer])
+outer = Card([${between}])
+${between === "inner" ? "inner = Card([head])" : "row = Row([inner])\ninner = Card([head])"}
+head = Heading("A", null, "info")`;
+    expect(await codes(inside("inner"))).not.toEqual([]);
+    expect(await codes(inside("row"))).toContain("card-in-card");
+  });
+
+  it("keeps a Row to four things", async () => {
+    const five = `root = Panel("Many", [row])
+row = Row([one, two, three, four, five])
+one = Stat("One", 1)
+two = Stat("Two", 2)
+three = Stat("Three", 3)
+four = Stat("Four", 4)
+five = Stat("Five", 5)`;
+    expect(await codes(five)).toContain("wrong-value");
+  });
+
+  it("still passes screens made with the old ready-made cards", async () => {
+    const old = `root = Panel("A home", [bill, duty, keep, account])
+bill = BillCard("Rent", 22000, "1st", "Sam", null)
+duty = DutyCard("School run", null, "Aarav", "Sam", "Weekdays", null)
+keep = KeepsakeCard("The watch", "It still runs.", "Grandpa")
+account = AccountCard("Bank", "Current", null, null, null)`;
+    expect(await codes(old)).toEqual([]);
+  });
+
+  it("draws while it is still arriving, after any line", () => {
+    const parser = createParser(librarySpec.schema!, librarySpec.root!);
+    const lines = pieces.split("\n");
+    for (let upTo = 1; upTo <= lines.length; upTo++) {
+      expect(() => parser.parse(lines.slice(0, upTo).join("\n"))).not.toThrow();
+      // And half way through the line that is arriving.
+      expect(() => parser.parse(`${lines.slice(0, upTo).join("\n").slice(0, -1)}`)).not.toThrow();
+    }
   });
 });
 

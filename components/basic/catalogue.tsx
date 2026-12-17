@@ -7,9 +7,10 @@ import {
 } from "lucide-react";
 import { z } from "zod/v4";
 import { Doing } from "@/components/doing";
-import { keyed, listOf, shown, usePress } from "@/components/kit";
-import { Card, Cover, isFile, money, namesIn, Picture, who } from "./card";
+import { listOf, shown, usePress } from "@/components/kit";
+import { Card, isFile, money, namesIn, Picture, who } from "./card";
 import { DayPicker } from "./days";
+import { CoverView as Cover } from "./pieces";
 import { Face } from "./face";
 import { Player } from "./player";
 
@@ -110,7 +111,7 @@ export const DutyCard = defineComponent({
   props: z.object({ what: text, for_whom: some, done_by: some, stand_in: some, how_often: some, next: some, tone, action: act, label: some.describe("what the button says") }),
   component: ({ props }) => (
     <Card kind="duty" title={props.what} icon={HandHeart} tone={props.tone} badge={props.next} under={[shown(props.for_whom) && `For ${shown(props.for_whom)}`, shown(props.how_often)].filter(Boolean).join(" · ")} action={props.action} doing={shown(props.label) || "Change"}>
-      <Cover first={props.done_by} does="does this" second={props.stand_in} could="can step in" />
+      <Cover by={shown(props.done_by)} stand_in={shown(props.stand_in)} doing="does this" instead="can step in" />
     </Card>
   ),
 });
@@ -125,7 +126,7 @@ export const StandIn = defineComponent({
     return <Card kind="standin" title={`Who can step in for ${shown(props.duty)}?`} icon={Users}><Faces label="Who can step in" people={listOf(props.people).map(shown)} value={shown(field.value)} set={field.setValue} />{props.action && <button type="button" className="wt-button" disabled={!field.value} aria-busy={busy} onClick={() => void press()}>Keep it</button>}</Card>;
   },
 });
-export const HandoffCard = defineComponent({ name: "HandoffCard", description: "One handover: who takes whom or what, and when.", props: z.object({ who: text, what: text, when: text, backup: some, action: act }), component: ({ props }) => <Card kind="handoff" title={props.what} icon={CarFront} badge={props.when} action={props.action} doing="Change"><Cover first={props.who} does="goes" second={props.backup} could="if not" /></Card> });
+export const HandoffCard = defineComponent({ name: "HandoffCard", description: "One handover: who takes whom or what, and when.", props: z.object({ who: text, what: text, when: text, backup: some, action: act }), component: ({ props }) => <Card kind="handoff" title={props.what} icon={CarFront} badge={props.when} action={props.action} doing="Change"><Cover by={shown(props.who)} stand_in={shown(props.backup)} doing="goes" instead="if not" /></Card> });
 export const Week = defineComponent({
   name: "Week", description: "Seven days beside each other. `days` and `what` go together, and `who` too when it is a rota. Bind `selected` to a $variable to let someone press a day.",
   props: z.object({ days: z.array(z.string()), what: z.array(z.string()), who: names, selected: reactive(z.string().optional()) }),
@@ -160,7 +161,7 @@ export const ContactCard = defineComponent({
 });
 export const MoneyRow = defineComponent({ name: "MoneyRow", description: "One amount in a list. Write it with @Money.", props: z.object({ name: text, amount, kind: some, by: some }), component: ({ props }) => <p className="wt-money-row">{shown(props.by) && <Face name={shown(props.by)} />}<span><b>{shown(props.name)}</b>{shown(props.kind) && <small>{shown(props.kind)}</small>}</span><strong>{money(props.amount)}</strong></p> });
 export const IncomeCard = defineComponent({ name: "IncomeCard", description: "Money that comes in, and through whom.", props: z.object({ name: text, by: text, amount, how_sure: some, action: act }), component: ({ props }) => <Card kind="income" title={props.name} person={props.by} icon={Banknote} amount={money(props.amount)} badge={props.how_sure} tone="good" action={props.action} /> });
-export const BillCard = defineComponent({ name: "BillCard", description: "A regular bill, who pays it and who could.", props: z.object({ name: text, amount, next: some, paid_by: some, stand_in: some, tone, action: act }), component: ({ props }) => <Card kind="bill" title={props.name} icon={ReceiptText} amount={money(props.amount)} badge={props.next} tone={props.tone} action={props.action}><Cover first={props.paid_by} does="pays it" second={props.stand_in} could="could step in" /></Card> });
+export const BillCard = defineComponent({ name: "BillCard", description: "A regular bill, who pays it and who could.", props: z.object({ name: text, amount, next: some, paid_by: some, stand_in: some, tone, action: act }), component: ({ props }) => <Card kind="bill" title={props.name} icon={ReceiptText} amount={money(props.amount)} badge={props.next} tone={props.tone} action={props.action}><Cover by={shown(props.paid_by)} stand_in={shown(props.stand_in)} doing="pays it" instead="could step in" /></Card> });
 export const DebtCard = defineComponent({ name: "DebtCard", description: "A loan or something owed.", props: z.object({ name: text, amount, rate: some, each_month: amount.optional(), paid_by: some, action: act }), component: ({ props }) => <Card kind="debt" title={props.name} icon={CreditCard} amount={money(props.amount)} lines={[["Interest", props.rate], ["Each month", money(props.each_month)], ["Paid by", who(props.paid_by)]]} action={props.action} /> });
 export const SavingsCard = defineComponent({ name: "SavingsCard", description: "Money put away.", props: z.object({ name: text, amount, who_knows: names, action: act }), component: ({ props }) => <Card kind="savings" title={props.name} icon={PiggyBank} amount={money(props.amount)} lines={[["Who knows", who(props.who_knows)]]} action={props.action} /> });
 export const AccountCard = defineComponent({ name: "AccountCard", description: "A bank, cloud or other account: whose it is and who can reach it. Never a password.", props: z.object({ name: text, type: some, holders: names, where: some.describe("where the way in is kept"), who_knows: names, action: act }), component: ({ props }) => <Card kind="account" title={props.name} icon={Landmark} badge={props.type} lines={[["In the name of", who(props.holders)], ["The way in is kept", props.where], ["Who can reach it", who(props.who_knows)]]} action={props.action} /> });
@@ -236,13 +237,8 @@ export const SkillCard = defineComponent({ name: "SkillCard", description: "Some
 export const BorrowCard = defineComponent({ name: "BorrowCard", description: "Something lent or borrowed.", props: z.object({ what: text, who_has: text, from: some, back_by: some, tone, action: act }), component: ({ props }) => <Card kind="borrow" title={props.what} person={props.who_has} badge={props.back_by} tone={props.tone} note={`${shown(props.who_has)} has it${shown(props.from) ? `, from ${shown(props.from)}` : ""}.`} action={props.action} doing="It's back" /> });
 export const GiftCard = defineComponent({ name: "GiftCard", description: "An idea for a present. Only for a screen the person it is for can't see.", props: z.object({ idea: text, for_whom: text, when: some, cost: amount.optional(), got_by: some, action: act }), component: ({ props }) => <Card kind="gift" title={props.idea} person={props.for_whom} badge={props.when} amount={money(props.cost)} note={shown(props.got_by) ? `${shown(props.got_by)} is getting it.` : `For ${shown(props.for_whom)}. Nobody has it yet.`} action={props.action} doing="I'll get it" /> });
 
-const holds = (each: readonly { ref: unknown }[]) => z.union(each.map((one) => one.ref) as never) as z.ZodType;
 export const catalogueCore = [Divider, Badge, Empty, Photo, Sparkline, DatePicker] as const;
 export const catalogueFamily = [PersonCard, Relation, MemoryCard, RecipeCard, TraditionCard, KeepsakeCard, VoteCard, ShareCard, AudienceBadge, NewFrom, ApprovalCard, Pending, LetterCard, SkillCard, BorrowCard, GiftCard] as const;
 export const catalogueEveryday = [DutyCard, StandIn, HandoffCard, Week, HomeSystemCard, PaperCard, WhoKnows, KeyCard, ContactCard, MoneyRow, IncomeCard, BillCard, DebtCard, SavingsCard, AccountCard, SubscriptionCard, PolicyCard, PensionCard, ServiceCard, PetCard, GoalCard] as const;
 export const catalogueSenior = [BigText, BigChoice, FaceRow, OneTap, VoiceNote, MedicineCard, AppointmentCard, CheckInCard, EmergencyCard, RoutineCard, PromptCard, ChapterCard, PhotoStory] as const;
 export const catalogue = [...catalogueCore, ...catalogueFamily, ...catalogueEveryday, ...catalogueSenior] as const;
-
-/** Things under each other, closer together than in a Section. Made from whatever a screen may hold. */
-export const stackOf = (leaves: readonly { ref: unknown }[]) =>
-  defineComponent({ name: "Stack", description: "Things under each other that belong together, with little space between them.", props: z.object({ children: z.array(holds(leaves)) }), component: ({ props, renderNode }) => <div className="wt-stack">{keyed(props.children, renderNode)}</div> });

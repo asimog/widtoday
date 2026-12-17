@@ -112,6 +112,30 @@ needed = @Ceil($price / $monthly)
 months = Stat("Months to save " + @Money($price), needed, needed > 12 ? "bad" : "good")
 warning = needed > 12 && $monthly < 2000 ? Text("Saving a little more each month makes a big difference.") : null`,
   },
+  {
+    name: "One card built from pieces, which opens when pressed",
+    request: "A card for the electricity bill",
+    feature: null,
+    program: `root = Panel("A bill", [bill])
+bill = Card([head, facts, cover, amount], @ToAssistant("Who could pay this if Sam is away?"), null, "normal", "money", "Electricity bill")
+head = Heading("Electricity", "Due on the 4th", "home")
+facts = Facts(["Paid by", "Account"], ["Sam", "Household"], null)
+cover = Cover("Sam", null, "pays it", "could step in")
+amount = Amount(@Money(4200), "This month", "bad")`,
+  },
+  {
+    name: "Two cards under each other, each with a different focus",
+    request: "This week at home",
+    feature: null,
+    program: `root = Panel("This week", [two])
+two = Stack([care, money])
+care = Card([careHead, careRow], null, null, "normal", "care")
+careHead = Heading("Care", "Who could step in", "care")
+careRow = Row([Stat("Done", 3), Stat("Left", 1)])
+money = Card([moneyHead, moneyAmount], null, null, "normal", "money")
+moneyHead = Heading("Money", "This month", "money")
+moneyAmount = Amount(@Money(26000), "Left over", "good", "large")`,
+  },
 ];
 
 export function examplesFor(features: Set<string>) {

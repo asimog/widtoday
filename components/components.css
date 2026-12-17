@@ -8,6 +8,7 @@
 :is(.wt-panel, .wt-section-in) > * { grid-column: 1 / -1; }
 :is(.wt-panel, .wt-section-in) > .wt-field:has(> input:not([type="range"])):has(+ .wt-button):not(.wt-field + .wt-field) { grid-column: 1; }
 :is(.wt-panel, .wt-section-in) > .wt-field:has(> input:not([type="range"])):not(.wt-field + .wt-field) + .wt-button { grid-column: 2; align-self: end; min-inline-size: 0; }
+.wt-panel, .wt-section-in, .wt-stack, .wt-row, .wt-card { container-type: inline-size; }
 .wt-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; min-width: 0; }
 .wt-panel h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
 .wt-text { margin: 0; overflow-wrap: anywhere; }
@@ -272,6 +273,60 @@
 .wt-card:is([data-kind="bill"], [data-kind="debt"], [data-kind="subscription"], [data-kind="account"], [data-kind="pension"]) { --sign: #0b7285; }
 .wt-card[data-kind="emergency"] { --sign: var(--problem); box-shadow: inset 0 0 0 2px var(--problem); }
 .wt-card[data-kind="emergency"] > .wt-button { --action: var(--problem); justify-self: stretch; min-block-size: 3.25rem; font-size: 1.125rem; }
+
+/* One card made from pieces. Its spacing belongs to the card, so a piece never carries an outer margin. */
+.wt-piece-card { --sign: var(--action); }
+.wt-piece-card[data-accent="money"] { --sign: #0b7285; }
+.wt-piece-card[data-accent="care"] { --sign: var(--done); }
+.wt-piece-card[data-accent="family"] { --sign: #b8306a; }
+.wt-piece-card[data-accent="story"] { --sign: var(--private); }
+.wt-piece-card[data-accent="urgent"] { --sign: var(--problem); }
+.wt-piece-card[data-tone="good"] { --sign: var(--done); }
+.wt-piece-card[data-tone="bad"] { --sign: var(--problem); }
+.wt-piece-card[data-opens] { cursor: pointer; }
+.wt-piece-card > .wt-card-in { position: relative; z-index: 1; display: grid; gap: 0.75rem; min-inline-size: 0; pointer-events: none; }
+.wt-piece-card > .wt-card-in :is(a, button, input, select, textarea, label, summary, audio, video, canvas, iframe, [role="button"], [role="slider"], [role="tab"], [contenteditable]) { pointer-events: auto; }
+.wt-card-open { position: absolute; inset: 0; z-index: 0; inline-size: 100%; block-size: 100%; margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.wt-card-open:focus-visible { outline: none; }
+.wt-piece-card:has(.wt-card-open:focus-visible) { outline: 3px solid var(--private); outline-offset: 2px; }
+.wt-piece-card[data-opens]::after { content: ""; position: absolute; inset-block-start: 1.25rem; inset-inline-end: 1rem; inline-size: 0.5rem; block-size: 0.5rem; border: solid var(--sign); border-width: 2px 2px 0 0; rotate: 45deg; opacity: 0.75; }
+.wt-piece-card[data-opens]:hover { background: color-mix(in srgb, var(--sign) 12%, #fff); }
+.wt-piece-card[data-opens]:active { scale: 0.99; }
+.wt-piece-card > .wt-button { justify-self: start; }
+.wt-heading { display: flex; align-items: center; gap: 0.75rem; min-block-size: 2.75rem; }
+.wt-heading > i { flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 0.875rem; background: color-mix(in srgb, var(--sign) 15%, #fff); color: var(--sign); }
+.wt-heading > i svg { inline-size: 1.375rem; block-size: 1.375rem; }
+.wt-heading > .wt-face { --face: 2.75rem; }
+.wt-heading > div { flex: 1; min-inline-size: 0; display: grid; justify-items: start; gap: 0.1875rem; }
+.wt-heading strong { font-size: 1.0625rem; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+.wt-heading small { color: var(--quiet); font-size: 0.9375rem; line-height: 1.35; }
+.wt-heading[data-tone="good"] strong { color: var(--done); }
+.wt-heading[data-tone="bad"] strong { color: var(--problem); }
+.wt-facts-list { display: grid; gap: 0.375rem; margin: 0; padding-block-start: 0.625rem; border-block-start: 1px solid color-mix(in srgb, var(--sign) 16%, #fff); }
+.wt-facts-list > div { display: grid; grid-template-columns: minmax(6rem, 2fr) minmax(0, 3fr); gap: 0 0.75rem; align-items: baseline; }
+.wt-facts-list > div[data-people] { align-items: center; }
+.wt-facts-list dt { color: var(--quiet); font-size: 0.9375rem; }
+.wt-facts-list dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; text-align: end; }
+.wt-facts-list .wt-who { justify-content: flex-end; }
+.wt-facts-list[data-tone="good"] dd { color: var(--done); }
+.wt-facts-list[data-tone="bad"] dd { color: var(--problem); }
+.wt-cover-pair { margin: 0; }
+.wt-cover-pair > span[aria-hidden] { color: var(--edge); font-weight: 700; }
+.wt-amount-piece { display: grid; gap: 0.125rem; margin: 0; }
+.wt-amount-piece b { font-size: 1.5rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wt-amount-piece[data-size="large"] b { font-size: clamp(1.75rem, 1.4rem + 2cqi, 2.5rem); }
+.wt-amount-piece small { color: var(--quiet); font-size: 0.9375rem; }
+.wt-amount-piece[data-tone="good"] b { color: var(--done); }
+.wt-amount-piece[data-tone="bad"] b { color: var(--problem); }
+@container (min-width: 26rem) { .wt-amount-piece[data-size="large"] { justify-items: start; } }
+/* On a phone, labels go above their values and cards in a Row go under each other. */
+@container (max-width: 26rem) {
+  .wt-facts-list > div { grid-template-columns: 1fr; gap: 0 0.25rem; }
+  .wt-facts-list dd, .wt-facts-list .wt-who { justify-content: flex-start; text-align: start; }
+}
+@container (max-width: 28rem) {
+  .wt-row:has(> .wt-piece-card) { grid-template-columns: 1fr; }
+}
 /* Someone's own words are the card, so they are larger than anything about them. */
 .wt-card:is([data-kind="memory"], [data-kind="chapter"], [data-kind="keepsake"], [data-kind="recipe"]) > p { font-size: 1.125rem; line-height: 1.6; text-wrap: pretty; }
 .wt-card[data-kind="letter"] { --sign: #8a3f6b; padding: 1.125rem 1.25rem 1.25rem; border-radius: 0.5rem 0.5rem 1.25rem 1.25rem; background: repeating-linear-gradient(transparent 0 2rem, rgb(138 63 107 / 13%) 2rem calc(2rem + 1px)) 0 4.5rem / 100% calc(100% - 5rem) no-repeat, #fffaf0; box-shadow: inset 0 4px 0 var(--sign), inset 0 0 0 1px rgb(138 63 107 / 16%); }
@@ -389,7 +444,7 @@
 @container (min-width: 44rem) {
   :is(.wt-panel, .wt-section-in, .wt-stack) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :is(.wt-panel, .wt-section-in, .wt-stack) > * { grid-column: 1 / -1; }
-  :is(.wt-panel, .wt-section-in, .wt-stack) > .wt-card:is(.wt-card + .wt-card, :has(+ .wt-card)) { grid-column: span 1; }
+  :is(.wt-panel, .wt-section-in, .wt-stack) > .wt-card:not(.wt-piece-card):is(.wt-card + .wt-card, :has(+ .wt-card)) { grid-column: span 1; }
   :is(.wt-panel, .wt-section-in) > .wt-button { justify-self: start; min-inline-size: 12rem; }
   .wt-card:only-child > img { aspect-ratio: 21 / 9; }
   .wt-field { max-inline-size: 32rem; }
@@ -397,6 +452,8 @@
   .wt-week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; }
   .wt-week > li { grid-template-columns: 1fr; align-content: start; border: 0 !important; border-radius: 0.875rem; background: var(--soft); }
 }
+/* A general Card takes its own line. Put two beside each other in a Row. */
+:is(.wt-panel, .wt-section-in, .wt-stack) > .wt-piece-card { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .wt-button, .wt-big-choice, .wt-card, .wt-options button { transition: none; } }
 
 /* A side of family life: the same parts, in a place of its own. */

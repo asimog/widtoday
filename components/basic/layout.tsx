@@ -7,6 +7,7 @@ import { z } from "zod/v4";
 import { keyed, listOf, piecesOf, shown, usePress } from "@/components/kit";
 import { DirectionAwareTabs } from "@/vendor/cult-ui/direction-aware-tabs";
 import { Face } from "./face";
+import { cardOf } from "./pieces";
 
 /*
  * Parts that arrange other parts, and a few more things to look at and press. Saved screens store
@@ -193,16 +194,32 @@ export const moreParts = [Callout, PhotoCard, People, Switch, Rating, Steps, Cou
 /** Sections inside a tab are a step down, so their headings are too. */
 const Depth = createContext(3);
 
-/** The parts that hold others. What they may hold is decided once, from everything that isn't one of these. */
+/**
+ * The parts that hold others. What each may hold is decided once: a Card holds pieces, Rows and
+ * Stacks; a Row or Stack holds pieces and Cards; a Section adds itself and Tabs. A Card may never sit
+ * inside another Card; the server checks that as well, because the shape alone can't count depth.
+ */
 export function arranging<Leaf extends { ref: unknown }>(leaves: readonly Leaf[]) {
   const any = (each: readonly { ref: unknown }[]) => z.union(each.map((one) => one.ref) as never) as z.ZodType;
+  const built: { Card?: ReturnType<typeof cardOf> } = {};
+  // A Row or Stack may hold a Card, and a Card may hold a Row or Stack. The lazy one breaks the loop
+  // while the library is built; the server refuses a Card that ends up inside another.
+  const aCard = { ref: z.lazy(() => built.Card!.ref as z.ZodType) };
   const Row = defineComponent({
     name: "Row",
-    description: "Puts two to four small things side by side, such as Stats or Buttons. They go under each other when there isn't room.",
-    props: z.object({ children: z.array(any(leaves)).max(4) }),
+    description: "Puts two to four small things side by side, such as Stats, Buttons or Cards. They go under each other when there isn't room.",
+    props: z.object({ children: z.array(any([...leaves, aCard])).max(4) }),
     component: ({ props, renderNode }) => <div className="wt-row">{keyed(props.children, renderNode)}</div>,
   });
-  const inSection = [...leaves, Row];
+  const Stack = defineComponent({
+    name: "Stack",
+    description: "Things under each other that belong together, with little space between them.",
+    props: z.object({ children: z.array(any([...leaves, aCard])) }),
+    component: ({ props, renderNode }) => <div className="wt-stack">{keyed(props.children, renderNode)}</div>,
+  });
+  const Card = cardOf(leaves, [Row, Stack]);
+  built.Card = Card;
+  const inSection = [...leaves, Card, Stack, Row];
   const Section = defineComponent({
     name: "Section",
     description: "A titled part of a longer screen. `folded` true starts it closed, for what is only sometimes needed. Leave sections out of a short screen.",
@@ -231,5 +248,5 @@ export function arranging<Leaf extends { ref: unknown }>(leaves: readonly Leaf[]
       return tabs.length ? <DirectionAwareTabs className="wt-tabs" tabs={tabs} /> : null;
     },
   });
-  return { Row, Section, Tab, Tabs };
+  return { Row, Stack, Card, Section, Tab, Tabs };
 }

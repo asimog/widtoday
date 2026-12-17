@@ -28,6 +28,17 @@ Colour, picture, size and arrangement change from person to person. The bottom b
 
 A story can look completely different inside its own frame: storybook, cinematic or retro 8-bit.
 
+## Cards and pieces
+
+Screens are composed from small pieces, not from a ready-made card for every subject.
+
+- A card has one focus. The most important thing comes first, and there is at most one main button.
+- A heading, a few facts, who does what and an amount are enough. Leave out what isn't there: a missing piece leaves no gap.
+- Spacing belongs to the card or section that holds the pieces. A piece has no outer margin and no background of its own unless that is its job.
+- A card may hold pieces, a Row or a Stack. Two cards go beside each other in a Row, and under each other in a Stack. Never a card inside a card.
+- Colour is one of six named accents: plain, money, care, family, story or urgent. Icons are one of a short named list. There are no free colours, sizes or CSS.
+- On a phone, facts put their labels above their values, and two cards in a Row go under each other. At desktop width, a Row keeps two to four things beside each other.
+
 ## Motion
 
 Motion shows what changed.
@@ -69,7 +80,9 @@ Motion shows what changed.
 
 ## What has been looked at
 
-The redesigned Home, Family, More, the sixteen family-life libraries, the catalogue and the simulator were opened in a browser at 390 px, and some at desktop width, on 17 December 2026. The planner was looked at while it was being built. Nothing made by the real AI with the present components has been looked at.
+The redesigned Home, Family, More, the sixteen family-life libraries, the catalogue and the simulator were opened in a browser at 390 px, and some at desktop width, on 17 December 2026. The planner was looked at while it was being built.
+
+The composable pieces were shown in a temporary gallery at 390 px and desktop width: each alone, in every holder, with long words, with parts missing, half streamed, ten cards made only from pieces, and the old cards beside them. The gallery was then deleted. Nothing made by the real AI with the present components has been looked at.
 
 ## Lesson
 

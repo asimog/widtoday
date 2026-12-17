@@ -19,6 +19,10 @@ The combined plan of 17 December is in `PLAN.md`, on the owner's computer only (
 
 ## Just finished
 
+- **Screens compose from pieces.** `Card`, `Heading`, `Facts`, `Cover` and `Amount` are in `components/basic/pieces.tsx`. A Card holds pieces, Rows and Stacks; a Row or Stack holds pieces and Cards; a Card inside a Card is refused, directly and through a holder. A Card with an action opens when pressed, and a Button inside still works by itself. The six named accents, twelve named icons, two sizes and three tones are the only choices.
+- **The pieces are offered in the everyday library and all sixteen family-life libraries.** The prompt groups now put composing first, say what a good card is, and include two neutral composing examples. The old ready-made cards still come after the pieces and keep their exact look, so saved screens open as they were.
+- **The pieces were looked at** in a temporary gallery at 390 px and desktop width: each alone, in every holder, with long words, with parts missing, half streamed, ten cards made only from pieces, and the old cards beside them. The gallery was deleted. This found a class name clash (`wt-cover`) and a card-grid rule from the old cards, both fixed.
+- **Tests now hold the nesting rules, the refusal of a Card inside a Card, a program cut off after any line, and the old cards still passing.** `npm test` passed 351 tests on 17 December 2026.
 - **The docs now describe the code.** Every file in `docs/` was checked against the code, not against `PLAN.md` or this file. `PLANNING.md` was rewritten: the planner is built as one living picture and one box, not six parts waiting for a design. `COMPONENTS.md`, `CHAT.md`, `OPENUI.md`, `DESIGN.md`, `PAGES.md`, `EXPERIENCES.md`, `EVERYDAY.md`, `GRANDPARENTS.md`, `FAMILY.md`, `PERMISSIONS.md`, `BACKEND.md`, `DEMO.md`, `VISION.md` and `DECISIONS.md` were corrected. Each says plainly what has not been tried.
 - **The chat rule in `AGENTS.md` was corrected.** A screen no longer has to hold an action; a short line and the screen it changed is a valid answer, and so is a card. What still fails is prose with no root.
 - **Three open questions were added to `DECISIONS.md`:** whether the ready-made topic cards stay, whether the planner stays a page or becomes a chat for each of the two, and whether stand-ins chosen in the planner stay private.
@@ -26,17 +30,16 @@ The combined plan of 17 December is in `PLAN.md`, on the owner's computer only (
 
 ## Left to do, in the owner's order
 
-1. **Components that combine.** A general `Card` that holds other parts and can carry an action; the pieces now locked inside `card.tsx` (a heading, facts, who does what and who could step in, an amount); reuse the existing parts before adding any. Offer them in the module library and all sixteen libraries. Rewrite the prompt notes to compose first. Keep the old cards readable and keep offering them for now. Then a temporary gallery outside `(rooms)`, tests for nesting and cut-off programs, `npm run generate`, `npm test`, and update `COMPONENTS`, `OPENUI` and `DESIGN`.
-2. **Autofix in experiences, stories and the planner**, after their streams end, with the repair price reserved and settled. Never send the person's request. Test with a stand-in for mended, unmendable, failing and stopped.
-3. **Finish checking the planner:** drag again in a browser after `components/plan/picture.tsx` changed; desktop and as Raj; print the one page; check a child, a grandparent and another adult get no file or address that names it. Decide what happens to plan words written in an ordinary chat.
-4. **Check streaming:** a new screen line by line, a change into the open screen without blanking it, and a mended program replacing the streamed one without a flash.
-5. Remove `public/space` once the simulator's solar system is good enough.
-6. Bring five old scripts up to date: `test:new-home`, `test:browser`, `test:screens`, `test:ai`, `test:ai:screens`. `test:screens` still presses the old planning form.
-7. Only then: real-AI tests, starting with whether the AI builds good cards from the pieces; then the real repair service, a real phone, deploy and the video.
+1. **Autofix in experiences, stories and the planner**, after their streams end, with the repair price reserved and settled. Never send the person's request. Test with a stand-in for mended, unmendable, failing and stopped.
+2. **Finish checking the planner:** drag again in a browser after `components/plan/picture.tsx` changed; desktop and as Raj; print the one page; check a child, a grandparent and another adult get no file or address that names it. Decide what happens to plan words written in an ordinary chat.
+3. **Check streaming:** a new screen line by line, a change into the open screen without blanking it, and a mended program replacing the streamed one without a flash.
+4. Remove `public/space` once the simulator's solar system is good enough.
+5. Bring five old scripts up to date: `test:new-home`, `test:browser`, `test:screens`, `test:ai`, `test:ai:screens`. `test:screens` still presses the old planning form.
+6. Only then: real-AI tests, starting with whether the AI builds good cards from the pieces; then the real repair service, a real phone, deploy and the video.
 
 ## What exists
 
-- `npm test`: server and shared code on the in-app database. 344 tests passed on 17 December 2026, before the last small lint fixes.
+- `npm test`: server and shared code on the in-app database. 351 tests passed on 17 December 2026, after the composable pieces were added.
 - `npm run test:browser`, `test:screens`, `test:new-home`, `test:chat`, `test:ai:screens`: real browsers. The first four of the named five still press the Ask button, which is gone; `test:screens` also presses the old planning form.
 - The app: five pages, chats with live screens, the sixteen family-life libraries, the catalogue, the simulator, stories, the maker, the family feed and the private planner.
 

@@ -16,7 +16,7 @@ export type Life = {
   note: string;
 };
 /** Always useful, whatever it is about. */
-const PLAIN = ["Text", "Stat", "Badge", "Callout", "Empty", "Button", "TextBox", "Choice", "Switch", "DatePicker", "Divider", "AudienceBadge"];
+const PLAIN = ["Text", "Stat", "Badge", "Callout", "Empty", "Button", "TextBox", "Choice", "Switch", "DatePicker", "Divider", "AudienceBadge", "Heading", "Facts", "Cover", "Amount"];
 
 export const LIVES = {
   house: { root: "HouseBook", about: "Everything about the house: where things are, who to call, what needs looking after", when: "a book of the house: fuse box, water tap, alarm, keys, who to call, boiler and repairs", picture: { place: "living room", time: "day" }, colour: "#2f3cf0", features: ["information", "documents"], parts: ["HomeSystemCard", "KeyCard", "ContactCard", "ServiceCard", "WhoKnows", "PaperCard", "Steps", "Photo"], note: "Begin with a box to find something. Say where a thing is and who knows." },

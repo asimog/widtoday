@@ -219,6 +219,7 @@ const Stat = defineComponent({
 - A prop that does something when pressed uses `action()`, run with `useTriggerAction()`.
 - **Never reorder or remove a prop once programs are saved.** A saved program has positions, not names. Add new props at the end, and give a new required one a default.
 - A container accepts children with `z.array(Child.ref)` and shows them with `renderNode(props.children)`.
+- The holders are built once in `arranging()`. A Card holds pieces, Rows and Stacks. A Row or Stack holds pieces and Cards. The schema can't count depth, so the server also refuses a Card anywhere inside another Card.
 
 ## Easy mistakes
 
@@ -251,7 +252,31 @@ You are the WidToday household agent. Answer every request with a working screen
 - If a similar module already exists, change that one.
 ```
 
-Each job also gets a smaller set of components and a short **recipe**: what this kind of thing is for, which records it uses, who may use it, and one good example. A recipe improves common requests. The AI can still make something that has no recipe.
+Each job also gets a smaller set of components and short **recipes**: what this kind of thing is for, which records it uses, who may use it, and one good example. A recipe improves common requests. The AI can still make something that has no recipe.
+
+The groups now tell the AI to **compose first**. It is shown the pieces for building one card before the ready-made cards, and is told that a good card has one focus, the most important thing first, and at most one main button. Two short recipes show a card made from pieces and two cards under each other. The ready-made cards stay after them for now.
+
+Two examples of the shape, with neutral content:
+
+```text
+root = Panel("A bill", [bill])
+bill = Card([head, facts, cover, amount], @ToAssistant("Who could pay this if Sam is away?"), null, "normal", "money", "Electricity bill")
+head = Heading("Electricity", "Due on the 4th", "home")
+facts = Facts(["Paid by", "Account"], ["Sam", "Household"], null)
+cover = Cover("Sam", null, "pays it", "could step in")
+amount = Amount(@Money(4200), "This month", "bad")
+```
+
+```text
+root = Panel("This week", [two])
+two = Stack([care, money])
+care = Card([careHead, careRow], null, null, "normal", "care")
+careHead = Heading("Care", "Who could step in", "care")
+careRow = Row([Stat("Done", 3), Stat("Left", 1)])
+money = Card([moneyHead, moneyAmount], null, null, "normal", "money")
+moneyHead = Heading("Money", "This month", "money")
+moneyAmount = Amount(@Money(26000), "Left over", "good", "large")
+```
 
 The prompt is part of the product. Limits that matter belong in every prompt that needs them, or better, in the component.
 
@@ -271,6 +296,7 @@ Then our own checks:
 - how long a story may be, from `config/limits.ts`, for new and changed stories
 
 - every component is inside something that can hold it, because OpenUI doesn't check this
+- no Card is inside another Card, even through a Row or a Stack
 - every component has the right values wherever it appears. OpenUI's parser and Autofix both miss wrong, missing or extra values inside a repeat, a condition or a function, and they show as blank spaces
 - `Query` and `Mutation` are statements of their own, and have no repeating time
 - rows and tracker entries are only asked for fields they have, and every id is something this person may use

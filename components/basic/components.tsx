@@ -5,11 +5,12 @@ import { action, defineComponent, reactive, useIsStreaming, useStateField } from
 import { TrendingUp, TriangleAlert } from "lucide-react";
 import { z } from "zod/v4";
 import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
-import { catalogue, catalogueEveryday, catalogueFamily, catalogueSenior, stackOf } from "./catalogue";
+import { catalogue, catalogueEveryday, catalogueFamily, catalogueSenior } from "./catalogue";
 import { Face } from "./face";
 import { familyComponents } from "./family";
 import { familyParts } from "./family-parts";
 import { arranging, moreParts } from "./layout";
+import { Amount, Cover, Facts, Heading } from "./pieces";
 import { RollingNumber } from "@/vendor/cult-ui/rolling-number";
 
 /*
@@ -221,12 +222,11 @@ export const Item = defineComponent({
   ),
 });
 
-const leaves = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents, ...familyParts, ...moreParts, ...catalogue] as const;
+const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue] as const;
 /** Everything that holds nothing else. The experience libraries choose from these. */
-export const allLeaves: readonly (typeof leaves)[number][] = leaves;
-const Stack = stackOf(leaves);
-const { Row, Section, Tab, Tabs } = arranging([...leaves, Stack]);
-const inside = [...leaves, Stack, Row, Section, Tabs] as const;
+export const allParts: readonly (typeof parts)[number][] = parts;
+const { Row, Stack, Card, Section, Tab, Tabs } = arranging(parts);
+const inside = [...parts, Card, Stack, Row, Section, Tabs] as const;
 
 export const Panel = defineComponent({
   name: "Panel",
@@ -244,12 +244,32 @@ export const basicComponents = [Panel, ...inside, Tab];
 
 /** How the prompt lays the components out. It only organises them: what may be used is checked on the server. */
 export const basicGroups = [
-  { name: "Arranging a screen", components: ["Panel", "Section", "Row", "Stack", "Tabs", "Tab", "Divider"], notes: ["- A short screen needs only Panel. Put two to four Stats, or two Buttons, in a Row. Use Section once there are two clear parts, and Tabs when only one part is wanted at a time.", "- Everything has to read well on a phone, so never rely on things being side by side."] },
+  {
+    name: "Arranging a screen",
+    components: ["Panel", "Section", "Row", "Stack", "Tabs", "Tab", "Divider"],
+    notes: [
+      "- A short screen needs only Panel. Use Section once there are two clear parts, and Tabs when only one part is wanted at a time.",
+      "- A Row puts two to four small things side by side. A Stack puts things under each other. Both go under each other when there isn't room.",
+      "- Everything has to read well on a phone, so never rely on things being side by side.",
+    ],
+  },
+  {
+    name: "Building one card",
+    components: ["Card", "Heading", "Facts", "Cover", "Amount"],
+    notes: [
+      "- Compose first. A Card holds pieces, Rows and Stacks. A Row or Stack holds pieces and Cards. Never put a Card inside another Card.",
+      "- A good card has one focus: the most important thing first, at most one main button, and nothing that repeats the heading.",
+      "- Heading is the title. Facts is labels with values, and a value may be people shown as faces. Cover says who does something and who could step in. Amount is one number that should stand out.",
+      "- Spacing belongs to the Card, so pieces have no outer margin. Leave a piece out and no gap is left.",
+      "- With an action on the Card, pressing anywhere opens it, and any Button inside still works by itself. With `doing`, a button at the bottom does it instead.",
+      "- Never show a password or code, never suggest a dose, and never say who a treasured thing goes to outside the private planner.",
+    ],
+  },
   { name: "Words and numbers", components: ["Text", "Stat", "Callout", "Progress", "Table", "BarChart", "PartsChart", "LineChart", "Sparkline", "Badge", "Empty"], notes: ["- One number: Stat. Several to compare: BarChart. Parts of a whole: PartsChart. Change over time: LineChart. Exact figures side by side: Table."] },
   { name: "Records in a list", components: ["Item", "CheckItem", "Steps", "PhotoCard", "People", "FamilyFaces"], notes: ["- Only ticked: CheckItem. Has details or its own buttons: Item. In a fixed order: Steps. Has a photo: PhotoCard.", "- Make one for each record with @Each."] },
   { name: "Things to press and change", components: ["Button", "TextBox", "Choice", "Slider", "Switch", "Rating", "VoteRow", "Countdown", "RecordVoice", "AddPhoto", "StartCard", "DatePicker"], notes: ["- One of a few answers: Choice. On or off: Switch. A number to try out: Slider. A number to record: TextBox with number."] },
   { name: "Photos, voices and family history", components: ["PhotoAlbum", "FamilyStories", "Recording", "Shelf", "Timeline", "FamilyTree", "Photo"] },
-  { name: "Cards for the family", components: catalogueFamily.map((each) => each.name), notes: ["- Use the card made for a thing before Item. Make one for each record with @Each, and pass a person's name, never their id."] },
-  { name: "Cards for running a home", components: catalogueEveryday.map((each) => each.name), notes: ["- Say who can step in. Write amounts with @Money. Never show a code, a password or what a paper says."] },
-  { name: "One large thing at a time", components: catalogueSenior.map((each) => each.name), notes: ["- For someone who wants it simple: one BigText, one or two BigChoice, nothing small. Never suggest a dose."] },
+  { name: "Cards for the family", components: catalogueFamily.map((each) => each.name), notes: ["- A shortcut for a common subject, after the pieces. Use one when it fits exactly; otherwise build the card from pieces. Make one for each record with @Each, and pass a person's name, never their id."] },
+  { name: "Cards for running a home", components: catalogueEveryday.map((each) => each.name), notes: ["- A shortcut for a common subject, after the pieces. Say who can step in. Write amounts with @Money. Never show a code, a password or what a paper says."] },
+  { name: "One large thing at a time", components: catalogueSenior.map((each) => each.name), notes: ["- A shortcut for a common subject. For someone who wants it simple: one BigText, one or two BigChoice, nothing small. Never suggest a dose."] },
 ];

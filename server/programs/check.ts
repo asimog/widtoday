@@ -381,6 +381,21 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
       if (inside && !library.holds.get(inside.name)?.has(each.name)) ours("wrong-place", `${inside.name} can't hold a ${each.name}.`, name);
     });
   }
+  // The shape stops a Card being written straight inside another. A Row or Stack between them would
+  // get round that, so the depth is checked here too.
+  const nestedCard = (node: ASTNode, inCard: boolean, statement: string, seen = new Set<string>()) => {
+    if (node.k === "Ref") {
+      const next = byName.get(node.n);
+      if (next && !seen.has(node.n)) nestedCard(next, inCard, statement, new Set(seen).add(node.n));
+      return;
+    }
+    const here = node.k === "Comp" && node.name === "Card";
+    if (here && inCard) ours("card-in-card", "A Card can't hold another Card. Use a Stack or a Row between them, with the other card beside it.", statement);
+    const within = inCard || here;
+    for (const part of partsOf(node)) nestedCard(part, within, statement, seen);
+  };
+  for (const { name, node } of statements) nestedCard(node, false, name);
+
   if (!hasSomethingToUse) ours("only-words", "The screen has nothing to do or look at, only words.");
 
   for (const id of ids) {

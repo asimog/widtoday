@@ -4,7 +4,7 @@ import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { DrawnPicture } from "@/components/art/picture";
 import type { PlaceName } from "@/components/art/doodle/places";
-import { allLeaves } from "@/components/basic/components";
+import { allParts } from "@/components/basic/components";
 import { arranging } from "@/components/basic/layout";
 import { keyed, shown } from "@/components/kit";
 import { screenExtras } from "@/components/library";
@@ -14,11 +14,11 @@ import { LIVES, partsOf, type Life, type LifeId } from "@/shared/life";
 function build(id: LifeId, currency?: string) {
   const life: Life = LIVES[id];
   const wanted = new Set(partsOf(id));
-  const leaves = allLeaves.filter((each) => wanted.has(each.name));
+  const leaves = allParts.filter((each) => wanted.has(each.name));
   const missing = [...wanted].filter((name) => !leaves.some((each) => each.name === name));
   if (missing.length) throw new Error(`${life.root} names parts that aren't in the catalogue: ${missing.join(", ")}`);
-  const { Row, Section, Tab, Tabs } = arranging(leaves);
-  const inside = [...leaves, Row, Section, Tabs];
+  const { Row, Stack, Card, Section, Tab, Tabs } = arranging(leaves);
+  const inside = [...leaves, Card, Stack, Row, Section, Tabs];
   const Root = defineComponent({
     name: life.root,
     description: `${life.about}. Always and only the root.`,
@@ -38,8 +38,8 @@ function build(id: LifeId, currency?: string) {
     root: life.root,
     components: [Root, ...inside, Tab],
     componentGroups: [
-      { name: life.root, components: [life.root, ...life.parts], notes: [`- ${life.note}`, "- Make one card for each record with @Each. Pass names, such as row.done_by_name, never ids."] },
-      { name: "Plain parts", components: [...partsOf(id).filter((name) => !life.parts.includes(name)), "Row", "Section", "Tabs", "Tab"], notes: ["- Everything has to read well on a phone. Empty says what belongs here when there is nothing yet."] },
+      { name: life.root, components: [life.root, ...life.parts], notes: [`- ${life.note}`, "- Compose first: a Card with a Heading and only the pieces this subject needs, or a ready-made card when it fits exactly. Make one for each record with @Each. Pass names, such as row.done_by_name, never ids."] },
+      { name: "Plain parts", components: [...partsOf(id).filter((name) => !life.parts.includes(name)), "Card", "Row", "Stack", "Section", "Tabs", "Tab"], notes: ["- Everything has to read well on a phone. Empty says what belongs here when there is nothing yet.", "- A Card holds pieces, Rows and Stacks. Never put a Card inside another Card."] },
     ],
     ...screenExtras(currency),
   });

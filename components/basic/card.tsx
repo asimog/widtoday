@@ -1,11 +1,17 @@
 "use client";
 
 import { isValidElement, type ReactNode } from "react";
-import { ArrowRight, ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import { shown, usePress } from "@/components/kit";
 import { Face } from "./face";
+import { Picture } from "./bits";
 
-/** Every card in the catalogue has the same bones, so any of them can stand beside any other. */
+/* The old cards keep their exact look, so a saved screen opens as it was. Their helpers now live in
+ * `bits.tsx` and the general Cover is in `pieces.tsx`; both are re-exported here for the catalogue. */
+export { isFile, money, namesIn, who } from "./bits";
+export { Picture } from "./bits";
+
+/** Every old card in the catalogue has the same bones, so any of them can stand beside any other. */
 export type Line = [label: string, value: unknown];
 type Look = {
   title: unknown; icon?: LucideIcon; person?: unknown; photo?: unknown; lines?: Line[]; note?: unknown; badge?: unknown; tone?: "normal" | "good" | "bad" | null; amount?: unknown;
@@ -16,32 +22,6 @@ type Look = {
   /** What the button says. Left out, pressing anywhere on the card opens it. */
   doing?: string; children?: ReactNode;
 };
-const FILE = /^[\w-]{8,}$/;
-export const isFile = (value: unknown) => FILE.test(shown(value));
-export const Picture = ({ file, alt }: { file: unknown; alt: string }) =>
-  // eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy.
-  isFile(file) ? <img src={`/api/files/${shown(file)}`} alt={alt} loading="lazy" /> : null;
-
-const listed = (value: unknown) => (Array.isArray(value) ? value : [value]).map(shown).filter(Boolean);
-/** Names written the way people say them. */
-export const namesIn = (value: unknown) => {
-  const names = listed(value);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
-};
-/** People as their faces and names. Nothing at all when there is nobody, so the line goes too. */
-export const who = (value: unknown): ReactNode => {
-  const names = [...new Set(listed(value))];
-  return names.length ? <span className="wt-who">{names.map((name) => <span key={name}><Face name={name} />{name}</span>)}</span> : "";
-};
-export const money = (value: unknown) => (typeof value === "number" ? value.toLocaleString("en", { maximumFractionDigits: Number.isInteger(value) ? 0 : 2 }) : shown(value));
-
-/** Who does something, and who could instead. An empty place is easy to see. */
-export function Cover({ first, does, second, could }: { first: unknown; does: string; second: unknown; could: string }) {
-  const place = (name: string, what: string) => (
-    <span data-nobody={!name}>{name ? <Face name={name} /> : <i aria-hidden>?</i>}<span><b>{name || "Nobody"}</b><small>{what}</small></span></span>
-  );
-  return <div className="wt-pair">{place(shown(first), does)}<ArrowRight aria-hidden />{place(shown(second), could)}</div>;
-}
 
 export function Card({ title, icon: Icon, person, photo, lines = [], note, badge, tone, amount, under, kind, action, doing, children }: Look) {
   const { press, busy } = usePress(doing ?? title, action);
