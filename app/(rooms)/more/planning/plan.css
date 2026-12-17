@@ -142,7 +142,11 @@
 .plan-box form svg { width: 1.25rem; }
 @media (prefers-reduced-motion: reduce) { .plan-picture line, .plan-heard { animation: none; } }
 @media print {
-  .plan > :not(.plan-home), .plan-home > :not(.plan-list), .plan-list > :not(.plan-page) { display: none !important; }
-  .plan { padding: 0; }
+  /* The Renderer wraps the picture, so hide the planner's own bars, not everything that isn't
+     .plan-home: that would hide the wrapper too and print an empty page. */
+  .plan > .plan-top, .plan > .plan-label, .plan > .plan-box, .plan-home > :not(.plan-list), .plan-list > :not(.plan-page) { display: none !important; }
+  .plan { width: 100%; max-width: none; min-height: 0; padding: 0; }
   .plan-page { padding: 0; box-shadow: none; font-size: 0.875rem; }
+  .plan-page > div { display: block !important; columns: 1 !important; column-count: 1 !important; }
+  .plan-page section { break-inside: avoid; }
 }

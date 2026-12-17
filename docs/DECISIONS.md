@@ -127,6 +127,10 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 - **Whether the ready-made topic cards are still offered to the AI.** They are offered now, after the pieces. The owner will decide once composed cards have been looked at.
 - **Whether the planner stays a page with a box under More, or becomes a chat for each of the two,** as `PLAN.md` describes. It is a page today.
 - **Whether stand-ins chosen in the planner stay private.** A stand-in is an acting decision and can already be marked "only me"; whether every stand-in should start that way is not decided.
+- **What the two write about their plans in an ordinary chat.** Today it is saved as plain text in the chat. The options, for the owner to choose before anything changes:
+  - a) **Seal it, like documents.** The words are encrypted at rest, but the people in that chat still read them while it is open.
+  - b) **Don't keep it.** The words are used for the answer and then not saved, so the chat shows only the screen.
+  - c) **Leave it as plain text.** Simplest, but the words are readable in the database.
 - Asking 'What if our rent changes?' added a slider to Emma's existing money module. Should a what-if question change something someone already has, or make a new one?
 - Which picture service and narration service to use. The code is ready for any with OpenAI-style requests. Neither has been tried with a real service.
 - Chosen while building on 17 Dec 2026, for the owner to confirm:

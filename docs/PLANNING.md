@@ -67,10 +67,10 @@ It follows what is written down. It isn't a prediction, and it never acts out a 
 ## What is not built or not proven
 
 - **A real AI has not been tried.** The planner was pressed through with a made-up AI answer. Repair is now wired in: after the stream ends, the program is checked against the planner's own spec, and a broken one is mended once. Only the program goes to the repair service, never the person's words. The tests use a stand-in for the service
-- **Dragging has not been retested** since the drop-finding code in `components/plan/picture.tsx` changed. The last browser check was before that change
-- **The printed page has not been printed**, and the page has not been looked at on desktop or as the OwnerDelegate in this build
-- **What the two write about their plans in an ordinary chat is still saved as plain text.** That path is the normal chat, not the planner page. It needs a decision before it changes
-- **Nobody else has been checked in a browser** against the planner's files and addresses in this build. The role check and the hidden row exist; the browser proof is still to do
+- **Dragging was tried again in a browser** after `components/plan/picture.tsx` changed: dragging Grandpa onto Aarav made the line "Grandpa looks after Aarav" and changed what is left to settle. The press that ends a drag is not a press
+- **The page was looked at on desktop and as the OwnerDelegate (Raj).** The print stylesheet was found to print a blank page, because the Renderer wraps the picture; that is fixed. A real browser print now shows only the one-page summary. The PDF itself was not opened by eye
+- **A child, a grandparent and another adult were checked in a browser.** Each got no planning row in More, the same "There's nothing here" page at `/more/planning`, no matching search result, and no planning file in the page's loaded resources
+- **What the two write about their plans in an ordinary chat is still saved as plain text.** That path is the normal chat, not the planner page. It needs a decision before it changes; the options are in the still-open list
 - The sample family's planned estate is in `mock/`; the app works without it
 
 ## Legal rules
