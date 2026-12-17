@@ -5,7 +5,7 @@ import { addToApp, makeApp, myApps, myHome, openApp, saveNewModule, shareThing }
 import type { CheckedProgram } from "@/server/programs/check";
 import { answerOffer, myOffers, offerForPage, offersToAnswer, pagesToOffer, seenOffer } from "@/server/programs/offers";
 import { createList, myLists } from "@/server/records/lists";
-import { seePlans } from "@/server/records/planning";
+import { seePlan } from "@/server/records/planning";
 import { startStory } from "@/server/records/stories";
 import { openChat, startGroup } from "@/server/family";
 import { setFeature } from "@/server/permissions/settings";
@@ -137,11 +137,11 @@ describe("changing what someone is", () => {
 
   it("allows one helper at a time, and planning comes and goes with it", async () => {
     await expect(changeRole(home.mother, { person: home.id("Aunt"), role: "owner_delegate" })).rejects.toThrow("Father already helps");
-    expect(await seePlans(home.father, {})).toBeDefined();
+    expect(await seePlan(home.father, {})).toBeDefined();
     await changeRole(home.mother, { person: home.id("Father"), role: "adult" });
-    await hidden(seePlans(home.father, {}));
+    await hidden(seePlan(home.father, {}));
     await changeRole(home.mother, { person: home.id("Aunt"), role: "owner_delegate" });
-    expect(await seePlans(home.aunt, {})).toBeDefined();
+    expect(await seePlan(home.aunt, {})).toBeDefined();
     // Someone who left as the helper can't come back as a second one.
     await setStanding(home.mother, { person: home.id("Aunt"), standing: "removed" });
     await changeRole(home.mother, { person: home.id("Father"), role: "owner_delegate" });

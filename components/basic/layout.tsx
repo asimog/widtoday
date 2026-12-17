@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { action, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
-import { Check, Pause, Play, RotateCcw, Star } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Info, Pause, Play, RotateCcw, Star } from "lucide-react";
 import { z } from "zod/v4";
 import { keyed, listOf, piecesOf, shown, usePress } from "@/components/kit";
 import { DirectionAwareTabs } from "@/vendor/cult-ui/direction-aware-tabs";
@@ -22,8 +22,8 @@ export const Callout = defineComponent({
   component: ({ props }) =>
     shown(props.text) ? (
       <aside className="wt-callout" data-tone={props.tone ?? "normal"}>
-        {shown(props.title) && <strong>{shown(props.title)}</strong>}
-        <p>{shown(props.text)}</p>
+        {props.tone === "bad" ? <CircleAlert aria-hidden /> : props.tone === "good" ? <CircleCheck aria-hidden /> : <Info aria-hidden />}
+        <div>{shown(props.title) && <strong>{shown(props.title)}</strong>}<p>{shown(props.text)}</p></div>
       </aside>
     ) : null,
 });

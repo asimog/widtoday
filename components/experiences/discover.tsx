@@ -561,12 +561,14 @@ export const Discovery = defineComponent({
     <LabBench>
       <section className="wt-panel" data-kind="discovery">
         <h2>{shown(props.question)}</h2>
-        {piecesOf(props.controls, "Guess").map((each, index) => <Fragment key={index}>{renderNode(each)}</Fragment>)}
-        {renderNode(props.show)}
+        {piecesOf(props.controls, "Guess").length > 0 && <div className="wt-first">{piecesOf(props.controls, "Guess").map((each, index) => <Fragment key={index}>{renderNode(each)}</Fragment>)}</div>}
+        <div className="wt-seen">{renderNode(props.show)}</div>
+        <div className="wt-steer">
         {renderNode(piecesOf(props.controls).filter((each) => each.typeName !== "Guess" && each.typeName !== "Meter"))}
         {piecesOf(props.controls, "Meter").length > 0 && <div className="wt-meters">{renderNode(piecesOf(props.controls, "Meter"))}</div>}
         <p className="wt-text">{shown(props.why)}</p>
         {renderNode(props.next)}
+        </div>
       </section>
     </LabBench>
   ),

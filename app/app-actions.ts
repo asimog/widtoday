@@ -21,11 +21,11 @@ import { childDevices, setChildMode } from "@/server/people/manage";
 import { tickStep } from "@/server/records/creations";
 import { checkIn, planCheckin, seeCheckins } from "@/server/records/checkins";
 import { addMedicine, changeMedicine, checkMedicine, listMedicines, markDose } from "@/server/records/medicines";
-import { addPlan, changePlan, removePlan, runWhatIf, seePlans, setPlanLevel } from "@/server/records/planning";
+import { addDecision, answerPlan, bringBackDecision, changeDecision, joinInPlan, keepLook, lookInPlan, removeDecision, seePlan, setPlanLevel } from "@/server/records/planning";
 import { tickTask } from "@/server/records/tasks";
 import { addReminder, dealWith, listReminders, whatIsDue } from "@/server/reminders";
 import { closeReport, myChoices, openReports, reportWrong, seeSafety, setChoice } from "@/server/safety";
-import { PLAN_PARTS, SITUATIONS, type PlanLevel, type WhatIf } from "@/shared/planning";
+import { decisionShape, SITUATIONS, type PlanLevel, type PlanLook } from "@/shared/planning";
 import { repeatRule } from "@/shared/repeat";
 import { choose, openStory, storySoFar, turnTo } from "@/server/records/stories";
 import { find, noteUse, recent } from "@/server/search";
@@ -59,11 +59,6 @@ const medicine = {
   name: z.string().max(120), dose: z.string().max(120), times: z.array(clock).max(12), how: z.string().max(400).nullish(),
   with_food: z.enum(["with", "without", "either"]).nullish(), prescribed_by: z.string().max(120).nullish(), prescribed_on: z.iso.date().nullish(),
   repeats: repeatRule.nullish(), left: z.number().int().min(0).nullish(), refill_at: z.number().int().min(0).nullish(),
-};
-const plan = {
-  title: z.string().max(160), words: z.string().max(8000).nullish(), person: z.uuid().nullish(), outside: z.string().max(160).nullish(),
-  agreed: z.enum(["yes", "no", "not_asked"]).nullish(), role: z.enum(["executor", "guardian"]).nullish(), kept_at: z.string().max(200).nullish(),
-  about_thing: z.uuid().nullish(), about_person: z.uuid().nullish(),
 };
 const creationKind = z.enum(KINDS as [CreationKind, ...CreationKind[]]);
 
@@ -251,21 +246,16 @@ const actions: Record<string, AppAction> = {
   spending: on(none, seeSpending),
 
   // Private planning. Anyone else gets the same answer as for a name that isn't here.
-  plans: on(z.object({ part: z.enum(PLAN_PARTS).optional() }), seePlans),
-  add_plan: on(z.object({ ...plan, part: z.enum(PLAN_PARTS) }), addPlan),
-  change_plan: on(z.object(plan).partial().extend({ id: z.uuid() }), changePlan),
-  remove_plan: on(id, removePlan),
-  plan_level: on(
-    id.extend({
-      level: z.number().int().min(1).max(5).transform((level) => level as PlanLevel),
-      document_date: z.iso.date().nullish(), document_place: z.string().max(200).nullish(), reviewed_by: z.string().max(160).nullish(), reviewed_on: z.iso.date().nullish(),
-    }) as never,
-    setPlanLevel,
-  ),
-  what_if: on(
-    z.object({ person: z.uuid(), situation: z.enum(SITUATIONS), before: z.custom<WhatIf>((value) => Array.isArray((value as WhatIf | null)?.gaps)).optional() }),
-    runWhatIf,
-  ),
+  plan: on(none, seePlan),
+  add_decision: on(z.object({ decision: decisionShape, only_me: z.boolean().optional() }), addDecision),
+  change_decision: on(id.extend({ decision: decisionShape.optional(), only_me: z.boolean().optional() }), changeDecision),
+  remove_decision: on(id, removeDecision),
+  bring_back_decision: on(id, bringBackDecision),
+  join_in_plan: on(z.object({ one: z.string().max(260), other: z.string().max(260) }), joinInPlan),
+  answer_plan: on(z.object({ key: z.string().max(300), answer: z.strictObject({ person: z.uuid().optional(), outside: z.string().max(120).optional(), say: z.string().max(60).optional(), words: z.string().max(8000).optional() }) }), answerPlan),
+  plan_level: on(id.extend({ level: z.number().int().min(1).max(5).transform((level) => level as PlanLevel), paper: z.uuid().optional(), reviewer: z.uuid().optional() }), setPlanLevel),
+  look_in_plan: on(z.object({ person: z.uuid(), situation: z.enum(SITUATIONS), before: z.custom<PlanLook>((value) => Array.isArray((value as PlanLook | null)?.items)).optional() }), lookInPlan),
+  keep_look: on(z.object({ person: z.uuid(), situation: z.enum(SITUATIONS) }), keepLook),
 };
 
 export async function runAppAction(session: Session, name: string, input: unknown, call: Call): Promise<unknown> {

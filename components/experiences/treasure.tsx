@@ -3,6 +3,7 @@
 import { Component, lazy, Suspense, type ReactNode } from "react";
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
+import { Player } from "@/components/basic/player";
 import { listOf, piecesOf, shown, type Piece } from "@/components/kit";
 import type { Part } from "./turn";
 
@@ -120,7 +121,7 @@ export const TreasuredObject = defineComponent({
         {parts.length > 0 ? <Flat><Suspense fallback={<p className="wt-waiting">Putting it together…</p>}><Turn parts={parts} looks={shown(props.looks)} /></Suspense></Flat> : <p className="wt-waiting">Putting it together…</p>}
         {shown(props.from) && <p className="wt-came-from">From {shown(props.from).replace(/^from\s+/i, "")}</p>}
         <p>{shown(props.story)}</p>
-        {shown(props.recording) && <audio controls preload="none" src={`/api/files/${shown(props.recording)}`} />}
+        {shown(props.recording) && <Player file={shown(props.recording)} />}
         {/* eslint-disable-next-line @next/next/no-img-element -- They come through our own permission check, so no optimiser may keep a copy. */}
         {photos.length > 0 && <div className="wt-treasure-photos">{photos.map((each) => <img key={each} src={`/api/files/${each}`} alt={`A photo of ${shown(props.name)}`} loading="lazy" />)}</div>}
       </article>

@@ -79,6 +79,12 @@ export const startFamilyJob = guarded(
   },
 );
 
+/** Something only the people who run the home can ask. What it was isn't kept, or what kind of thing it was. */
+export const startPrivateJob = guarded({ name: "ask_in_private", feature: "household", kind: "save", roles: RUNS_HOUSEHOLD }, async ({ db, person }, { id }: { id: string }) => {
+  await db.insert(jobs).values({ id, householdId: person.household.id, personId: person.id, kind: "make", request: "", state: "saved" });
+  return {};
+});
+
 /** Writing the first modules of someone's home. It is their own home, so it needs nobody's yes. */
 export const startHomeJob = guarded({ name: "start_home", feature: "household", kind: "save" }, async ({ db, person }, { id }: { id: string }) => {
   await db.insert(jobs).values({ id, householdId: person.household.id, personId: person.id, kind: "make", request: "Set up a home", state: "working" });

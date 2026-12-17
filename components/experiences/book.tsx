@@ -6,6 +6,7 @@ import { Sketchbook, type SketchbookHandle, type SketchbookState } from "@lassfa
 import "@lassfar/sketchbook/style.css";
 import { z } from "zod/v4";
 import { artComponents, artGroup, Enter, Scene, SceneStyle } from "@/components/art/scene";
+import { Player } from "@/components/basic/player";
 import { keyed, listOf, piecesOf, shown } from "@/components/kit";
 import { riseIn } from "./gsap-enter";
 import { PrintedPhoto, Printing, Sheets } from "./paper-sheets";
@@ -27,7 +28,7 @@ export const BookPage = defineComponent({
 
 /** The voice a page was made from, always as it was recorded. */
 const OwnVoice = ({ file }: { file: string }) =>
-  /^[\w-]{8,}$/.test(file) ? <audio controls preload="none" src={`/api/files/${file}`} aria-label="The recording this page comes from" /> : null;
+  /^[\w-]{8,}$/.test(file) ? <Player file={file} label="the recording this page comes from" /> : null;
 
 export const PhotoPage = defineComponent({
   name: "PhotoPage",

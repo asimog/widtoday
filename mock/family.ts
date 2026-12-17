@@ -26,6 +26,7 @@ import { createMoneyBook } from "@/server/records/expenses";
 import { addItem, createList } from "@/server/records/lists";
 import { addMedicine, checkMedicine } from "@/server/records/medicines";
 import { startStory, writePart, choose } from "@/server/records/stories";
+import { addDecision } from "@/server/records/planning";
 import { createTaskList } from "@/server/records/tasks";
 import { addEntry, createTracker } from "@/server/records/trackers";
 import { addReminder } from "@/server/reminders";
@@ -98,12 +99,12 @@ for (const [emoji, caption, colour] of pictures) {
 
 // Everyday life
 const month = { every: "month" } as const;
-const entry = (kind: "income" | "spending", name: string, amount: number, by: string) => ({ kind, name, amount, category: name, date: firstOfMonth, paid_by: id(by), repeats: month });
+const entry = (kind: "income" | "spending" | "bill", name: string, amount: number, by: string) => ({ kind, name, amount, category: name, date: firstOfMonth, paid_by: id(by), repeats: month });
 const money = await createMoneyBook(emma, {
   name: "Home", share_with: [{ person: id("Raj"), can: "change" }],
   entries: [
-    entry("income", "Raj's salary", 70000, "Raj"), entry("income", "Emma's work", 25000, "Emma"), entry("spending", "Rent", 22000, "Raj"), entry("spending", "Groceries", 14500, "Emma"),
-    entry("spending", "School fees", 12000, "Emma"), entry("spending", "Loan", 9800, "Raj"), entry("spending", "Medicine", 4200, "Raj"), entry("spending", "Travel", 6500, "Raj"),
+    entry("income", "Raj's salary", 70000, "Raj"), entry("income", "Emma's work", 25000, "Emma"), entry("bill", "Rent", 22000, "Raj"), entry("spending", "Groceries", 14500, "Emma"),
+    entry("spending", "School fees", 12000, "Emma"), entry("bill", "Loan", 9800, "Raj"), entry("spending", "Medicine", 4200, "Raj"), entry("spending", "Travel", 6500, "Raj"),
   ],
 });
 const groceries = await createList(emma, { name: "Groceries", share_with: all });
@@ -152,6 +153,24 @@ for (const [name, date] of [["First steps", "2019-09-02"], ["Lost a tooth", "202
   await creationActions.milestone.make(emma, { name, details: { person: id("Aarav"), date }, share_with: [{ person: "everyone", can: "see" }] });
 await creationActions.document_record.make(emma, { name: "House insurance", details: { type: "insurance", kept_at: "Blue folder, top shelf", who_knows: [id("Emma")] } });
 await creationActions.dependent.make(emma, { name: "Aarav", details: { person: id("Aarav"), needs: [{ what: "School run", how_often: "Every weekday", done_by: id("Emma") }] }, share_with: [{ person: id("Raj"), can: "change" }] });
+
+// What a home owns, and what the two of them have begun to decide. Planning reads the first and keeps only the second.
+const both: Share[] = [{ person: id("Raj"), can: "change" }];
+const owns = async (kind: "account" | "property" | "pension" | "document_record" | "contact" | "responsibility", name: string, details: Record<string, unknown>) => (await creationActions[kind].make(emma, { name, details, share_with: both })).id;
+await owns("property", "Our flat", { type: "Flat", holders: [id("Emma"), id("Raj")], held: "together, and it passes to the other" });
+const piano = await owns("property", "Grandma's piano", { type: "Piano", holders: [id("Emma")], held: "alone" });
+await owns("account", "Everyday account", { type: "Bank", holders: [id("Emma"), id("Raj")], passes_to_holder: true, kept_at: "Password book, top drawer", who_knows: [id("Emma"), id("Raj")] });
+const savings = await owns("account", "Emma's savings", { type: "Savings", holders: [id("Emma")], named: "Dadi Meera", kept_at: "Password book, top drawer", who_knows: [id("Emma")] });
+await owns("pension", "Raj's work pension", { provider: "City Works", whose: id("Raj"), named: "Emma", who_knows: [id("Raj")] });
+const power = await owns("document_record", "Power of attorney", { type: "instructions", kept_at: "Blue folder, top shelf", who_knows: [id("Emma"), id("Raj")], signed: "In front of two neighbours", last_checked: day(-60) });
+await owns("document_record", "Emma's will", { type: "will", kept_at: "With Anita Desai", who_knows: [id("Emma"), id("Raj")], signed: "12 March 2021", last_checked: "2022-01-10" });
+await owns("contact", "Anita Desai", { phone: "+91 00000 00004", what_for: "Lawyer", professional: true });
+await owns("responsibility", "Grandpa's clinic visits", { done_by: id("Raj"), how_often: "Every month" });
+await addDecision(emma, { decision: { kind: "passing", things: [treasured], to: [{ person: id("Aarav") }], held_by: { person: id("Raj") }, until_age: 18 } });
+await addDecision(emma, { decision: { kind: "passing", things: [savings], to: [{ person: id("Aarav") }], held_by: { person: id("Raj") }, until_age: 18 } });
+await addDecision(emma, { decision: { kind: "acting", role: "money", who: { person: id("Raj") }, for: { person: id("Emma") }, from: "unable", decides: "Dr Rao and Grandpa agree", paper: power, agreed: "yes" } });
+await addDecision(raj, { decision: { kind: "wish", words: "Keep the piano in tune, even if nobody plays it.", about: { thing: piano } } });
+await addDecision(emma, { decision: { kind: "wish", words: "If I'm gone, I hope you find someone who makes you laugh." }, only_me: true });
 
 // Homes
 const goa = await createList(emma, { name: "Goa", share_with: [] });

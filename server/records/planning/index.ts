@@ -1,184 +1,250 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { limits } from "@/config/limits";
-import { compare, whatIf } from "@/server/engines/what-if";
+import { bare, checksOf, disputesIn, joined, lookAhead, openSentence, pictureOf, sentenceFor, settleLook, since, type Settles } from "@/server/engines/plan";
 import { householdPeople } from "@/server/people";
 import { RUNS_HOUSEHOLD } from "@/server/people/manage";
-import { guarded, hasAccess, type Context } from "@/server/permissions/guard";
+import { featuresFor, guarded, hasAccess, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
+import { database, type Database } from "@/server/platform/database";
 import { canEncrypt, seal, unseal } from "@/server/platform/secrets";
-import { creationActions } from "@/server/records/creations";
-import { monthlyMoney } from "@/server/records/expenses";
-import { repeatingTasks } from "@/server/records/tasks";
-import { nowIn } from "@/shared/days";
-import { levelInWords, type FamilyMap, type PlanLevel, type PlanPart, type Situation, type WhatIf } from "@/shared/planning";
-import { planLevels, planRecords } from "./tables";
+import { dayInWords, nowIn } from "@/shared/days";
+import { decisionShape, levelInWords, type Decision, type Kept, type LookSince, type PlanAnswer, type PlanFacts, type PlanLevel, type PlanLook, type PlanView, type Situation, type Who } from "@/shared/planning";
+import { fromEarlier } from "./earlier";
+import { planFacts } from "./facts";
+import { planLevels, planLooks, planRecords } from "./tables";
 
 const feature = "planning";
 // The feature is hidden from everyone else, and so is each action, so neither can be noticed.
 const roles = RUNS_HOUSEHOLD;
+const NOW = ["passing", "acting", "wish"];
+type PlanRow = typeof planRecords.$inferSelect;
 
-/** What a record says. `words` is for a wish; `person` is who receives it, acts, or knows. */
-export type PlanWords = {
-  title: string;
-  words?: string | null;
-  person?: string | null;
-  /** Someone outside the household, as the Owner wrote it. */
-  outside?: string | null;
-  /** For a role: whether they have agreed. The Owner records the answer; the app never contacts them. */
-  agreed?: "yes" | "no" | "not_asked" | null;
-  /** For a role: executor or guardian. */
-  role?: "executor" | "guardian" | null;
-  kept_at?: string | null;
+/** The Owner can take the other's access away at any time. Then there is nothing to open, not only nothing to change. */
+async function stillMay({ db, person }: Context) {
+  const found = (await featuresFor(db, person)).find((each) => each.id === feature);
+  if (!found || found.answer === "off") throw new NotFound();
+}
+const read = (row: Pick<PlanRow, "part" | "aboutThing" | "aboutPerson" | "sealed">): Decision => {
+  const said = unseal(row.sealed);
+  return NOW.includes(row.part) ? (said as Decision) : fromEarlier(row, said as Parameters<typeof fromEarlier>[1]);
 };
-export type NewPlan = PlanWords & { part: PlanPart; about_thing?: string | null; about_person?: string | null };
+/** What this person may know of: everything that isn't the other's own. */
+const theirs = ({ person }: Context, row: PlanRow) => !row.onlyMe || row.madeBy === person.id;
 
-const read = (row: { sealed: string }) => unseal(row.sealed) as PlanWords;
-
-async function write(context: Context, { part, about_thing, about_person, ...words }: NewPlan) {
+async function rowsOf(context: Context): Promise<{ rows: PlanRow[]; alsoPrivate: string[] }> {
   const { db, person } = context;
-  if (!canEncrypt()) throw new NotValid("This can't be kept safely here yet. DATA_KEY needs to be set first.");
-  if (!words.title.trim()) throw new NotValid("Give it a name first.");
-  if (about_thing && !(await hasAccess(db, person, about_thing, "see"))) throw new NotFound();
-  const people = await householdPeople(db, person.household.id);
-  if ([about_person, words.person].some((id) => id && !people.some((each) => each.id === id))) throw new NotFound();
-  return { part, aboutThing: about_thing ?? null, aboutPerson: about_person ?? null, sealed: seal({ ...words, title: words.title.trim() }) };
+  const all = await db.select().from(planRecords).where(and(eq(planRecords.householdId, person.household.id), isNull(planRecords.removedAt))).orderBy(asc(planRecords.changedAt)).limit(limits().rowsPerQuery);
+  const people = new Map((await householdPeople(db, person.household.id)).map((each) => [each.id, each.name]));
+  const hidden = all.filter((row) => !theirs(context, row));
+  return { rows: all.filter((row) => theirs(context, row)), alsoPrivate: [...new Set(hidden.map((row) => people.get(row.madeBy) ?? "Someone"))] };
 }
 
-export const addPlan = guarded({ name: "add_plan", feature, kind: "save", roles }, async (context, input: NewPlan) => {
-  const [added] = await context.db
-    .insert(planRecords)
-    .values({ ...(await write(context, input)), householdId: context.person.household.id, madeBy: context.person.id })
-    .returning({ id: planRecords.id });
-  await context.db.insert(planLevels).values({ recordId: added!.id, level: 1, by: context.person.id });
-  return added!;
+/** The decisions, with what is known about each one worked out. */
+async function decisionsIn(context: Context, facts: PlanFacts, rows: PlanRow[]): Promise<Kept[]> {
+  const levels = rows.length ? await context.db.select().from(planLevels).where(inArray(planLevels.recordId, rows.map((each) => each.id))).orderBy(desc(planLevels.at)) : [];
+  const names = new Map(facts.people.map((each) => [each.id, each.name]));
+  const known = rows.map((row) => {
+    const last = levels.find((one) => one.recordId === row.id && one.level === row.level);
+    const more = last?.sealed ? (unseal(last.sealed) as { reviewed_by?: string | null; reviewed_on?: string | null }) : {};
+    const changed = nowIn(context.person.household.timeZone, row.changedAt).date;
+    return {
+      ...read(row), id: row.id, version: row.version, level: row.level as PlanLevel, settled: levelInWords(row.level as PlanLevel, more.reviewed_by, more.reviewed_on && dayInWords(more.reviewed_on, facts.today)),
+      onlyMe: row.onlyMe, mine: row.madeBy === context.person.id, by: names.get(row.madeBy) ?? "", byId: row.madeBy, changed,
+    };
+  });
+  const disputed = disputesIn(facts, known);
+  return known.map((each) => ({ ...each, said: sentenceFor(facts, each), disputed: disputed.get(each.id) ?? null }));
+}
+
+async function everything(context: Context) {
+  await stillMay(context);
+  const facts = await planFacts(context);
+  const { rows, alsoPrivate } = await rowsOf(context);
+  const decisions = await decisionsIn(context, facts, rows);
+  return { facts, decisions, alsoPrivate, checks: checksOf(facts, decisions, context.person.id) };
+}
+
+/** The whole picture: the family's own records, what was decided, and what would be good to settle. */
+export const seePlan = guarded({ name: "see_plan", feature, kind: "read", roles }, async (context): Promise<PlanView> => {
+  const { facts, decisions, alsoPrivate, checks } = await everything(context);
+  return {
+    me: context.person.id, currency: context.person.household.currency, ...pictureOf(facts, decisions), decisions, alsoPrivate, reviewers: facts.reviewers, sentence: openSentence(checks),
+    // What a press would do stays here.
+    checks: checks.map(({ key, what, why, node, weight, ask }) => ({ key, what, why, node, weight, ask })),
+  };
 });
 
-async function planOf({ db, person }: Context, id: string) {
-  const [found] = await db
-    .select()
-    .from(planRecords)
-    .where(and(eq(planRecords.id, id), eq(planRecords.householdId, person.household.id), isNull(planRecords.removedAt)))
-    .for("update");
-  if (!found) throw new NotFound();
+const peopleIn = (decision: Decision) => {
+  const all: (Who | { thing: string } | { duty: string } | undefined)[] = decision.kind === "passing" ? [...decision.to, decision.held_by, decision.after, decision.instead] : decision.kind === "acting" ? [decision.who, decision.for, decision.instead] : [decision.about, decision.to];
+  return all.flatMap((each) => (each && "person" in each ? [each.person] : []));
+};
+const thingsIn = (decision: Decision) =>
+  decision.kind === "passing" ? decision.things : decision.kind === "acting" ? [decision.paper, decision.for && "thing" in decision.for ? decision.for.thing : undefined].filter((id) => id !== undefined) : decision.about && "thing" in decision.about ? [decision.about.thing] : [];
+
+/** Nobody can point a decision at something they may not see, or at someone who isn't here. */
+async function checked({ db, person }: Context, given: Decision, before?: Decision): Promise<Decision> {
+  if (!canEncrypt()) throw new NotValid("This can't be kept safely here yet. DATA_KEY needs to be set first.");
+  const result = decisionShape.safeParse(given);
+  if (!result.success) throw new NotValid("That couldn't be kept. Say it another way?");
+  const decision = result.data;
+  if (decision.kind === "passing" && !decision.things.length && !decision.rest) throw new NotValid("Say what it is first.");
+  const here = new Set((await householdPeople(db, person.household.id)).map((each) => each.id));
+  const already = new Set(before ? [...peopleIn(before), ...thingsIn(before)] : []);
+  if (peopleIn(decision).some((id) => !here.has(id) && !already.has(id))) throw new NotFound();
+  for (const id of thingsIn(decision)) if (!already.has(id) && !(await hasAccess(db, person, id, "see"))) throw new NotFound();
+  return decision;
+}
+
+async function add(context: Context, given: Decision, onlyMe = false) {
+  const decision = await checked(context, given);
+  const [added] = await context.db
+    .insert(planRecords)
+    .values({ part: decision.kind, sealed: seal(decision), onlyMe, householdId: context.person.household.id, madeBy: context.person.id })
+    .returning({ id: planRecords.id });
+  await context.db.insert(planLevels).values({ recordId: added!.id, level: 1, by: context.person.id });
+  return { id: added!.id };
+}
+
+async function planOf(context: Context, id: string, away = false) {
+  const { db, person } = context;
+  const [found] = await db.select().from(planRecords).where(and(eq(planRecords.id, id), eq(planRecords.householdId, person.household.id))).for("update");
+  if (!found || !theirs(context, found) || (found.removedAt !== null) !== away) throw new NotFound();
   return found;
 }
 
-export const changePlan = guarded({ name: "change_plan", feature, kind: "save", roles }, async (context, { id, ...input }: { id: string } & Partial<NewPlan>) => {
+async function change(context: Context, id: string, given: Decision) {
   const found = await planOf(context, id);
-  context.expectVersion(id, found.version);
-  const next = await write(context, { ...read(found), about_thing: found.aboutThing, about_person: found.aboutPerson, ...input, part: found.part });
+  const before = read(found);
+  // A wish is in someone's own words, so only they can change them.
+  if (before.kind === "wish" && found.madeBy !== context.person.id) throw new NotValid("Those are somebody else's own words.");
+  const decision = await checked(context, given, before);
   const version = found.version + 1;
-  await context.db.update(planRecords).set({ ...next, version, changedAt: new Date() }).where(eq(planRecords.id, id));
-  return { id, version };
+  await context.db.update(planRecords).set({ part: decision.kind, sealed: seal(decision), aboutThing: null, aboutPerson: null, version, changedAt: new Date() }).where(eq(planRecords.id, id));
+  return { id, version, before };
+}
+
+export const addDecision = guarded({ name: "add_decision", feature, kind: "save", secret: true, roles }, async (context, { decision, only_me }: { decision: Decision; only_me?: boolean }) => {
+  await stillMay(context);
+  return add(context, decision, only_me);
 });
 
-export const removePlan = guarded({ name: "remove_plan", feature, kind: "save", roles }, async (context, { id }: { id: string }) => {
+/** Two things in the picture joined by hand. What that means is worked out here. */
+export const joinInPlan = guarded({ name: "join_in_plan", feature, kind: "save", secret: true, roles }, async (context, { one, other }: { one: string; other: string }) => {
+  const { facts, decisions } = await everything(context);
+  const meant = joined(facts, one, other);
+  if (!meant) throw new NotValid("Those two don't go together. You can say it in the box instead.");
+  // Joining the same thing to someone else changes their own answer. It doesn't make a second one.
+  const mine = decisions.find((each) => each.mine && ((each.kind === "passing" && meant.kind === "passing" && each.things.length === 1 && each.things[0] === meant.things[0])
+    || (each.kind === "acting" && meant.kind === "acting" && each.role === meant.role && JSON.stringify(each.for) === JSON.stringify(meant.for))));
+  if (!mine) return { ...(await add(context, meant)), said: sentenceFor(facts, meant) };
+  const next = mine.kind === "passing" && meant.kind === "passing" ? { kind: mine.kind, things: mine.things, to: meant.to, ...(mine.note ? { note: mine.note } : {}) } : meant;
+  await change(context, mine.id, next);
+  return { id: mine.id, was: bare(mine), said: sentenceFor(facts, next) };
+});
+
+/** Answers one question by pressing. The browser sends only which answer; what it means is worked out here. */
+export const answerPlan = guarded({ name: "answer_plan", feature, kind: "save", secret: true, roles }, async (context, { key, answer }: { key: string; answer: PlanAnswer }) => {
+  const { facts, decisions, checks } = await everything(context);
+  const settles: Settles = checks.find((each) => each.key === key)?.settle?.(answer) ?? settleLook(facts, key, answer);
+  if (!settles) throw new NotValid("That has changed since. Look at it again.");
+  if ("add" in settles) return { ...(await add(context, settles.add)), said: sentenceFor(facts, settles.add) };
+  const before = decisions.find((each) => each.id === settles.change)!;
+  await change(context, settles.change, settles.decision);
+  return { id: settles.change, was: bare(before), said: sentenceFor(facts, settles.decision) };
+});
+
+/** Puts a decision back as it was, or changes who may know of it. */
+export const changeDecision = guarded({ name: "change_decision", feature, kind: "save", secret: true, roles }, async (context, { id, decision, only_me }: { id: string; decision?: Decision; only_me?: boolean }) => {
+  await stillMay(context);
+  const found = await planOf(context, id);
+  if (only_me !== undefined) {
+    // It can only be kept from the other by whoever made it.
+    if (found.madeBy !== context.person.id) throw new NotFound();
+    await context.db.update(planRecords).set({ onlyMe: only_me }).where(eq(planRecords.id, id));
+  }
+  if (decision) await change(context, id, decision);
+  return { id };
+});
+
+export const removeDecision = guarded({ name: "remove_decision", feature, kind: "save", secret: true, roles }, async (context, { id }: { id: string }) => {
+  await stillMay(context);
   await planOf(context, id);
   await context.db.update(planRecords).set({ removedAt: new Date() }).where(eq(planRecords.id, id));
   return { id };
 });
-
-/**
- * Says how settled something is. Only a person does this, one step at a time going up, with what each
- * level needs. Moving it down is allowed and remembered. The AI has no way to call it.
- */
-export const setPlanLevel = guarded(
-  { name: "set_plan_level", feature, kind: "save", roles },
-  async (context, input: { id: string; level: PlanLevel; document_date?: string | null; document_place?: string | null; reviewed_by?: string | null; reviewed_on?: string | null }) => {
-    const { db, person } = context;
-    const found = await planOf(context, input.id);
-    if (input.level > found.level + 1) throw new NotValid("Move it up one step at a time.");
-    if (input.level === 4 && input.level > found.level && !(input.document_date && input.document_place?.trim())) throw new NotValid("Say the document's date and where it is.");
-    if (input.level === 5 && !(input.reviewed_by?.trim() && input.reviewed_on)) throw new NotValid("Say who reviewed it, and when.");
-    const { document_date, document_place, reviewed_by, reviewed_on } = input;
-    await db.insert(planLevels).values({ recordId: input.id, level: input.level, sealed: seal({ document_date, document_place, reviewed_by, reviewed_on }), by: person.id });
-    await db.update(planRecords).set({ level: input.level, changedAt: new Date() }).where(eq(planRecords.id, input.id));
-    return { id: input.id };
-  },
-);
-
-export const seePlans = guarded({ name: "see_plans", feature, kind: "read", roles }, async ({ db, person }, { part }: { part?: PlanPart }) => {
-  const found = await db
-    .select()
-    .from(planRecords)
-    .where(and(eq(planRecords.householdId, person.household.id), isNull(planRecords.removedAt), part ? eq(planRecords.part, part) : undefined))
-    .orderBy(desc(planRecords.changedAt))
-    .limit(limits().rowsPerQuery);
-  const levels = found.length
-    ? await db.select().from(planLevels).where(inArray(planLevels.recordId, found.map((each) => each.id))).orderBy(desc(planLevels.at))
-    : [];
-  const people = new Map((await householdPeople(db, person.household.id)).map((each) => [each.id, each.name]));
-  const rows = found.map((each) => {
-    const words = read(each);
-    const last = levels.find((one) => one.recordId === each.id && one.level === each.level);
-    const more = last?.sealed ? (unseal(last.sealed) as { reviewed_by?: string; reviewed_on?: string }) : {};
-    return {
-      id: each.id, part: each.part, ...words, who: (words.person && people.get(words.person)) || words.outside || "",
-      about_thing: each.aboutThing, about_person: each.aboutPerson,
-      level: each.level, settled: levelInWords(each.level as PlanLevel, more.reviewed_by, more.reviewed_on), version: each.version,
-    };
-  });
-  // Two records that answer the same question differently are both shown as disputed. Neither wins.
-  const question = (row: (typeof rows)[number]) =>
-    row.part === "keepsake" && row.about_thing ? `keepsake ${row.about_thing}` : row.part === "role" && row.role ? `role ${row.role} ${row.about_person ?? ""}` : null;
-  return rows.map((row) => {
-    const same = rows.filter((other) => question(other) !== null && question(other) === question(row));
-    return { ...row, disputed: new Set(same.map((other) => other.who)).size > 1 };
-  });
+export const bringBackDecision = guarded({ name: "bring_back_decision", feature, kind: "save", secret: true, roles }, async (context, { id }: { id: string }) => {
+  await stillMay(context);
+  await planOf(context, id, true);
+  await context.db.update(planRecords).set({ removedAt: null }).where(eq(planRecords.id, id));
+  return { id };
 });
 
-/** Everything the calculation needs, only from what this person may already see. */
-async function familyMap(context: Context): Promise<FamilyMap> {
+/**
+ * Says how settled something is. Only a person does this, one step at a time going up. A signed paper
+ * is one that is already written down, and a reviewer is one of the contacts, so nothing is typed.
+ * Moving it down is allowed and remembered. The AI has no way to call it.
+ */
+export const setPlanLevel = guarded({ name: "set_plan_level", feature, kind: "save", secret: true, roles }, async (context, { id, level, paper, reviewer }: { id: string; level: PlanLevel; paper?: string; reviewer?: string }) => {
+  await stillMay(context);
   const { db, person } = context;
-  const today = nowIn(person.household.timeZone).date;
-  const people = await householdPeople(db, person.household.id);
-  const [dependents, papers, objects, plans, money, jobs] = await Promise.all([
-    creationActions.dependent.list.inside(context, {}),
-    creationActions.document_record.list.inside(context, {}),
-    creationActions.object.list.inside(context, {}),
-    seePlans.inside(context, {}),
-    monthlyMoney(context),
-    repeatingTasks(context, today),
-  ]);
-  type Needs = { needs: { what: string; done_by?: string; stand_in?: string }[]; person?: string };
-  const keepsakes = new Set(plans.filter((plan) => plan.part === "keepsake" && (plan.person || plan.outside)).map((plan) => plan.about_thing));
-  const agreed = (role: "executor" | "guardian") => plans.some((plan) => plan.part === "role" && plan.role === role && plan.who);
-  return {
-    people,
-    duties: [
-      ...dependents.flatMap((each) =>
-        (each as unknown as Needs).needs.map((need) => ({
-          id: each.id, kind: "care" as const, what: `${need.what} for ${each.name}`, forWho: (each as unknown as Needs).person ?? null,
-          doneBy: need.done_by ?? null, standIn: need.stand_in ?? null, source: "recorded" as const,
-        })),
-      ),
-      ...jobs.map((job) => ({ id: job.id, kind: "job" as const, what: job.name, forWho: null, doneBy: job.person, standIn: job.others[0] ?? null, source: "recorded" as const, next: job.next })),
-      // Whoever has been paying a bill is taken to be the one who pays it. They can correct that.
-      ...money.bills.map((bill) => ({ id: bill.id, kind: "bill" as const, what: bill.name, forWho: null, doneBy: bill.paidBy, standIn: null, source: "inferred" as const, next: bill.next, amount: bill.amount })),
-    ],
-    income: money.income,
-    spending: money.spending,
-    savings: money.savings,
-    papers: papers.map((each) => {
-      const { who_knows, kept_at } = each as unknown as { who_knows?: string[]; kept_at?: string };
-      return { id: each.id, name: each.name, knownBy: who_knows ?? [], keptAt: kept_at ?? null };
-    }),
-    decisions: {
-      guardian: agreed("guardian"),
-      executor: agreed("executor"),
-      wishes: plans.filter((plan) => plan.part === "wish").map((plan) => plan.about_person ?? ""),
-      unassigned: objects.filter((each) => !keepsakes.has(each.id)).map(({ id, name }) => ({ id, name })),
-    },
-  };
+  const found = await planOf(context, id);
+  if (level > found.level + 1) throw new NotValid("Move it up one step at a time.");
+  const facts = await planFacts(context);
+  const why: Record<string, string | null> = {};
+  if (level === 4 && found.level < 4) {
+    const signed = facts.things.find((each) => each.id === paper && each.sort === "document_record");
+    if (!signed) throw new NotValid("Press the signed paper. If it isn't here yet, write down where it is first.");
+    const line = (name: string) => signed.lines.find(([label]) => label === name)?.[1] ?? null;
+    if (!line("Kept")) throw new NotValid(`Nobody has written down where ${signed.name} is kept.`);
+    Object.assign(why, { paper: signed.id, document_place: line("Kept"), document_date: line("Signed") ?? signed.checked });
+  }
+  if (level === 5) {
+    const by = facts.reviewers.find((each) => each.id === reviewer);
+    if (!by) throw new NotValid("Press who looked at it. They come from your contacts.");
+    Object.assign(why, { reviewed_by: by.name, reviewed_on: facts.today });
+  }
+  await db.insert(planLevels).values({ recordId: id, level, sealed: seal(why), by: person.id });
+  await db.update(planRecords).set({ level }).where(eq(planRecords.id, id));
+  return { id };
+});
+
+type KeptLook = { look: PlanLook; on: string };
+/**
+ * Looks ahead only when someone chooses to. Nothing about it is kept, shared or mentioned anywhere,
+ * unless they press "Keep this one". Then the next look at the same thing says what has changed.
+ */
+export const lookInPlan = guarded({ name: "look_in_plan", feature, kind: "read", roles }, async (context, { person, situation, before }: { person: string; situation: Situation; before?: PlanLook }): Promise<PlanLook & { since: LookSince | null; keptOn: string | null }> => {
+  const { facts, decisions } = await everything(context);
+  if (!facts.people.some((each) => each.id === person && each.role !== "child")) throw new NotFound();
+  const look = lookAhead(facts, decisions, person, situation);
+  const kept = (await keptLooks(context)).find(({ look: one }) => one.person === person && one.situation === situation);
+  const on = kept ? dayInWords(kept.on, facts.today) : null;
+  return { ...look, keptOn: on, since: before ? since(before, look) : kept ? since(kept.look, look, on) : null };
+});
+
+async function keptLooks({ db, person }: Context): Promise<KeptLook[]> {
+  const found = await db.select().from(planLooks).where(eq(planLooks.madeBy, person.id)).orderBy(desc(planLooks.at)).limit(limits().planLooksToKeep);
+  return found.map((each) => unseal(each.sealed) as KeptLook);
 }
 
-/** Runs only when someone chooses to. Nothing about it is kept, shared or mentioned anywhere else. */
-export const runWhatIf = guarded(
-  { name: "what_if", feature, kind: "read", roles },
-  async (context, { person, situation, before }: { person: string; situation: Situation; before?: WhatIf }) => {
-    const map = await familyMap(context);
-    if (!map.people.some((each) => each.id === person)) throw new NotFound();
-    const look = whatIf(map, person, situation);
-    return { ...look, since: before ? compare(before, look) : null };
-  },
-);
+export const keepLook = guarded({ name: "keep_look", feature, kind: "save", secret: true, roles }, async (context, { person, situation }: { person: string; situation: Situation }) => {
+  if (!canEncrypt()) throw new NotValid("This can't be kept safely here yet. DATA_KEY needs to be set first.");
+  const { facts, decisions } = await everything(context);
+  if (!facts.people.some((each) => each.id === person && each.role !== "child")) throw new NotFound();
+  const { db } = context;
+  await db.insert(planLooks).values({ householdId: context.person.household.id, madeBy: context.person.id, sealed: seal({ look: lookAhead(facts, decisions, person, situation), on: facts.today } satisfies KeptLook) });
+  const recent = await db.select({ id: planLooks.id }).from(planLooks).where(eq(planLooks.madeBy, context.person.id)).orderBy(desc(planLooks.at)).limit(limits().planLooksToKeep);
+  await db.delete(planLooks).where(and(eq(planLooks.madeBy, context.person.id), notInArray(planLooks.id, recent.map((each) => each.id))));
+  return {};
+});
+
+/** Rewrites what was kept when planning had six parts. Reading understands both, so this can run at any time. */
+export async function convertEarlierPlans(db?: Database) {
+  const on = db ?? (await database());
+  const found = await on.select().from(planRecords).where(notInArray(planRecords.part, ["passing", "acting", "wish"]));
+  for (const row of found) {
+    const decision = read(row);
+    await on.update(planRecords).set({ part: decision.kind, sealed: seal(decision), aboutThing: null, aboutPerson: null }).where(eq(planRecords.id, row.id));
+  }
+  return { converted: found.length };
+}

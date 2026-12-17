@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Plus } from "lucide-react";
+import { BookOpenCheck, LibraryBig, MessageCircle, Network, Plus } from "lucide-react";
 import { DrawnPicture } from "@/components/art/picture";
 import { KnownLooks } from "@/components/art/scene";
 import { coverOf } from "@/components/art/covers";
 import { Face } from "@/components/basic/face";
+import { Player } from "@/components/basic/player";
 import type { About, ChatFace, FeedPost } from "@/shared/family";
 import { AppSheet } from "@/app/shell/AppSheet";
 import { appAction } from "@/app/shell/app-action";
@@ -26,7 +27,7 @@ function Pointed({ about }: { about: About }) {
     // eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy.
     return <img className={styles.sent_photo} src={`/api/files/${about.id}`} alt={about.title || "A photo"} />;
   }
-  if (about.kind === "voice") return <audio controls preload="none" src={`/api/files/${about.id}`} />;
+  if (about.kind === "voice") return <Player file={about.id} />;
   const href = about.kind === "story" ? `/story/${about.id}` : about.kind === "module" ? `/open/${about.id}` : null;
   const name = about.title || about.kind;
   return href ? <Link className={styles.pointed} href={href}>{name}</Link> : <p className={styles.pointed}>{name}</p>;
@@ -82,9 +83,9 @@ export function Family({ faces, news, week, live }: { faces: ChatFace[]; news: N
       </nav>
       </KnownLooks>
       <nav className={styles.doors} aria-label="The family's own pages">
-            {home.features.includes("information") && <Link href="/family/knows">What our home knows</Link>}
-            <Link href="/family/history">Our family&apos;s history</Link>
-            <Link href="/family/storybook">The Family Storybook</Link>
+            {home.features.includes("information") && <Link href="/family/knows"><BookOpenCheck aria-hidden />What our home knows</Link>}
+            <Link href="/family/history"><Network aria-hidden />Our family&apos;s history</Link>
+            <Link href="/family/storybook"><LibraryBig aria-hidden />The Family Storybook</Link>
       </nav>
       <Week week={week} />
       <Feed news={news} />
@@ -153,14 +154,14 @@ function Feed({ news }: { news: News }) {
       <ul className={styles.posts}>
         {posts.map((post) => (
           <li key={post.id} className={styles.card}>
-            <p><strong>{post.by}</strong> <time dateTime={post.at}>{when(post.at)}</time></p>
+            <div className={styles.by}><Face name={post.by} /><span><strong>{post.by}</strong><time dateTime={post.at}>{when(post.at)}</time></span></div>
             {post.text && <p>{post.text}</p>}
             {post.about && <Pointed about={post.about} />}
             <div className={styles.reactions} role="group" aria-label="React">
               {FACES.map((emoji) => {
                 const by = post.reactions.filter((each) => each.emoji === emoji);
                 return (
-                  <button key={emoji} type="button" aria-pressed={by.some((each) => each.mine)} aria-label={`${emoji} ${by.map((each) => each.by).join(", ")}`} onClick={() => void appAction("react", { post: post.id, emoji }).then(then)}>
+                  <button key={emoji} type="button" data-used={by.length > 0 || undefined} aria-pressed={by.some((each) => each.mine)} aria-label={`${emoji} ${by.map((each) => each.by).join(", ")}`} onClick={() => void appAction("react", { post: post.id, emoji }).then(then)}>
                     {emoji}{by.length > 0 && ` ${by.length}`}
                   </button>
                 );
@@ -168,8 +169,8 @@ function Feed({ news }: { news: News }) {
             </div>
             {post.comments.map((comment) => (
               <div key={comment.id} className={styles.comment}>
-                <strong>{comment.by}</strong> {comment.text}
-                {comment.recording && <audio controls preload="none" src={`/api/files/${comment.recording}`} />}
+                <Face name={comment.by} />
+                <div><strong>{comment.by}</strong>{comment.text}{comment.recording && <Player file={comment.recording} />}</div>
               </div>
             ))}
             <form

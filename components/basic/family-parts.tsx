@@ -10,6 +10,7 @@ import { listOf, shown } from "@/components/kit";
 import { useRecorder } from "@/components/recorder";
 import { CARDS, cardOf, type CardId } from "@/shared/experiences";
 import { Face } from "./face";
+import { Player } from "./player";
 
 /*
  * Opening things, talking to people, and the family's own history. They report what was pressed
@@ -95,7 +96,7 @@ export const RecordVoice = defineComponent({
     return (
       <div className="wt-record">
         <strong>{shown(props.label)}</strong>
-        {ID.test(file) && <audio controls preload="none" src={`/api/files/${file}`} />}
+        {ID.test(file) && <Player file={file} />}
         <button type="button" className="wt-button" data-style="quiet" data-on={on} disabled={!keep || keeping} onClick={() => void toggle(say)}>
           {keeping ? "Keeping it…" : on ? "Stop" : ID.test(file) ? "Record it again" : "Start recording"}
         </button>

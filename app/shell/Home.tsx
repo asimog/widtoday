@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowUp, Sparkles } from "lucide-react";
 import GridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import { Renderer } from "@openuidev/react-lang";
@@ -110,11 +111,11 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
 
       {!home.started && home.mayMake && (describing ? <WhoIsHere onDone={() => setDescribing(false)} /> : <Beginning />)}
 
-      {home.tryAsking && home.started && (
-        <button type="button" className={styles.try} onClick={() => openAsk({ words: home.tryAsking! })}>
-          <span>Try asking</span>
-          {home.tryAsking}
-        </button>
+      {home.mayMake && home.started && (
+        <div className={styles.ask_bar}>
+          <button type="button" onClick={() => openAsk()}>Ask for anything<i aria-hidden><ArrowUp /></i></button>
+          {home.tryAsking && <button type="button" className={styles.try} onClick={() => openAsk({ words: home.tryAsking! })}><Sparkles aria-hidden /><span><small>Try asking</small>{home.tryAsking}</span></button>}
+        </div>
       )}
 
       {home.apps.length > 0 && (

@@ -2,6 +2,7 @@
 
 import { VerticalTimeline, VerticalTimelineElement } from "react-vertical-timeline-component";
 import "react-vertical-timeline-component/style.min.css";
+import { Player } from "./player";
 
 export type Moment = { title: string; text: string; when: string; kind: string; who: string; photo: string; recording: string };
 const MARKS: Record<string, [string, string]> = {
@@ -29,7 +30,7 @@ export default function HistoryView({ moments }: { moments: Moment[] }) {
               {/* eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy. */}
               {each.photo && <img src={`/api/files/${each.photo}`} alt="" loading="lazy" />}
               {each.text && <p>{each.text}</p>}
-              {each.recording && <audio controls preload="none" src={`/api/files/${each.recording}`} />}
+              {each.recording && <Player file={each.recording} />}
               {each.who && each.who !== each.title && <small>{each.who}</small>}
             </VerticalTimelineElement>
           );

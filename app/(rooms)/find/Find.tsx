@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
+import { Player } from "@/components/basic/player";
 import { appAction } from "@/app/shell/app-action";
 import { AppSheet } from "@/app/shell/AppSheet";
 import { useAsk } from "@/app/shell/AskProvider";
@@ -98,7 +99,7 @@ function FilePart({ id, kind, title }: { id: string; kind: string; title: string
   const src = `/api/files/${id}`;
   // eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy.
   if (kind === "photo" || kind === "drawing") return <img className={styles.sent_photo} src={src} alt={title || "A photo"} />;
-  if (kind === "voice") return <audio controls src={src} />;
+  if (kind === "voice") return <Player file={id} />;
   if (kind === "video") return <video className={styles.sent_photo} controls src={src} />;
   if (kind === "document") return <a className={styles.pointed} href={src}>Open the document</a>;
   return null;

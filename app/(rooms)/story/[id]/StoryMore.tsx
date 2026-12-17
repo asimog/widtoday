@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { Player } from "@/components/basic/player";
 import { useAsk } from "@/app/shell/AskProvider";
 import { StorybookButton } from "@/app/shell/StorybookButton";
 import styles from "@/app/shell/shell.module.css";
@@ -21,7 +22,7 @@ export function StoryMore({ story, onDone, children }: { story: OpenedStory; onD
         {story.from.map((each) => (
           <div key={each.id} className={styles.quiet}>
             <p>Made from “{each.title}”.</p>
-            {each.recording && <audio controls preload="none" src={`/api/files/${each.recording}`} aria-label={`The recording of ${each.title}`} />}
+            {each.recording && <Player file={each.recording} label={`the recording of ${each.title}`} />}
           </div>
         ))}
         <div className={styles.options}>

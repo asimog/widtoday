@@ -243,7 +243,7 @@ export const Meter = defineComponent({
     return (
       <dl className="wt-stat wt-meter">
         <dt>{shown(props.label)}</dt>
-        {(values.length ? values : [{ name: "", value: null }]).map(({ name, value }, index) => <dd key={index}>{name && <small>{name} </small>}{value === null ? "…" : unitOf(measure, value)}</dd>)}
+        {(values.length ? values : [{ name: "", value: null }]).map(({ name, value }, index) => <dd key={index}>{name && <small>{name} </small>}{value === null ? <span className="wt-not-yet">Not yet</span> : unitOf(measure, value)}</dd>)}
       </dl>
     );
   },

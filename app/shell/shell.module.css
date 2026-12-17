@@ -1,4 +1,5 @@
-.app { min-height: 100dvh; background: var(--background); color: var(--text); }
+/* As tall as the window, whatever stands above the toolbar and the page. */
+.app { display: flex; flex-direction: column; height: 100dvh; background: var(--background); color: var(--text); }
 .app[data-easier="true"] { font-size: 1.25rem; }
 .app[data-easier="true"] :is(button, a, input, select, textarea) { min-height: 3.5rem; }
 .page { padding-bottom: 2rem; }
@@ -12,6 +13,7 @@
 .home > section { display: grid; gap: 0.75rem; }
 .top { position: relative; overflow: hidden; border-radius: 1.5rem; }
 .top_picture { display: block; width: 100%; height: clamp(12.5rem, 36vw, 18rem); object-fit: cover; object-position: 50% 45%; background: #e9dfc9; }
+@media (min-width: 768px) { .top_picture { object-position: 50% 24%; } }
 .top h1 { position: absolute; inset: auto auto 0.75rem 0.75rem; margin: 0; padding: 0.375rem 0.875rem; border-radius: 1rem; background: rgb(255 255 255 / 92%); }
 .card { position: relative; display: grid; gap: 0.75rem; min-width: 0; padding: 1.25rem; border-radius: 1.5rem; background: var(--card); box-shadow: 0 1px 3px rgb(20 18 74 / 12%); overflow-wrap: anywhere; }
 .card[data-alone] { padding: clamp(0.75rem, 3vw, 1.5rem); }
@@ -31,6 +33,7 @@
 .due ul { display: grid; gap: 0.75rem; }
 .due li { display: grid; gap: 0.75rem; padding: 1rem 1.25rem; border-radius: 1.25rem; background: var(--card); }
 .due li p { display: grid; }
+.due :global(.wt-button) { padding-inline: 1rem; }
 .due time { color: var(--quiet); font-size: 0.9375rem; }
 .face { width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--soft); font-size: 1.5rem; }
 .coming { color: var(--quiet); }
@@ -39,12 +42,12 @@
 .ask_card { display: grid; gap: 0.75rem; justify-items: start; padding: 1rem 1.25rem; border-radius: 1.25rem; background: var(--soft); overflow-wrap: anywhere; }
 .ask_card a { color: var(--action); text-decoration: underline; }
 .ask_card label { display: grid; gap: 0.25rem; width: 100%; font-weight: 600; }
-.ask_card input, .field input, .write input, .sharing select { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; background: #fff; }
+.ask_card input, .field input, .write input, .sharing select { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1.5px solid var(--edge); border-radius: 0.75rem; background: #fff; }
 
 .sheet { z-index: 1100; width: 100%; max-width: 36rem; margin-inline: auto; max-height: 88dvh; overflow: auto; border-radius: 1.5rem 1.5rem 0 0; background: var(--card) !important; color: var(--text); }
 .sheet > * { display: grid; gap: 1rem; padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
 .sheet header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
-.sheet textarea { width: 100%; padding: 0.75rem; border: 1.5px solid #8a89a6; border-radius: 0.75rem; background: #fff; }
+.sheet textarea { width: 100%; padding: 0.75rem; border: 1.5px solid var(--edge); border-radius: 0.75rem; background: #fff; }
 .round { flex: none; display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--soft); color: var(--text); }
 .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.75rem; }
 .pick button { display: grid; gap: 0.375rem; padding: 0.375rem 0.375rem 0.625rem; border-radius: 1rem; background: var(--soft); font-weight: 600; font-size: 0.9375rem; line-height: 1.25; }
@@ -64,7 +67,7 @@
 .colours span { flex-basis: 100%; font-weight: 600; }
 .colours button { width: 2.75rem; height: 2.75rem; border: 2px solid #c9c7dd; border-radius: 50%; }
 .colours [aria-checked="true"] { outline: 3px solid var(--action); outline-offset: 2px; }
-.sheet canvas { width: 100%; height: auto; border-radius: 1rem; }
+.sheet canvas:not(:global(.wt-face) canvas) { width: 100%; height: auto; border-radius: 1rem; }
 
 .pulse { font-size: 1.25rem; font-weight: 700; text-align: center; text-wrap: balance; animation: pulse 2.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
@@ -114,9 +117,19 @@
 .posts { display: grid; gap: 1rem; }
 .posts time { color: var(--quiet); font-size: 0.9375rem; }
 .reactions { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.reactions button { min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 999px; }
-.reactions [aria-pressed="true"] { background: var(--soft); }
-.comment { padding-inline-start: 0.75rem; }
+.reactions { gap: 0.125rem; margin-inline: -0.375rem; }
+.reactions button { min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 999px; transition: scale 0.15s; }
+.reactions button:not([data-used]) { filter: grayscale(0.6); opacity: 0.6; }
+.reactions button:is(:hover, :focus-visible, [data-used]) { filter: none; opacity: 1; }
+.reactions button:active { scale: 1.2; }
+.reactions [data-used] { background: var(--soft); font-weight: 600; }
+.reactions [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--action); }
+.by { display: flex; align-items: center; gap: 0.75rem; }
+.by > span:last-child { display: grid; line-height: 1.3; }
+.by :global(.wt-face) { --face: 2.75rem; }
+.comment { display: flex; align-items: start; gap: 0.625rem; }
+.comment :global(.wt-face) { --face: 2rem; }
+.comment > div { display: grid; gap: 0.25rem; padding: 0.5rem 0.875rem; border-radius: 0.375rem 1.125rem 1.125rem 1.125rem; background: var(--soft); }
 
 .apps { display: flex; gap: 0.5rem; padding: 0.125rem 0 0.25rem; overflow-x: auto; }
 .apps a { flex: none; display: grid; justify-items: center; align-content: start; gap: 0.375rem; width: 5.25rem; font-size: 0.875rem; font-weight: 600; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
@@ -126,14 +139,14 @@
 .own_app > span:first-child { font-size: 2rem; }
 .own_app strong { display: block; font-size: 1.0625rem; }
 .app_ask { display: flex; gap: 0.5rem; }
-.app_ask input { flex: 1; min-width: 0; min-height: 3rem; padding: 0 1rem; border: 1.5px solid #8a89a6; border-radius: 1rem; background: #fff; }
+.app_ask input { flex: 1; min-width: 0; min-height: 3rem; padding: 0 1rem; border: 1.5px solid var(--edge); border-radius: 1rem; background: #fff; }
 .app_ask button { flex: none; white-space: nowrap; }
 .story_link { display: flex; align-items: center; gap: 1rem; font-weight: 700; }
 .story_link canvas { width: 5rem; height: auto; border-radius: 0.375rem 0.75rem 0.75rem 0.375rem; }
 
 .saved_earlier { position: sticky; top: 0; z-index: 15; margin: 0; padding: calc(0.625rem + env(safe-area-inset-top)) 1rem 0.625rem; background: var(--text); color: #fff; font-weight: 600; text-align: center; text-wrap: balance; }
 
-.sample { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.25rem; max-width: 60rem; margin: 0 auto; padding: calc(0.625rem + env(safe-area-inset-top)) 1rem 0; }
+.sample { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.25rem; flex: none; box-shadow: 0 1px 0 var(--line); padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.375rem; }
 .sample_faces { display: flex; gap: 0.375rem; }
 .sample_faces button { display: grid; justify-items: center; gap: 0.125rem; min-width: 3.375rem; font-size: 0.8125rem; font-weight: 600; line-height: 1.2; }
 .sample_faces :global(.wt-face) { --face: 2.75rem; }
@@ -157,11 +170,20 @@
 .begin li::before { content: ""; flex: none; width: 0.75rem; height: 0.75rem; border: 2px solid var(--action); border-radius: 50%; }
 .begin li[data-made="true"] { color: inherit; }
 .begin li[data-made="true"]::before { background: var(--done); border-color: var(--done); }
-.try { display: grid; gap: 0.125rem; width: 100%; padding: 0.875rem 1.25rem; border: 2px dashed #a9a7c6; border-radius: 1.25rem; text-align: start; font-weight: 600; }
-.try span { color: var(--quiet); font-size: 0.875rem; }
-.try:disabled { opacity: 0.6; }
-.doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.75rem; }
-.doors a { display: grid; align-items: center; min-height: 3.5rem; padding: 0.5rem 1.25rem; border-radius: 1.25rem; background: var(--card); color: var(--action); font-weight: 600; }
+/* One place to ask from a home. It opens their own chat with the words ready. */
+.ask_bar { display: grid; gap: 0.375rem; padding: 0.5rem; border-radius: 1.75rem; background: var(--card); box-shadow: 0 1px 3px rgb(20 18 74 / 12%); }
+.ask_bar > button:first-child { display: flex; align-items: center; justify-content: space-between; min-height: 3.25rem; padding: 0.25rem 0.25rem 0.25rem 1.25rem; border-radius: 999px; background: var(--soft); color: var(--quiet); font-size: 1.0625rem; text-align: start; }
+.ask_bar i { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--action); color: #fff; }
+.ask_bar i svg { width: 1.25rem; }
+.try { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.375rem 1.25rem 0.5rem; border-radius: 1.25rem; text-align: start; font-weight: 600; line-height: 1.35; }
+.try > svg { flex: none; width: 1.25rem; color: var(--private); }
+.try > span { display: grid; }
+.try small { color: var(--quiet); font-size: 0.875rem; font-weight: 400; }
+.doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 0.75rem; }
+.doors a { display: grid; justify-items: center; align-content: start; gap: 0.5rem; padding: 0.875rem 0.5rem; border-radius: 1.25rem; background: var(--card); box-shadow: 0 1px 3px rgb(20 18 74 / 12%); font-size: 0.9375rem; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
+.doors svg { width: 1.5rem; height: 1.5rem; color: var(--action); }
+.doors a:nth-child(2) svg { color: #a84f00; }
+.doors a:nth-child(3) svg { color: var(--private); }
 .week { display: grid; gap: 0.75rem; }
 .week a { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: 1rem; padding: 0.5rem; border-radius: 1.25rem; background: var(--card); }
 .week canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0.875rem; }
@@ -174,6 +196,7 @@
 .print_bar a { color: var(--action); font-weight: 600; }
 @media print {
   .bar, .print_bar, .wrong, .toast, .saved_earlier, .buttons, .sample { display: none !important; }
+  .app { display: block; height: auto; }
   .page, .app { min-height: 0; padding: 0; background: #fff; }
   .print, .home { display: block; max-width: none; padding: 0; }
   .card { box-shadow: none; }

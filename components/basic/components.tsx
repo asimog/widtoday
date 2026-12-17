@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { action, defineComponent, reactive, useIsStreaming, useStateField } from "@openuidev/react-lang";
+import { TrendingUp, TriangleAlert } from "lucide-react";
 import { z } from "zod/v4";
 import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
 import { catalogue, catalogueEveryday, catalogueFamily, catalogueSenior, stackOf } from "./catalogue";
@@ -43,7 +44,7 @@ export const Stat = defineComponent({
   props: z.object({ label: z.string(), value: z.union([z.string(), z.number()]), tone: tone.optional() }),
   component: ({ props }) => (
     <dl className="wt-stat" data-tone={props.tone ?? "normal"}>
-      <dt>{shown(props.label)}</dt>
+      <dt>{shown(props.label)}{props.tone === "bad" && <TriangleAlert role="img" aria-label="needs care" />}{props.tone === "good" && <TrendingUp role="img" aria-label="going well" />}</dt>
       {/* A changed number counts, unless the person asked for less movement. */}
       <dd>{typeof props.value === "number" && Number.isFinite(props.value) ? <Counted value={props.value} /> : shown(props.value) || "–"}</dd>
     </dl>
@@ -159,6 +160,7 @@ export const Slider = defineComponent({
           max={props.max ?? 100}
           step={props.step ?? 1}
           value={value}
+          style={{ "--part": `${((value - (props.min ?? 0)) / ((props.max ?? 100) - (props.min ?? 0) || 1)) * 100}%` } as React.CSSProperties}
           onChange={(event) => field.setValue(Number(event.target.value))}
         />
       </div>

@@ -25,10 +25,13 @@
   --quiet: #55547a;
   --action: #2f3cf0;
   --private: #6d4df2;
-  --done: #1d8a3c;
+  --done: #197a35;
   --problem: #b3261e;
   --soft: #efedfb;
   --card: #ffffff;
+  --line: #e3deef;
+  --edge: #8a89a6;
+  --warm: #8a4b00;
 }
 
 body {

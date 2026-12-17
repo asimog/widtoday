@@ -16,21 +16,19 @@ The combined plan of 17 December. It is in `PLAN.md`, on the owner's computer on
 
 ## Just finished
 
-- A chat with WidToday is one screen and the box (`app/shell/chat/Stage.tsx`). What else can be done is in "…". People's messages to each other are still listed. Something about another subject takes the screen's place and the old one can be brought back; in a thing's own chat it moves to a new private chat.
-- All stories are read in the chat and fit a phone. Spectacle is gone; slideshows use Motion.
-- The simulator: `shared/lab` (movement, planets, amounts, wheels, heat, electricity, light, ripples, gas), drawn by `components/experiences/lab*.ts(x)`. Tested against textbook sums in `tests/unit/lab.test.ts`.
-- The catalogue: `components/basic/catalogue.tsx`, about 60 cards, with 16 new kinds of record in `shared/creations.ts` and the `list_duties` tool.
-- Sixteen experience libraries, each with its own root, from one table in `shared/life.ts`.
-- One more try when the AI goes quiet (`agent/patience.ts`); one request can't make the same list twice; a group passes to the grown-up in it longest; live updates on for chats; retelling a changed story keeps its choices.
+- **The catalogue's look.** Every card, all 16 libraries and the simulator were opened in a browser at 390 px, and some at desktop width. The shared card is in `components/basic/card.tsx`: pressing a card opens it, people show as faces (`who`), and `Cover` shows who does something and who could step in. One voice player (`player.tsx`) and one day picker (`days.tsx`) are used everywhere.
+- **The simulator's page.** The world stays in sight while its sliders are moved, and stands beside them on a wide screen. Amounts that go round, such as blood, are drawn as a circle.
+- **The app's pages.** Home has a place to ask, More is grouped rows, Family shows faces. In the sample family the toolbar and the message box used to sit below the screen; that is fixed.
+- **The Will Planner**, as `PLAN.md` part 8 says. Shapes in `shared/planning.ts`, all calculation in `server/engines/plan.ts`, records and feeds in `server/records/planning`, the private library in `components/plan`, the page in `app/(rooms)/more/planning`, and what is said in `agent/plan.ts` through `/api/plan`. Joining, dragging, Undo, dotted lines, looking ahead and comparing were pressed in a browser, with a made-up AI answer.
 
 ## Left to do
 
-1. Make the catalogue's components and the whole app look and feel better. The owner asked for this, and gave two references: OpenUI's Material UI design-system example, and the `moi` repository. No catalogue card has been looked at in a browser yet.
-2. The planner: the three kinds of decision, the picture, the Run, "only me", the one-page summary and the private `plan` library. Not started; `shared/planning.ts` and the form in `app/(rooms)/more/planning` are still the old ones.
+1. Finish the planner: look at it on desktop and as Raj, print the one page, and check in a browser that nobody else's downloaded files name it. If the two write to WidToday about their plans in an ordinary chat, those words are still saved as plain text.
+2. Check streaming: a new screen appears line by line, and a change streams into the open screen without blanking it (`Stage.tsx`, `LiveScreen.tsx`, `agent/run.ts`, `agent/write.ts`). Not started.
 3. Remove the old solar system viewer in `public/space`, once the simulator's is judged as good. Old science components are kept only so saved screens open.
-4. Bring five old test scripts up to date: `test:new-home`, `test:browser`, `test:screens`, `test:ai`, `test:ai:screens`.
-5. Update `docs/` (CHAT, EXPERIENCES, COMPONENTS, PAGES, PLANNING, DECISIONS) and the chat rule in `AGENTS.md`. They still describe the app before this work.
-6. Then test with the real AI, try it on a real phone, deploy, and record the video.
+4. Bring five old test scripts up to date: `test:new-home`, `test:browser`, `test:screens`, `test:ai`, `test:ai:screens`. `test:screens` also presses the old planning form.
+5. Update `docs/` and the chat rule in `AGENTS.md`. None of the docs have been updated: they still describe the app before 17 December, and `PLANNING.md` still says the Will Planner waits for a design.
+6. Then test with the real AI, try it on a real phone, deploy, and record the video. Nothing has been tried with the real AI since the catalogue or the planner was built.
 
 ## What exists
 
@@ -44,14 +42,14 @@ The combined plan of 17 December. It is in `PLAN.md`, on the owner's computer on
 
 - `test:new-home`, `test:browser`, `test:screens`, `test:ai` and `test:ai:screens` still press the Ask button, which is gone. They need rewriting for the chats. `test:chat` covers much of the same ground.
 - Since the trial run was removed, an experiment can be well written and still show the wrong thing. Before that the AI once dropped a heart on the grass to show a heartbeat. The prompt now says not to; nothing checks it.
-- Streaming a change into an open screen, the 16 libraries and the catalogue's cards have passed tests but have not been tried with the real AI or looked at.
+- Streaming a change into an open screen, the 16 libraries and the catalogue's cards have not been tried with the real AI.
 - Once in about ten runs the AI service didn't answer a small change within 240 seconds. The person is told, and nothing is lost.
 - Asked for an app with a list, the AI once made two lists with the same name.
 - A `Model` is as right as the AI's idea of the thing. It is called a simplified model on screen, but nothing checks the mechanics.
 - Other people's messages reach an open chat within about 6 seconds, unless live updates are turned on.
 - Not tried yet: photos and voice notes in the new message box, changing a story in its chat, and all of it on a real phone.
 - `npm audit` reports 16 issues, 5 of them high. All come from two packages: an old `esbuild` inside `drizzle-kit`, whose server we never start, and old text and address readers inside `spectacle`, the slideshow. We give it no Markdown or code.
-- The owner asked for end-to-end tests only, so `npm test` has no tests for what was added on 17 December, and hasn't been run since.
+- `npm test` passed with 344 tests on 17 December, before two last small lint fixes. The catalogue's looks have no test: they were only looked at.
 - Files in an S3 store were tested against a stand-in that doesn't check signatures. Try a real one before deploying.
 - `npm run test:ai` and `npm run test:ai:backend` haven't been run since the components and screens were built.
 - Nothing has been tried on a real phone yet. Moving paper in dream stories and the space view are the heaviest.
@@ -69,9 +67,14 @@ Nothing here is optional. This is only the order.
 3. Done: family records and the calculations
 4. Done: the component list, agreed with the owner
 5. Done: components, pages, experiences and the sample family
-6. The Will Planner, when the owner's design arrives
+6. Done: the Will Planner. Not tried with the real AI
 
 ## Notes for the next agent
+
+- Answers to button presses are remembered for two days. An action that says something private needs `secret: true`, or its answer is kept as plain text.
+- Nothing outside `app/(rooms)/more/planning/PlanScreen.tsx` may import from `components/plan`. A test holds this, and that the planner has one box.
+- To look at every card at once, make a page outside `(rooms)` that gives `ProgramView` a program for each, and delete it afterwards.
+- `moi` is under the Elastic License: ideas only. OpenUI's examples are MIT.
 
 Write here only what can't be learned from the code or docs: why something odd was done, what was tried and failed, and what is half finished.
 

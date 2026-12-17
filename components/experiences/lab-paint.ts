@@ -58,8 +58,31 @@ export function paint(canvas: HTMLCanvasElement, panel: Panel, view: View): (at:
     ctx.fillStyle = `rgb(255 250 225 / ${30 + r * 25}%)`;
     ctx.fillRect(x * wide, y * high, r, r);
   }
-  for (const shape of panel.shapes) draw(ctx, shape, px, scale);
+  for (const shape of panel.shapes) if (shape.s !== "word") draw(ctx, shape, px, scale);
+  names(ctx, panel.shapes.filter((each) => each.s === "word"), px, panel.back === "plain" || panel.back === "air");
   return px;
+}
+
+/** Words come last and keep out of each other's way, so every one can be read. */
+function names(ctx: CanvasRenderingContext2D, words: Extract<Shape, { s: "word" }>[], px: (at: Vec) => Vec, light: boolean) {
+  const taken: [number, number, number, number][] = [];
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = light ? "rgb(255 255 255 / 80%)" : "rgb(11 10 31 / 75%)";
+  for (const each of words) {
+    const high = each.size ?? 13;
+    ctx.font = `600 ${high}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    const [x, y] = px(each.at);
+    const half = ctx.measureText(each.text).width / 2 + 2;
+    const free = (by: number) => taken.every(([a, b, c, d]) => x + half < a || x - half > c || y + by + high / 2 < b || y + by - high / 2 > d);
+    const by = [0, high + 3, -high - 3, 2 * high + 6, -2 * high - 6].find(free) ?? 0;
+    taken.push([x - half, y + by - high / 2, x + half, y + by + high / 2]);
+    if (!light || !each.colour) ctx.strokeText(each.text, x, y + by);
+    ctx.fillStyle = each.colour ?? "#14124a";
+    ctx.fillText(each.text, x, y + by);
+  }
 }
 
 function path(ctx: CanvasRenderingContext2D, points: Vec[], px: (at: Vec) => Vec) {
@@ -71,7 +94,7 @@ function draw(ctx: CanvasRenderingContext2D, shape: Shape, px: (at: Vec) => Vec,
   switch (shape.s) {
     case "ball": {
       const [x, y] = px(shape.at);
-      const r = Math.max(shape.r * scale, 2);
+      const r = Math.max(shape.r * scale, 3);
       if (shape.glow) {
         const soft = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 2.6);
         soft.addColorStop(0, shape.colour);
@@ -166,14 +189,6 @@ function draw(ctx: CanvasRenderingContext2D, shape: Shape, px: (at: Vec) => Vec,
       ctx.beginPath();
       for (const turn of [0, 2.5, -2.5]) ctx.lineTo(b[0] + Math.cos(way + turn) * 11, b[1] + Math.sin(way + turn) * 11);
       return void ctx.fill();
-    }
-    case "word": {
-      const [x, y] = px(shape.at);
-      ctx.font = `600 ${shape.size ?? 13}px "Plus Jakarta Sans", system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = shape.colour ?? "#14124a";
-      return void ctx.fillText(shape.text, x, y);
     }
     case "wheel": {
       const [x, y] = px(shape.at);

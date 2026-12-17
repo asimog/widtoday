@@ -27,7 +27,7 @@
 /* A told story fills the screen it is on: the picture takes what the words and the buttons leave. */
 .wt-told { display: flex; flex-direction: column; gap: 0.75rem; block-size: 100cqb; min-block-size: 24rem; padding: 0.75rem 0.75rem max(0.75rem, env(safe-area-inset-bottom)); }
 .wt-told-page { flex: 1 1 0; min-block-size: 0; display: flex; flex-direction: column; }
-.wt-told .wt-turn { flex: none; margin: 0; }
+.wt-told .wt-turn { flex: none; inline-size: min(44rem, 100%); margin: 0 auto; }
 .wt-view { flex: 1 1 0; min-block-size: 9rem; inline-size: 100%; display: grid; place-items: center; container-type: size; }
 .wt-view > .wt-scene { aspect-ratio: auto; inline-size: min(100cqi, 133.3cqb); block-size: min(100cqb, calc(100cqi / 0.774)); }
 .wt-scene > canvas, .wt-scene > .wt-layer > canvas { object-fit: cover; }
@@ -68,6 +68,7 @@
 .wt-the-end { margin: 0; font-size: 1.25rem; font-weight: 700; text-align: center; }
 
 .wt-engine { display: grid; justify-items: center; gap: 0.75rem; margin: 0; }
+.wt-molecule, .wt-fall-frame { max-inline-size: 100%; }
 .wt-engine > .wt-field, .wt-engine > .wt-stat, .wt-engine > .wt-facts, .wt-engine > figure { inline-size: 100%; }
 .wt-engine h3 { margin: 0; font-size: 1.25rem; font-weight: 700; }
 .wt-engine figcaption { color: var(--quiet); text-align: center; }
@@ -108,12 +109,26 @@
 .wt-formula-picture { inline-size: 100%; block-size: auto; max-block-size: 18rem; border-radius: 1rem; background: #f3f6ff; }
 @container (min-width: 44rem) { .wt-panel[data-kind="discovery"] .wt-engine { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; } .wt-panel[data-kind="discovery"] .wt-engine > :is(.wt-stage, .wt-formula-picture, .wt-says, .wt-note, figure, .wt-row) { grid-column: 1 / -1; } }
 
+/* What runs stays in sight while it is steered: above the sliders on a phone, beside them where there is room. */
+.wt-panel[data-kind="discovery"] > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; align-content: start; min-inline-size: 0; }
+.wt-seen:has(.wt-lab) { position: sticky; inset-block-start: 0; z-index: 3; margin-inline: -0.25rem; padding: 0.25rem 0.25rem 0.625rem; background: linear-gradient(var(--card) 92%, transparent); }
+.wt-steer > .wt-text { font-size: 1.0625rem; }
+@container (min-width: 44rem) {
+  .wt-panel[data-kind="discovery"] { grid-template: "name name" auto "seen first" auto "seen steer" 1fr / minmax(0, 3fr) minmax(0, 2fr); gap: 1rem 1.5rem; }
+  .wt-panel[data-kind="discovery"] > * { grid-column: auto; }
+  .wt-panel[data-kind="discovery"] > h2 { grid-area: name; font-size: 1.75rem; }
+  .wt-panel[data-kind="discovery"] > .wt-first { grid-area: first; }
+  .wt-panel[data-kind="discovery"] > .wt-seen { grid-area: seen; align-self: start; }
+  .wt-panel[data-kind="discovery"] > .wt-steer { grid-area: steer; }
+}
+
 /* The simulator. The world is wide, and everything that steers it stays in reach below. */
 .wt-lab { display: grid; gap: 0.625rem; margin: 0; }
 .wt-worlds { display: grid; gap: 0.75rem; }
 .wt-worlds[data-two] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wt-worlds > div { display: grid; gap: 0.375rem; align-content: start; text-align: center; }
-.wt-world { display: block; inline-size: 100%; max-block-size: 60cqb; border-radius: 1.25rem; background: #eef1fb; cursor: pointer; }
+.wt-world { display: block; inline-size: 100%; max-block-size: 42cqb; border-radius: 1.25rem; background: #eef1fb; cursor: pointer; }
+@container (min-width: 44rem) { .wt-world { max-block-size: 68cqb; } }
 .wt-lab-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .wt-lab-bar button { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 2.75rem; min-block-size: 2.75rem; padding: 0 1rem; border-radius: 999px; background: var(--soft); font-weight: 600; }
 .wt-lab-bar button:has(svg) { padding: 0; }
@@ -126,6 +141,7 @@
 .wt-lab-about dd { margin: 0; font-weight: 700; }
 .wt-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.625rem; }
 .wt-meter dd { font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.wt-not-yet { color: var(--quiet); font-size: 1rem; font-weight: 600; }
 .wt-meter small { color: var(--quiet); font-size: 0.875rem; font-weight: 600; }
 .wt-graph { margin: 0; display: grid; gap: 0.375rem; padding: 0.75rem 1rem; border-radius: 1rem; background: var(--soft); }
 .wt-graph figcaption { font-weight: 600; }

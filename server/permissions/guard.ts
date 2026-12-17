@@ -4,6 +4,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { features, startsOn } from "@/config/features";
 import { householdPeople, personOf, type Person, type Role, type Session } from "@/server/people";
 import { database, type Database } from "@/server/platform/database";
+import { seal, unseal } from "@/server/platform/secrets";
 import { AskFirst, NotFound, NotValid, OutOfDate, SignedOut } from "./refusals";
 import { record } from "./activity";
 import { approvals, featureRules, personRules, savedRequests, shares, things } from "./tables";
@@ -18,6 +19,8 @@ export type Action<Input> = {
   name: string;
   feature: string;
   kind: "read" | "save";
+  /** What it answers is encrypted where presses are remembered, because it says something private. */
+  secret?: boolean;
   /** Left out when every role may do it. */
   roles?: readonly Role[];
   /** The existing thing this touches, and the access it needs. */
@@ -206,6 +209,7 @@ export function guarded<Input, Output>(
   action: Action<Input>,
   handler: (context: Context, input: Input) => Promise<Output>,
 ) {
+  const remembered = (answer: unknown) => (action.secret && answer ? unseal((answer as { sealed: string }).sealed) : answer) as Output;
   const call = async (session: Session, input: Input, options: Call = {}): Promise<Output> => {
     const outer = await database();
     const run = async (db: Database) => {
@@ -218,7 +222,7 @@ export function guarded<Input, Output>(
 
       if (requestKey) {
         const earlier = await earlierAnswer(db, person, action.name, requestKey);
-        if (earlier) return earlier.answer as Output;
+        if (earlier) return remembered(earlier.answer);
       }
       await check(db, person, action, input, options.asked);
 
@@ -230,7 +234,7 @@ export function guarded<Input, Output>(
           .returning({ key: savedRequests.key });
         if (!first) {
           // The same press arrived twice at once, and the other one has just finished.
-          return (await earlierAnswer(db, person, action.name, requestKey))!.answer as Output;
+          return remembered((await earlierAnswer(db, person, action.name, requestKey))!.answer);
         }
       }
 
@@ -250,7 +254,7 @@ export function guarded<Input, Output>(
       if (requestKey) {
         await db
           .update(savedRequests)
-          .set({ answer: output ?? null })
+          .set({ answer: action.secret ? { sealed: seal(output ?? null) } : (output ?? null) })
           .where(and(eq(savedRequests.personId, person.id), eq(savedRequests.key, requestKey)));
       }
       return output;

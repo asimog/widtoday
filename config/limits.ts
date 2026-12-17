@@ -50,6 +50,11 @@ const definitions = {
   /** The family's week becomes a story at most this often, and only when there is this much to tell. */
   recapDays: limit("RECAP_DAYS", 7, whole),
   recapLeast: limit("RECAP_LEAST", 3, whole),
+  /** Private planning: until when something left to a child is kept for them, when a paper is worth checking again, and how many answers are offered at once. */
+  planGrownAge: limit("PLAN_GROWN_AGE", 18, whole),
+  planCheckPapersDays: limit("PLAN_CHECK_PAPERS_DAYS", 730, whole),
+  planChoices: limit("PLAN_CHOICES", 8, whole),
+  planLooksToKeep: limit("PLAN_LOOKS_TO_KEEP", 12, whole),
   storySavedPoints: limit("STORY_SAVED_POINTS", 3, whole),
   partCharacters: limit("STORY_PART_CHARACTERS", 8000, whole),
   placeCharacters: limit("PLACE_CHARACTERS", 50_000, whole),

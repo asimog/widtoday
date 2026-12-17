@@ -47,7 +47,31 @@ export function flows(given: Item[]): Solver {
     return fast;
   };
 
+  /** Everything in one circle, such as blood, in the order it goes. Null when it isn't one. */
+  function circle(): Pot[] | null {
+    const next = new Map<string, string>();
+    for (const each of list()) {
+      const [from, to] = [word(each.from), word(each.to)];
+      if (!from || !to) continue;
+      if (next.has(from)) return null;
+      next.set(from, to);
+    }
+    const found: Pot[] = [];
+    for (let at = pots.values().next().value; at && !found.includes(at); at = pots.get(next.get(at.id) ?? "")) found.push(at);
+    return found.length > 2 && found.length === pots.size && next.get(found.at(-1)!.id) === found[0]!.id ? found : null;
+  }
+
   function arrange() {
+    const round = circle();
+    if (round) {
+      const far = 1.75 / Math.sin(Math.PI / round.length);
+      // Begins at the top and goes the way a clock does. Four stand as a square.
+      round.forEach((pot, index) => {
+        const turn = Math.PI / 2 + (round.length === 4 ? Math.PI / 4 : 0) - (index / round.length) * Math.PI * 2;
+        pot.at = [Math.cos(turn) * far, Math.sin(turn) * far];
+      });
+      return;
+    }
     // From where things come, down to where they end up. What something needs stands above it.
     const all = [...pots.values()];
     const depth = new Map(all.map((pot) => [pot.id, 0]));
@@ -66,10 +90,11 @@ export function flows(given: Item[]): Solver {
       // Three across is as many as a phone can show.
       return here.length > 3 ? [here.slice(0, Math.ceil(here.length / 2)), here.slice(Math.ceil(here.length / 2))] : [here];
     });
+    // One thing after another goes across, where a phone has the room.
+    if (rows.length < 4 && rows.every((row) => row.length === 1)) return rows.forEach(([pot], x) => void (pot!.at = [(x - (rows.length - 1) / 2) * 3.2, 0]));
     rows.forEach((row, y) => row.forEach((pot, x) => void (pot.at = [(x - (row.length - 1) / 2) * 3.2, (rows.length - 1 - y) * 3.4])));
-    return rows.length;
   }
-  const rows = arrange();
+  arrange();
   const shape = shapeOf(items, LIVE);
 
   return {
@@ -145,7 +170,8 @@ export function flows(given: Item[]): Solver {
         );
       }
       const wide = Math.max(...all.map((pot) => Math.abs(pot.at[0])), 0) + (list().some((each) => !word(each.from) || !word(each.to)) ? 1.9 : 1.3);
-      return { from: [-Math.max(wide, 2.6), -1.7], to: [Math.max(wide, 2.6), (rows - 1) * 3.4 + 1.4], back: "plain", shapes, named: all.map((pot) => ({ id: pot.id, at: pot.at, r: 0.95 })) };
+      const ups = all.map((pot) => pot.at[1]);
+      return { from: [-Math.max(wide, 2.6), Math.min(...ups, 0) - 1.7], to: [Math.max(wide, 2.6), Math.max(...ups, 0) + 1.4], back: "plain", shapes, named: all.map((pot) => ({ id: pot.id, at: pot.at, r: 0.95 })) };
     },
   };
 }

@@ -4,6 +4,7 @@ import { lazy, Suspense, useId, useState } from "react";
 import { action, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { listOf, shown, usePress } from "@/components/kit";
+import { Player } from "./player";
 
 /*
  * Everyday and family components. They stay flat and calm: no pixels, no 3D. Saved screens store
@@ -102,7 +103,8 @@ export const Progress = defineComponent({
     return (
       <label className="wt-progress">
         <span>{shown(props.label)}</span>
-        <progress value={whole ? Math.min(now, whole) : 0} max={whole || 1} />
+        <progress className="wt-hidden" value={whole ? Math.min(now, whole) : 0} max={whole || 1} />
+        <span className="wt-far"><span className="wt-bar" aria-hidden><span style={{ inlineSize: `${whole ? (Math.min(now, whole) / whole) * 100 : 0}%` }} /></span><b>{whole ? Math.round((Math.min(now, whole) / whole) * 100) : 0}%</b></span>
         <span>{now.toLocaleString("en")} of {whole.toLocaleString("en")}</span>
       </label>
     );
@@ -156,7 +158,7 @@ export const Recording = defineComponent({
     /^[\w-]{8,}$/.test(shown(props.file)) ? (
       <figure className="wt-recording">
         <figcaption>{shown(props.label)}</figcaption>
-        <audio controls preload="none" src={`/api/files/${shown(props.file)}`} />
+        <Player file={shown(props.file)} label={shown(props.label)} />
       </figure>
     ) : null,
 });

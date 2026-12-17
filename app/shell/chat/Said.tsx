@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useThread, useThreadList, type Message, type ToolActivity, type UserMessage } from "@openuidev/react-ui";
 import { BookmarkPlus } from "lucide-react";
+import { Player } from "@/components/basic/player";
 import { Face } from "@/components/basic/face";
 import type { KeepAs, ThreadMessage } from "@/shared/chat";
 import { appAction } from "../app-action";
@@ -48,7 +49,7 @@ export function PersonMessage({ message }: { message: UserMessage }) {
             // eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy.
             <img key={index} src={`/api/files/${each.id}`} alt={each.title} />
           ) : each.kind === "voice" ? (
-            <audio key={index} controls preload="none" src={`/api/files/${each.id}`} />
+            <Player key={index} file={each.id} />
           ) : each.id ? (
             <Link key={index} href={`/open/${each.id}`}>{each.title}</Link>
           ) : (
