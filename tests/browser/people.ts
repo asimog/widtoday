@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { chromium, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { launchBrowser } from "./launch";
 
 const databaseUrl = process.argv[2] ?? `.data/browser/db-${Date.now()}`;
 const PORT = 3109;
@@ -26,7 +27,7 @@ const ownerLink = linkIn(command("scripts/owner-link.ts", "Emma", "--currency", 
 step("The owner-link command set up a new home");
 
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: "ignore" });
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 try {
   for (let tries = 0; tries < 60 && !(await fetch(address).then((each) => each.ok, () => false)); tries++) {
     await new Promise((resolve) => setTimeout(resolve, 500));

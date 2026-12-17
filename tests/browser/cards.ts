@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { chromium, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { launchBrowser } from "./launch";
 
 const only = process.argv[2] ?? "";
 const PORT = 3113;
@@ -19,7 +20,7 @@ const env = { ...process.env, DATABASE_URL: databaseUrl, APP_ADDRESS: address };
 const said = execFileSync(process.execPath, ["--import", "tsx", "mock/family.ts", databaseUrl], { env, encoding: "utf8" });
 const links = Object.fromEntries([...said.matchAll(/(\w+)\s+(http\S+\/join\/\S+)/g)].map(([, name, link]) => [name, link!]));
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "ignore", "inherit"] });
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const browser = await launchBrowser();
 const problems: string[] = [];
 let failed = 0;
 

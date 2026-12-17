@@ -2,11 +2,12 @@
  * A brand-new home from its first minute, with the real AI and no made-up family: one sentence about
  * who lives there, the homes it builds, and what people then ask for. It costs a few cents.
  *
- * Usage: npm run test:new-home [-- part of a step's name]
+ * Usage: npm run test:new-home [-- the steps to run, such as "memory|print"]
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { chromium, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { launchBrowser } from "./launch";
 
 const only = process.argv[2] ?? "";
 const PORT = 3114;
@@ -18,7 +19,7 @@ const command = (...args: string[]) => execFileSync(process.execPath, ["--import
 command("scripts/migrate.ts");
 const ownerLink = /http\S+\/join\/\S+/.exec(command("scripts/owner-link.ts", "Emma", "--currency", "INR", "--time-zone", "Asia/Kolkata"))![0];
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "ignore", "inherit"] });
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const browser = await launchBrowser(["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]);
 const problems: string[] = [];
 let failed = 0;
 
@@ -33,7 +34,7 @@ const enter = async (link: string, name: string) => {
   return page;
 };
 const step = async (page: Page, name: string, work: () => Promise<string | void>, always = false) => {
-  if (only && !always && !name.includes(only)) return;
+  if (only && !always && !new RegExp(only).test(name)) return;
   const began = Date.now();
   try {
     const note = await work();
@@ -41,11 +42,15 @@ const step = async (page: Page, name: string, work: () => Promise<string | void>
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 1) problems.push(`${name}: ${wide}px wider than the phone`);
     if (await page.getByText("Part of this couldn't be shown").count()) problems.push(`${name}: part of it couldn't be shown`);
-    await page.screenshot({ path: `${pictures}/${name}.png`, fullPage: true, timeout: 8000 }).catch(() => {});
+    // Without a graphics chip, photographing a book that turns in 3D can jam the whole browser.
+    if (!(await page.locator(".wt-book").count())) await page.screenshot({ path: `${pictures}/${name}.png`, fullPage: true, timeout: 8000 }).catch(() => {});
+    const asked = Date.now();
+    await Promise.race([page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(1)))), new Promise((_, stop) => setTimeout(() => stop(new Error("The page stopped answering")), 30_000))]);
+    if (Date.now() - asked > 2000) problems.push(`${name}: the page took ${Date.now() - asked} ms to answer`);
     console.log(`ok  ${name} (${((Date.now() - began) / 1000).toFixed(0)} s)${note ? ` ${note}` : ""}`);
   } catch (error) {
     failed++;
-    await page.screenshot({ path: `${pictures}/${name}-failed.png`, timeout: 8000 }).catch(() => {});
+    if (!(await page.locator(".wt-book").count().catch(() => 1))) await page.screenshot({ path: `${pictures}/${name}-failed.png`, timeout: 8000 }).catch(() => {});
     console.log(`FAILED  ${name}: ${(error as Error).message.split("\n").slice(0, 2).join(" ")}\n    ${(await page.getByRole("alert").allInnerTexts()).join(" | ").slice(0, 400)}`);
   }
 };
@@ -83,7 +88,7 @@ try {
   };
   const grandpa = await enter(await linkFor("Grandpa"), "Grandpa");
   await step(grandpa, "grandparent-home", () => built(grandpa), true);
-  if (!only || "child-home".includes(only)) {
+  if (!only || new RegExp(only).test("child-home")) {
     const aarav = await enter(await linkFor("Aarav"), "Aarav");
     await step(aarav, "child-home", () => built(aarav));
   }

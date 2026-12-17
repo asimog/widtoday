@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { chromium } from "@playwright/test";
+import { launchBrowser } from "./launch";
 import { eq } from "drizzle-orm";
 import { signIn } from "@/server/people";
 import { people } from "@/server/people/tables";
@@ -21,7 +21,7 @@ const secrets = [await signIn(db, emma!.id, "One"), await signIn(db, emma!.id, "
 await close();
 
 const address = "http://localhost:3108";
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 
 async function visit(name: string, settings: Record<string, string>, secret: string, expected: RegExp, detail: RegExp) {
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", "3108"], {

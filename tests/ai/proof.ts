@@ -5,7 +5,8 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { chromium, type BrowserContext, type Page } from "@playwright/test";
+import { type BrowserContext, type Page } from "@playwright/test";
+import { launchBrowser } from "@/tests/browser/launch";
 import { eq } from "drizzle-orm";
 import type { Trace } from "@/agent/run";
 import { testSpent } from "@/server/jobs/test-budget";
@@ -213,7 +214,7 @@ async function checkRecords(homes: Home[]) {
 const spentBefore = testSpent();
 const homes = await prepare();
 const { server, log } = await startServer();
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 const open = () => browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 try {
   for (const [index, home] of homes.entries()) {

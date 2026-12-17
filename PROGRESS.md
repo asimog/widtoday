@@ -32,7 +32,8 @@ Everything in the docs that was found missing is built, except the Will Planner,
 - `npm run test:ai` and `npm run test:ai:backend` haven't been run since the components and screens were built.
 - Nothing has been tried on a real phone yet. Moving paper in dream stories and the space view are the heaviest.
 - "Saving for a trip to Japan" failed once in three real AI runs: it used the money book's name where its id belongs, twice. The app said so and kept everything safe.
-- Dream stories run at 4 frames a second, and the picture book is heavy, on a computer without a graphics chip.
+- Dream stories ran at 4 frames a second, and the picture book jammed a test for minutes, when drawn without a graphics card. Browser tests now use the computer's own card, through `tests/browser/launch.ts`. Neither has been measured with it yet.
+- `npm run test:new-home` passed on 17 December except two steps that weren't run after their fixes: putting a story on the shelf, and changing the page two people share.
 - Spectacle and `@react-spring` ask for React 18, so npm warns. They work with 19.
 
 ## Order of work

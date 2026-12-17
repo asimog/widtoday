@@ -6,7 +6,8 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { chromium, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { launchBrowser } from "./launch";
 
 const only = process.argv[2] ?? "";
 const PORT = 3111;
@@ -18,7 +19,7 @@ const env = { ...process.env, DATABASE_URL: databaseUrl, APP_ADDRESS: address, S
 execFileSync(process.execPath, ["--import", "tsx", "mock/family.ts", databaseUrl], { env });
 
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "ignore", "inherit"] });
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const browser = await launchBrowser();
 const problems: string[] = [];
 let at = "";
 
