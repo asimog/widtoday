@@ -1,4 +1,4 @@
-import { and, eq, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { householdPeople } from "@/server/people";
 import { guarded, hasAccess, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
@@ -103,3 +103,23 @@ export const unlink = guarded(
     return { id };
   },
 );
+
+/**
+ * Who is whose parent or partner, for the family tree. Everyone at home sees the same tree, so unlike
+ * the other links between two people these aren't kept to the two of them.
+ */
+export async function familyLinks({ db, person }: Context) {
+  const found = await db
+    .select()
+    .from(recordLinks)
+    .where(and(eq(recordLinks.householdId, person.household.id), inArray(recordLinks.kind, ["parent_of", "partner_of"])));
+  return found.map((each) => ({ id: each.id, kind: each.kind as "parent_of" | "partner_of", from: (each.fromPerson ?? each.fromThing)!, to: (each.toPerson ?? each.toThing)! }));
+}
+
+/** What something was made from that this person may see, such as the memory behind a story. */
+export async function madeFrom({ db, person }: Pick<Context, "db" | "person">, id: string) {
+  const found = await db.select({ to: recordLinks.toThing }).from(recordLinks).where(and(eq(recordLinks.fromThing, id), eq(recordLinks.kind, "made_from")));
+  const ids: string[] = [];
+  for (const { to } of found) if (to && (await hasAccess(db, person, to, "see"))) ids.push(to);
+  return ids;
+}

@@ -17,6 +17,10 @@ const shape = z.object({
       z.object({
         name: z.string().min(1).max(60).describe("their name, or what the writer calls them, such as Dad"),
         role: z.enum(["owner_delegate", "adult", "child", "grandparent"]).describe("owner_delegate is only the writer's partner. A child is under 18"),
+        relation: z
+          .enum(["partner", "my_child", "our_child", "my_parent", "partners_parent", "other"])
+          .default("other")
+          .describe("what they are to the writer. our_child is a child of the writer and their partner. other when it isn't said, or is anything else, such as a sister"),
         age: z.number().int().min(0).max(120).nullable(),
       }),
     )

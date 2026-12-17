@@ -7,7 +7,10 @@ import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { awayThings, bringBack, putAway, sharingOf } from "@/server/permissions/sharing";
 import type { Call } from "@/server/permissions/guard";
 import { answerOffer, offerForPage, pagesToOffer, seenOffer } from "@/server/programs/offers";
-import { addToApp, arrange, looseModules, makeApp, myApps, openApp, openModule, restoreVersion, screensShowing, shareThing, versionsOf } from "@/server/programs";
+import { addToApp, arrange, looseModules, makeApp, myApps, myThings, openApp, openModule, restoreVersion, screensShowing, shareThing, versionsOf } from "@/server/programs";
+import { homeVersion, resetHome, tidyAway } from "@/server/programs/starts";
+import { recordFamily } from "@/server/records/history";
+import { dropReady, keepReady } from "@/app/ready-view";
 import { goToPoint, keepPoint, myPlace, myPoints, savePlace } from "@/server/programs/progress";
 import { creationActions } from "@/server/records/creations";
 import { link, linksOf, unlink } from "@/server/records/links";
@@ -80,6 +83,21 @@ const actions: Record<string, AppAction> = {
     z.object({ title: z.string().max(80), subject: z.string().max(200), icon: z.string().max(40).optional(), modules: z.array(z.uuid()).max(30).optional() }),
     makeApp,
   ),
+  things_made: on(none, myThings),
+  reset_home: on(none, resetHome),
+  home_version: on(none, homeVersion),
+  tidy_away: on(id, tidyAway),
+  change_ready: on(z.object({ page: z.string().max(60) }), keepReady),
+  drop_ready: on(z.object({ page: z.string().max(60) }), dropReady),
+
+  record_family: on(z.object({ relations: z.array(z.object({ name: z.string().max(120), is: z.enum(["parent", "child", "partner"]), of: z.string().max(120) })).max(60) }), recordFamily),
+
+  // The Family Storybook
+  on_storybook: on(id, family.onStorybook),
+  offer_to_storybook: on(id, family.offerToStorybook),
+  answer_storybook: on(id.extend({ yes: z.boolean() }), family.answerStorybook),
+  leave_storybook: on(id, family.leaveStorybook),
+
   arrange: on(id.extend({ modules: z.array(z.object({ module: z.uuid(), size: z.enum(["small", "wide"]) })).max(60) }), arrange),
 
   // Putting something on someone else's page

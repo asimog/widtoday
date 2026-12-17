@@ -61,6 +61,40 @@ line = LineChart("Pages each time", oldest.day, oldest.pages)
 table = Table(["When", "Pages"], [log.rows.day, log.rows.pages])`,
 };
 
+export const packing = (list: string) => `root = Panel("Packing for Goa", [rows])
+$id = ""
+items = Query("list_items", {list: "${list}"}, {rows: []})
+tick = Mutation("toggle_item", {id: $id})
+rows = @Each(items.rows, "i", CheckItem(i.name, i.done, Action([@Set($id, i.id), @Run(tick), @Run(items)])))`;
+
+export const watch = (photo: string) => `root = TreasuredObject("Grandpa's watch", "His father wore it on the railway for thirty years, and gave it to him on his first day of work. It still runs, a little slow.", "A gold wristwatch with a cream face and a worn brown strap", [case, rim, face, marks, hour, minute, pin, maker, crown, upper, lower, buckle, back, given], "his father", ["${photo}"])
+case = Solid("disc", "gold", [3.8, 0.9, 3.8], [0, 0, 0], [90, 0, 0])
+rim = Solid("ring", "gold", [3.9, 0.3, 3.9], [0, 0, 0.45], [90, 0, 0])
+face = Solid("disc", "paper", [3.4, 0.06, 3.4], [0, 0, 0.45], [90, 0, 0])
+marks = Around(mark, 12, 1.4)
+mark = Solid("box", "steel", [0.07, 0.28, 0.04], [0, 0, 0.5], [0, 0, 0], "#3a2c20")
+hour = Solid("box", "steel", [0.11, 0.85, 0.04], [0.21, 0.36, 0.53], [0, 0, -30], "#2a2330")
+minute = Solid("box", "steel", [0.07, 1.3, 0.04], [-0.32, 0.56, 0.57], [0, 0, 30], "#2a2330")
+pin = Solid("ball", "gold", [0.18, 0.18, 0.18], [0, 0, 0.57])
+maker = Engraving("Railway Time", 0.22, [0, -0.6, 0.5])
+crown = Solid("rod", "gold", [0.45, 0.4, 0.45], [2.05, 0, 0], [0, 0, 90])
+upper = Bend([[0, 1.6, 0.1], [0, 2.8, -0.4], [0, 3.6, -1.8], [0, 3.1, -3.6], [0, 1.6, -4.6]], 0.22, "leather", "#6b3f22", 1.8)
+lower = Bend([[0, -1.6, 0.1], [0, -2.8, -0.4], [0, -3.6, -1.8], [0, -3.1, -3.6], [0, -1.4, -4.7], [0, 1.7, -4.8]], 0.22, "leather", "#6b3f22", 1.8)
+buckle = Solid("soft box", "gold", [2.2, 1.1, 0.2], [0, 0.6, -5])
+back = Solid("disc", "steel", [3.3, 0.1, 3.3], [0, 0, -0.48], [90, 0, 0])
+given = Engraving("To my son, 1962", 0.26, [0, 0, -0.55], "#2a2330", [0, 180, 0])`;
+
+export const week = {
+  words: "Aarav rode his bicycle without any help. Grandpa told us about the red bicycle and the river. And on Sunday, everyone votes for lunch.",
+  scene: `root = SlideStory("Our week", [a, b, c])
+a = StorySlide("No hands held", "Aarav rode his bicycle without any help at all.", s1, "fade")
+s1 = Scene("park", "morning", [Person("Aarav", "child", "left", "cheer", "happy", "right"), Thing("🚲", "right", "large")], "Aarav cheers beside his bicycle in the park")
+b = StorySlide("Like grandfather", "Grandpa remembered his own first ride, and the river he met on the way.", s2, "slide")
+s2 = Scene("garden", "evening", [Person("Grandpa", "elder", "left", "wave", "happy", "right"), Person("Aarav", "child", "right", "stand", "surprised", "left")], "Grandpa tells Aarav a story in the garden")
+c = StorySlide("Hungry for Sunday", "Biryani, pasta or dosa? The votes are coming in.", s3, "fade")
+s3 = Scene("kitchen", "day", [Person("Raj", "adult", "left", "think", "happy"), Person("Emma", "adult", "right", "wave", "happy"), Thing("🍲", "middle", "medium", "table")], "Raj and Emma plan Sunday lunch in the kitchen")`,
+};
+
 export const discoveries = {
   floating: `root = Discovery("Why do heavy ships float?", show, "The water pushes up as hard as the water a ship pushes aside weighs. A ship is mostly air, so it takes up a lot of room for its weight.", next)
 show = TryFormula("floating")

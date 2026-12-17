@@ -104,6 +104,11 @@ The owner reviewed these on 16 Dec 2026 and kept them.
   - Sharing a screen also shares the records it shows, and stopping takes both back.
   - The Owner or OwnerDelegate answers when someone asks to put something on a child's page.
   - A card about someone is always shown to that person.
+  - Everyone at home sees the whole family tree, and anyone may add a relative to it.
+  - Putting something in the Family Storybook shares it with everyone. Taking it off leaves it shared.
+  - The weekly recap is made when an adult presses a button, not by itself.
+  - A module unused for 45 days is offered to be tidied away.
+  - A new memory recorded on a home starts as "only me".
   - A sample family allows 300 new copies a day, 30 AI requests from each copy a day, and keeps an unused copy for 3 days.
 - When whoever started a group leaves it, nobody can change who is in it. Should it pass to someone?
 - The starting list of blocked subjects for children is built in `config/safety.ts`, for the owner to review.

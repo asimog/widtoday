@@ -75,6 +75,27 @@ async function onlyWhatTheySee({ db, person }: Context, value: unknown): Promise
   return value;
 }
 
+/** Everything of one kind this person may see, newest first, without what is inside it that they may not. */
+export async function keptOf(context: Context, kind: CreationKind, most = limits().itemsPerPage) {
+  const { db, mayUse } = context;
+  const found = await db
+    .select({ ...getTableColumns(creations), mine: sql<boolean>`${mayUse(creations.id, "own")}`, mayChange: sql<boolean>`${mayUse(creations.id, "change")}` })
+    .from(creations)
+    .where(and(eq(creations.kind, kind), mayUse(creations.id, "see")))
+    .orderBy(desc(creations.changedAt))
+    .limit(most);
+  return Promise.all(
+    found.map(async ({ id, name, details, version, mine, mayChange }) => ({
+      ...((await onlyWhatTheySee(context, opened(kind, details))) as Details),
+      id,
+      name,
+      version,
+      mine,
+      mayChange,
+    })),
+  );
+}
+
 /** The same four actions for every kind: make, list, change and open. */
 function actionsFor(kind: CreationKind) {
   const { feature, plural } = creationKinds[kind];
@@ -102,25 +123,7 @@ function actionsFor(kind: CreationKind) {
       },
     ),
 
-    list: guarded({ name: `see_${plural}`, feature, kind: "read" }, async (context) => {
-      const { db, mayUse } = context;
-      const found = await db
-        .select({ ...getTableColumns(creations), mine: sql<boolean>`${mayUse(creations.id, "own")}`, mayChange: sql<boolean>`${mayUse(creations.id, "change")}` })
-        .from(creations)
-        .where(and(eq(creations.kind, kind), mayUse(creations.id, "see")))
-        .orderBy(desc(creations.changedAt))
-        .limit(limits().itemsPerPage);
-      return Promise.all(
-        found.map(async ({ id, name, details, version, mine, mayChange }) => ({
-          ...((await onlyWhatTheySee(context, opened(kind, details))) as Details),
-          id,
-          name,
-          version,
-          mine,
-          mayChange,
-        })),
-      );
-    }),
+    list: guarded({ name: `see_${plural}`, feature, kind: "read" }, (context) => keptOf(context, kind)),
 
     open: guarded(
       { name: `open_${kind}`, feature, kind: "read", touches: async (input: { id: string }) => ({ id: input.id, access: "see" }) },

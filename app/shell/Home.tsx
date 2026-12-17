@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import GridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
@@ -16,9 +16,10 @@ import type { HomeView, ModuleView } from "@/shared/programs";
 import type { DueItem } from "@/shared/reminders";
 import { seeded } from "@/shared/seed";
 import { appAction } from "./app-action";
-import { Asks } from "./Asks";
+import { Asks, Unused } from "./Asks";
 import { useAsk } from "./AskProvider";
 import { Due } from "./Due";
+import { Beginning, WhoIsHere } from "./Beginning";
 import styles from "./shell.module.css";
 
 /** A picture at the top that suits the person. */
@@ -36,6 +37,9 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
   const router = useRouter();
   const { tools, refresh, reload, ask, openAsk, working, typed } = useAsk();
   const [moving, setMoving] = useState(false);
+  // Stays until everyone has been added, so nobody's home is built around half a family.
+  const [describing, setDescribing] = useState(home.alone && !home.started);
+  const used = useRef(new Set<string>());
   const top = TOPS[home.person.role] ?? TOPS.adult!;
   const time = timeNow(due.now.time);
 
@@ -53,7 +57,16 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
   const openModule = useCallback((id: string) => router.push(`/open/${id}`), [router]);
   const view = useCallback(
     (module: ModuleView) => (
-      <article className={styles.card} id={`module-${module.id}`}>
+      <article
+        className={styles.card}
+        id={`module-${module.id}`}
+        // Pressing something in it is using it. Said once, so it isn't offered to be tidied away.
+        onClickCapture={() => {
+          if (used.current.has(module.id)) return;
+          used.current.add(module.id);
+          void appAction("note_use", { id: module.id });
+        }}
+      >
         {module.addedBy && <p className={styles.from}>New from {module.addedBy}</p>}
         <ProgramView
           source={module.source} library={module.library} currency={home.person.currency} tools={tools} refresh={refresh} looks={home.looks}
@@ -92,8 +105,17 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
         />
         <h1>{home.person.name}&apos;s home</h1>
       </header>
-      <Asks toAnswer={home.toAnswer} asked={home.asked} newDevices={home.newDevices} offers={home.offers} offered={home.offered} working={working} onMake={(request) => ask({ request })} />
+      <Asks toAnswer={home.toAnswer} asked={home.asked} newDevices={home.newDevices} offers={home.offers} offered={home.offered} forStorybook={home.forStorybook} working={working} onMake={(request) => ask({ request })} />
       <Due missed={due.missed} coming={due.coming} />
+
+      {!home.started && home.mayMake && (describing ? <WhoIsHere onDone={() => setDescribing(false)} /> : <Beginning />)}
+
+      {home.tryAsking && home.started && (
+        <button type="button" className={styles.try} disabled={working} onClick={() => openAsk({ words: home.tryAsking! })}>
+          <span>Try asking</span>
+          {home.tryAsking}
+        </button>
+      )}
 
       {home.apps.length > 0 && (
         <nav className={styles.apps} aria-label="Apps">
@@ -115,6 +137,7 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
               <Renderer library={pageLibrary} response={home.page} />
             </ShowTitle>
           </ShowModule>
+          {home.unused && <Unused unused={home.unused} />}
           {home.modules.length > 1 && (
             <button type="button" className="wt-button" data-style="quiet" onClick={() => setMoving(true)}>
               Move things around
@@ -122,7 +145,7 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
           )}
         </>
       )}
-      {!home.modules.length && (
+      {!home.modules.length && home.started && (
         <section className={styles.empty}>
           <p>Nothing here yet.{home.mayMake && " Ask for something, and it stays here for you."}</p>
           {home.mayMake && (
@@ -154,6 +177,20 @@ function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
       return at;
     });
   });
+  const [asking, setAsking] = useState(false);
+  const router = useRouter();
+  const putBack = async (before: { module: string; size: string }[]) => {
+    const now = await appAction<{ version: number }>("home_version", {});
+    const undone = now.ok ? await appAction("arrange", { id: home.id, modules: before }, { [home.id!]: now.result.version }) : now;
+    if (undone.ok) router.refresh();
+    else say(undone.message);
+  };
+  const reset = async () => {
+    const done = await appAction<{ before: { module: string; size: string }[] }>("reset_home", {});
+    if (!done.ok) return say(done.message);
+    onDone();
+    say("Your page is back to how it began. Nothing was deleted.", { label: "Undo", do: () => void putBack(done.result.before) });
+  };
   const save = async () => {
     const modules = [...layout].sort((a, b) => a.y - b.y || a.x - b.x).map(({ i, w }) => ({ module: i, size: w === 1 ? "small" : "wide" }));
     const done = await appAction("arrange", { id: home.id, modules }, { [home.id!]: home.version });
@@ -188,6 +225,17 @@ function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
           Keep this
         </button>
       </div>
+      {asking ? (
+        <div className={styles.ask_card}>
+          <p>This puts back what your page began with. What you added since comes off the page, and stays yours to open and add again.</p>
+          <div className={styles.buttons}>
+            <button type="button" className="wt-button" onClick={() => void reset()}>Yes, reset my page</button>
+            <button type="button" className="wt-button" data-style="quiet" onClick={() => setAsking(false)}>Not now</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className={styles.wrong} onClick={() => setAsking(true)}>Reset my page</button>
+      )}
     </section>
   );
 }

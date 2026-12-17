@@ -9,6 +9,7 @@ import { useAsk } from "@/app/shell/AskProvider";
 import { HistorySheet } from "@/app/shell/HistorySheet";
 import { OfferSheet } from "@/app/shell/OfferSheet";
 import { ShareSheet } from "@/app/shell/ShareSheet";
+import { StorybookButton } from "@/app/shell/StorybookButton";
 import styles from "@/app/shell/shell.module.css";
 
 const SAVE_AFTER = 2500;
@@ -110,6 +111,12 @@ export function ModuleScreen({ module, place, people }: { module: ModuleView; pl
         {module.mine && people.length > 0 && (
           <button type="button" className="wt-button" data-style="quiet" onClick={() => setSharing(true)}>
             Share it
+          </button>
+        )}
+        <StorybookButton id={module.id} />
+        {module.library === "make" && (
+          <button type="button" className="wt-button" data-style="quiet" onClick={() => print()}>
+            Print it
           </button>
         )}
         {module.mayChange && module.version > 1 && (

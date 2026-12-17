@@ -10,6 +10,8 @@ export type AskBody = {
   /** The card they started from and how it should look. The server decides what those mean. */
   card?: CardId;
   style?: string | null;
+  /** A story that is already there: change it, give it choices, or tell it as it went. */
+  story?: { id: string; does: "change" | "choices" | "tell" };
   /** Asked inside an app, which keeps to its subject. */
   appId?: string;
   /** From the card that makes a whole app. */

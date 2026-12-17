@@ -8,7 +8,9 @@ import type { Person } from "@/server/people";
 import type { Database } from "@/server/platform/database";
 import { libraryVersion, wordsIn, type CheckedProgram } from "@/server/programs/check";
 import { placeOf, placesIn, putPlace } from "@/server/programs/progress";
-import { index } from "@/server/search/entries";
+import { index, titlesOf } from "@/server/search/entries";
+import { madeFrom } from "@/server/records/links";
+import { keptOf } from "@/server/records/creations";
 import { blockedIn, safetyFor } from "@/server/safety";
 import { storyState, type StoryShape, type StoryState, type Theme } from "@/shared/stories";
 import { stories, storyParts } from "./tables";
@@ -69,6 +71,8 @@ export const changeStory = guarded(
     if (shape) {
       if (story.kind !== "playable") throw new NotValid("This story is told, not played. Make a playable one from it instead.");
       const readers = (await placesIn(context, id)).map((state) => storyState.safeParse(state)).flatMap((each) => (each.success ? [each.data] : []));
+      // Someone else may be reading a part the new shape left out. Their way on is kept for them.
+      for (const { at } of readers) shape = withRest(shape, story.shape!, at);
       mustFinish(checkStory(shape, readers));
     }
     const version = story.version + 1;
@@ -79,6 +83,31 @@ export const changeStory = guarded(
       .where(eq(stories.id, id));
     await index(context, { id, kind: "story", title: name, words: (shape ?? story.shape)?.parts.map((part) => part.outline) });
     return { id, version };
+  },
+);
+
+/** Adds back an old part, and everything it leads to, if the new shape has no such place. */
+function withRest(shape: StoryShape, old: StoryShape, at: string): StoryShape {
+  const parts = [...shape.parts];
+  const queue = [at];
+  for (const key of queue) {
+    if (parts.some((part) => part.key === key)) continue;
+    const part = partOf(old, key);
+    if (!part) continue;
+    parts.push(part);
+    queue.push(...part.choices.map((choice) => choice.to));
+  }
+  return { ...shape, parts };
+}
+
+/** The whole plan and what this reader carries, for changing a story from where they are. */
+export const whereReaderIs = guarded(
+  { name: "see_story_plan", feature, kind: "read", touches: (input: Reading) => at("change")(input) },
+  async (context, reading) => {
+    const story = await storyOf(context, reading.id);
+    if (!story.shape) throw new NotFound();
+    const state = ((await placeOf(context, reading))?.state as StoryState | undefined) ?? begin(story.shape);
+    return { shape: story.shape, has: state.has };
   },
 );
 
@@ -117,6 +146,12 @@ export const writePart = guarded(
 
 type Reading = { id: string; together?: boolean };
 
+/** The voice behind a memory, exactly as it was recorded, if this person may hear it. */
+async function recordingOf(context: Context, id: string) {
+  const found = (await keptOf(context, "memory", limits().rowsPerQuery)).find((each) => each.id === id) as { recording?: string } | undefined;
+  return found?.recording ?? null;
+}
+
 /** Opens a story where this reader left it. `written` is false when the part still has to be written. */
 export const openStory = guarded(
   { name: "open_story", feature, kind: "read", touches: (input: Reading) => at("see")(input) },
@@ -124,7 +159,13 @@ export const openStory = guarded(
     const { db } = context;
     const story = await storyOf(context, reading.id);
     const place = await placeOf(context, reading);
-    const about = { id: story.id, title: story.title, kind: story.kind, theme: story.theme, version: story.version };
+    const behind = await madeFrom(context, story.id);
+    const titles = await titlesOf(context, behind);
+    const about = {
+      id: story.id, title: story.title, kind: story.kind, theme: story.theme, version: story.version,
+      mayChange: await hasAccess(db, context.person, story.id, "change"),
+      from: await Promise.all(behind.flatMap((each) => titles.get(each) ?? []).map(async (each) => ({ ...each, recording: each.kind === "memory" ? await recordingOf(context, each.id) : null }))),
+    };
     const safety = await safetyFor(db, context.person);
     const partAt = async (key: string) => {
       const [part] = await db.select().from(storyParts).where(and(eq(storyParts.storyId, story.id), eq(storyParts.key, key)));
@@ -254,6 +295,21 @@ export const storySoFar = guarded(
       const chose = partOf(story.shape!, key)?.choices.find((each) => each.id === id)?.label ?? null;
       return part ? [{ key, narrative: part.narrative, chose }] : [];
     });
+  },
+);
+
+/** Every page as it was written, for paper. An adventure gives the parts this reader went through. */
+export const storyToPrint = guarded(
+  { name: "see_story_to_print", feature, kind: "read", touches: (input: { id: string }) => at("see")(input) },
+  async (context, reading) => {
+    const story = await storyOf(context, reading.id);
+    const parts = await context.db.select().from(storyParts).where(eq(storyParts.storyId, reading.id)).orderBy(asc(storyParts.place));
+    const state = story.shape && (((await placeOf(context, reading))?.state as StoryState | undefined) ?? begin(story.shape));
+    const way = state ? [...state.path.map((step) => step.split(".")[0]!), state.at] : parts.map((part) => part.key);
+    const shown = way.flatMap((key) => parts.find((part) => part.key === key) ?? []);
+    const safety = await safetyFor(context.db, context.person);
+    if (blockedIn(`${story.title} ${shown.map((part) => part.narrative).join(" ")}`, safety).length) throw new NotValid("This story isn't one for you just now. Ask a grown-up about it.");
+    return { id: story.id, title: story.title, theme: story.theme, parts: shown.flatMap((part) => (part.scene ? [{ key: part.key, scene: part.scene }] : [])) };
   },
 );
 

@@ -100,3 +100,28 @@ export const ballots = pgTable(
   },
   (table) => [primaryKey({ columns: [table.voteId, table.personId] })],
 ).enableRLS();
+
+/**
+ * The Family Storybook: what stands on the shelf everyone shares. Someone offers a thing, and its
+ * maker agrees before it goes there. No answer yet means the maker hasn't said.
+ */
+export const storybook = pgTable(
+  "storybook",
+  {
+    thingId: uuid("thing_id").primaryKey().references(() => things.id),
+    offeredBy: uuid("offered_by").notNull().references(() => people.id),
+    answer: text({ enum: ["yes", "no"] }),
+    at: when("at").notNull().defaultNow(),
+  },
+).enableRLS();
+
+/** The family's weeks that became a story. */
+export const recaps = pgTable(
+  "recaps",
+  {
+    storyId: uuid("story_id").primaryKey().references(() => things.id),
+    householdId: uuid("household_id").notNull().references(() => households.id),
+    at: when("at").notNull().defaultNow(),
+  },
+  (table) => [index("recaps_household").on(table.householdId, table.at)],
+).enableRLS();

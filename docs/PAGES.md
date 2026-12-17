@@ -10,7 +10,7 @@ The first run takes one sentence.
 
 There are no passwords, long forms or tours. A link works once, expires, and belongs to this household.
 
-Each home starts useful. It has modules that already work and one "Try asking…" suggestion that changes over time.
+Each home starts useful. The first time someone opens theirs, the AI writes its first modules, all at once, for that person. One it can't write uses a version that is ready. It also has one "Try asking…" suggestion, a new one each day, sometimes about something the family really has. The sentence about the family also starts the family tree.
 
 ## The four pages
 
@@ -40,7 +40,9 @@ A new home always has at least one thing that does something real. Empty areas s
 
 Defaults come from the person's role, the features turned on in the household, and their accessibility needs. They are starting points. Someone who wants only a grocery list can have a home with only a grocery list.
 
-"Reset my page" brings back the starting setup without deleting any records.
+"Reset my page", under Move things around, brings back the starting setup without deleting any records, and can be undone.
+
+A few pages are there from the start: what two people share, the family's history and the Family Storybook. They are written in OpenUI Lang too. "Change this page" keeps that person's own copy and the AI changes it.
 
 ## Apps and modules
 
@@ -84,7 +86,7 @@ Half-typed text, scroll position and progress survive the change.
 - Removing a module from a page never deletes its records.
 - Every change is a version, and any version can be restored. Restoring makes a new version, so nothing is lost.
 - If two people change the same shared module at once, the second person sees the new version and can apply their change again.
-- WidToday suggests tidying modules nobody has opened for a long while. It never removes them by itself.
+- WidToday suggests tidying modules nobody has opened for a long while. It never removes them by itself. Only a module nobody else has is put away; any other just comes off that person's page.
 
 ## Sharing a module with someone's page
 

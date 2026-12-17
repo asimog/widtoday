@@ -17,6 +17,7 @@ const body = z.object({
   card: z.enum(CARDS).optional(),
   appId: z.uuid().optional(),
   newApp: z.boolean().optional(),
+  story: z.object({ id: z.uuid(), does: z.enum(["change", "choices", "tell"]) }).optional(),
   style: z.string().max(40).nullish(),
   chat: z.union([z.strictObject({ person: z.uuid() }), z.strictObject({ group: z.uuid() })]).optional(),
 });

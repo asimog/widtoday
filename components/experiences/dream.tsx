@@ -6,6 +6,7 @@ import { z } from "zod/v4";
 import { artComponents, artGroup, Scene, SceneStyle } from "@/components/art/scene";
 import { piecesOf, shown } from "@/components/kit";
 import { Canvas } from "@/vendor/canvas-ui/Canvas";
+import { Printing, Sheets } from "./paper-sheets";
 import { Reading } from "./reading";
 
 // It brings a 3D engine with it, so it loads only when a moment needs it.
@@ -76,6 +77,22 @@ export const DreamStory = defineComponent({
     const [at, setAt] = useState(page);
     const slow = useTooSlow();
     const moments = piecesOf(props.moments);
+    const printing = useContext(Printing);
+    if (printing) {
+      return (
+        <SceneStyle value="ink">
+          <Sheets
+            title={shown(props.title)}
+            pages={moments.map((each) => ({
+              words: shown(each.props.words),
+              // Dust only drifts on a screen, so on paper it is a still drawing.
+              // eslint-disable-next-line @next/next/no-img-element -- A small drawing from our own address.
+              picture: each.typeName === "DustMoment" ? <img className="wt-printed-dust" src={`/art/${encodeURIComponent(shown(each.props.emoji))}`} alt="" /> : renderNode(each.props.scene),
+            }))}
+          />
+        </SceneStyle>
+      );
+    }
     if (!moments.length) return <p className="wt-waiting">Drifting off…</p>;
     const now = Math.min(Math.max(at, 0), moments.length - 1);
     const go = (next: number) => {

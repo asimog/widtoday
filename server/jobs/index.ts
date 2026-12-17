@@ -79,6 +79,12 @@ export const startFamilyJob = guarded(
   },
 );
 
+/** Writing the first modules of someone's home. It is their own home, so it needs nobody's yes. */
+export const startHomeJob = guarded({ name: "start_home", feature: "household", kind: "save" }, async ({ db, person }, { id }: { id: string }) => {
+  await db.insert(jobs).values({ id, householdId: person.household.id, personId: person.id, kind: "make", request: "Set up a home", state: "working" });
+  return {};
+});
+
 export const setJob = guarded(
   { name: "update_request", feature, kind: "save" },
   async ({ db, person }, { id, ...change }: { id: string; state: State; message?: string; details?: string[]; moduleId?: string }) => {

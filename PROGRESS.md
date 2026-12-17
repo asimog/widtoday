@@ -4,32 +4,30 @@ Keep this short. Update it at the end of every working session, so the next agen
 
 ## Working now
 
-Everything on the missing list is built, except the Will Planner, which waits for its design. Entries close on 20 December 2026. Left for the submission: deploy the sample family, record the video, and try it on a real phone.
+Everything in the docs that was found missing is built, except the Will Planner, which waits for its design. Entries close on 20 December 2026. Left for the submission: deploy, record the video, and try it on a real phone.
 
 ## Just finished
 
 17 December 2026:
 
-- The sample family for judges: a row of faces, "Start again", and a private copy for each visitor.
-- Changing someone's role, asking before something goes on an adult's page, group settings, and who to call in an emergency.
-- Apps: one subject under one icon, made from Explore or from a module. Asking inside one keeps to its subject.
-- Find something, and a saved view when the server can't be reached.
-- Formulas to try, and fact cards from trusted sources.
-- Optional pictures and narration from a service. Tested only against a stand-in.
-- Sharing a screen now shares the records it shows. Before, the other person saw an empty box.
-
-**Described in the docs but not built.** Found by a quick search on 17 December, so there may be more: starting modules and "Try asking…" for a new home (only the sample family has them); "Reset my page"; the page two people share (the server part exists); turning a told story into one with choices and back; a family timeline or tree; printing a book; a treasured object to turn around; the Family Storybook shelf; offers to tidy unused modules; the weekly recap.
+- A new home: one sentence about the family, then the AI writes each person's first modules. "Try asking", "Reset my page" with Undo, and offers to tidy what isn't used.
+- The family tree and timeline, the page two people share, the Family Storybook, and the week as a story. All are OpenUI programs the AI can change.
+- Treasured objects the AI builds from solids, to turn around in 3D.
+- Stories: change one, give it choices, tell an adventure as a story, print any of them. A story made from a memory links back to the voice.
+- New components for the AI: Shelf, StartCard, FamilyFaces, RecordVoice, AddPhoto, Timeline, FamilyTree, and the `treasure` library.
 
 ## What exists
 
 - `npm test`: server and shared code on the in-app database. Also passed on Postgres 18 on 17 December.
 - `npm run test:browser`: setting up a home, joining, approvals, pausing and privacy, in real browsers with one real AI request.
 - `npm run test:screens`: opens every screen as each person at phone size, then stops the server and checks what still opens. Fails on browser errors, anything too wide, or an empty page.
+- `npm run test:new-home`: a brand-new home from its first minute with the real AI and no sample data: setting up, asking, stories, the shelf, the week. This is the one to run first.
 - `npm run test:ai:screens`: presses every card, makes an app and reads an adventure to its end, with the real AI.
 
 ## Known problems
 
-- `npm audit` reports 4 moderate issues, all one old `esbuild` inside `drizzle-kit`. They concern its development server, which we never start.
+- `npm audit` reports 16 issues, 5 of them high. All come from two packages: an old `esbuild` inside `drizzle-kit`, whose server we never start, and old text and address readers inside `spectacle`, the slideshow. We give it no Markdown or code.
+- The owner asked for end-to-end tests only, so `npm test` has no tests for what was added on 17 December, and hasn't been run since.
 - Files in an S3 store were tested against a stand-in that doesn't check signatures. Try a real one before deploying.
 - `npm run test:ai` and `npm run test:ai:backend` haven't been run since the components and screens were built.
 - Nothing has been tried on a real phone yet. Moving paper in dream stories and the space view are the heaviest.

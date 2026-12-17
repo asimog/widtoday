@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
-import { createThing, guarded } from "@/server/permissions/guard";
+import { createThing, guarded, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import type { Share } from "@/server/permissions/sharing";
 import { things } from "@/server/permissions/things";
@@ -97,6 +97,16 @@ export const eventsIn = guarded(
       .slice(0, limits().rowsPerQuery);
   },
 );
+
+/** Dates that have passed and this person may see, for the family's history. A birthday counts once, on the day they were born. */
+export async function datesPast({ db, person, mayUse }: Context) {
+  const found = await db
+    .select({ id: events.id, name: events.name, kind: events.kind, date: events.date, place: events.place, note: events.note })
+    .from(events)
+    .where(and(mayUse(events.id, "see"), sql`${events.date} < ${todayIn(person.household.timeZone)}`))
+    .limit(limits().rowsPerQuery);
+  return found.filter((each) => each.kind !== "appointment");
+}
 
 export const changeEvent = guarded(
   {

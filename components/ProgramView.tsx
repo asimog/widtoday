@@ -18,6 +18,7 @@ const experiences: Record<Exclude<LibraryId, "module">, () => Promise<{ library:
   guided: () => import("./experiences/guided"),
   discover: () => import("./experiences/discover"),
   make: () => import("./experiences/make"),
+  treasure: () => import("./experiences/treasure"),
 };
 const loaded = new Map<LibraryId, Library>();
 

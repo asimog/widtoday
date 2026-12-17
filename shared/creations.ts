@@ -46,6 +46,7 @@ export const creationKinds = {
     feature: "memories",
     plural: "memories",
     about: "something someone remembers, in their own words or voice",
+    screen: true,
     details: z.object({
       text: words(4000).optional().describe("a few lines written by the person, or by someone helping them"),
       when: words(80).optional().describe("as they say it, such as summer 1974"),
@@ -58,11 +59,23 @@ export const creationKinds = {
     feature: "memories",
     plural: "treasured_objects",
     about: "a treasured thing, such as a watch, with the story behind it",
+    screen: true,
     details: z.object({
       description: words(1500).optional(),
       came_from: words(200).optional(),
       kept_at: words(200).optional().describe("where it is kept"),
       photos: z.array(file).max(30).optional(),
+    }),
+  },
+  relative: {
+    feature: "memories",
+    plural: "relatives",
+    about: "someone in the family who isn't part of this home, such as a grandmother who has died or an aunt far away",
+    details: z.object({
+      born: words(40).optional().describe("as they say it, such as 1938"),
+      died: words(40).optional(),
+      note: words(1500).optional(),
+      photos: photos.optional(),
     }),
   },
   album: {

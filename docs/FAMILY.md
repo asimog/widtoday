@@ -28,6 +28,10 @@ Nothing is posted by itself. When something is worth sharing, WidToday offers; t
 
 Tap a person's name to open the page you share with them: messages, voice notes, photos, memories, appointments you help with, and things you made together. It holds only what the two of you already share.
 
+## The week as a story
+
+When the family has shared enough, an adult can press "Tell the story of our week" on the Family page, at most once a week. It becomes a short slideshow for everyone, made only from what everyone at home may already see.
+
 ## Private chats
 
 - Messages can be text, voice, photos, or anything made in WidToday.

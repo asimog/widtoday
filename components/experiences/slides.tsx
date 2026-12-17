@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import { z } from "zod/v4";
 import { artComponents, artGroup, Scene, SceneStyle } from "@/components/art/scene";
 import { piecesOf, shown, useCalm } from "@/components/kit";
+import { Printing, Sheets } from "./paper-sheets";
 import { Reading } from "./reading";
 
 /**
@@ -69,6 +70,8 @@ export const SlideStory = defineComponent({
     const [seen, setSeen] = useState(-1);
     const shape = useShape();
     const theme = useMemo(() => themeFor(shape), [shape]);
+    const printing = useContext(Printing);
+    if (printing) return <SceneStyle value="comic"><Sheets title={shown(props.title)} pages={slides.map((slide) => ({ heading: shown(slide.props.heading), words: shown(slide.props.words), picture: renderNode(slide.props.scene) }))} /></SceneStyle>;
     if (!slides.length) return <p className="wt-waiting">Setting up the show…</p>;
     return (
       <SceneStyle value="comic">

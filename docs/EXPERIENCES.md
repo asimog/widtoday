@@ -113,7 +113,7 @@ The story picks a look that fits: storybook, cinematic, or retro 8-bit. The read
 
 ### From one kind to the other
 
-A generated story can become playable, and a playable one can be retold as a finished story of the choices made. This makes a new story and leaves the first as it was.
+A generated story can become playable, and a playable one can be retold as a finished story of the choices made. This makes a new story and leaves the first as it was. Both are in the story's "more" button, beside changing and printing it.
 
 ### Reading together
 
@@ -166,7 +166,7 @@ Everything a person makes or discovers goes into their collection: characters, m
 
 ## Family history
 
-Memories, photos, people and dates combine into timelines, family trees and life stories that the family can walk through and add to.
+Memories, photos, people and dates combine into timelines, family trees and life stories that the family can walk through and add to. The tree holds people at home and relatives who live elsewhere or have died. Everyone at home sees the same tree. Pressing a face shows that person's life, which can become a picture book.
 
 ## Photos, albums and slideshows
 
@@ -179,9 +179,11 @@ Memories, photos, people and dates combine into timelines, family trees and life
 
 - Any story, memory, set of photos or drawings can become a book with pages that turn.
 - The **Family Storybook** is the shared shelf where the family's favourite creations live together. Anyone can offer something to it; the maker agrees first.
-- A book can be saved or printed to keep or give away.
+- Any story prints as a book, one page to a sheet, or is saved as a file from the same window. An adventure prints the way its reader went.
 
 ## Treasured objects
+
+Someone describes the thing, and the AI builds it from simple solids and materials, so it can be turned around like the real one. It tells only what it was told, and never makes up who owned it.
 
 A watch, a toy or a recipe card can have its own page: photos, the story behind it, who it came from, and a view you can turn around. The person who owns it decides who sees it. If the Owner or OwnerDelegate has made a private plan for an object, that plan never appears here.
 

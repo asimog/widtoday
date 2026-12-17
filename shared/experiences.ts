@@ -2,10 +2,10 @@
  * Every experience, and the component library each one uses. The kind of experience decides the
  * library, and the AI is shown only that one. Adding one here gives it a card, a prompt and a check.
  */
-export const LIBRARIES = ["module", "book", "slides", "dream", "guided", "discover", "make"] as const;
+export const LIBRARIES = ["module", "book", "slides", "dream", "guided", "discover", "make", "treasure"] as const;
 export type LibraryId = (typeof LIBRARIES)[number];
 
-export const CARDS = ["story", "guided", "discover", "make"] as const;
+export const CARDS = ["story", "guided", "discover", "make", "treasure"] as const;
 export type CardId = (typeof CARDS)[number];
 
 export type Card = {
@@ -63,6 +63,16 @@ export const cards: Card[] = [
     feature: "studio",
     styles: [{ id: null, name: "Start me off" }],
     when: "making a scrapbook page, a greeting card, a poster, a drawing or a tune",
+  },
+  {
+    id: "treasure",
+    name: "Treasured object",
+    about: "Keep something precious, and turn it around",
+    ask: "What is the treasured thing?",
+    example: "Grandpa's gold watch with a brown strap. His father gave it to him",
+    feature: "memories",
+    styles: [{ id: null, name: "Build it from what I say" }],
+    when: "keeping or showing one real, precious belonging, such as a watch, a toy, a ring or a kettle, with its story and a view to turn around",
   },
 ];
 export const cardOf = (id: string) => cards.find((card) => card.id === id);

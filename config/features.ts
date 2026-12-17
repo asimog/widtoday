@@ -26,12 +26,12 @@ export const features: Feature[] = [
   { id: "household", name: "Running the household", group: "core" },
 
   { id: "modules", name: "Make your own modules", group: "experience", about: "any module or app" },
-  { id: "stories", name: "Stories", group: "experience", about: "told and playable stories" },
+  { id: "stories", name: "Stories", group: "experience", components: ["Shelf"], about: "told and playable stories" },
   { id: "characters", name: "Characters and worlds", group: "experience", about: "characters, worlds and places to reuse in stories and pictures" },
   { id: "science", name: "Science and discovery", group: "experience", about: "molecules, planets and how things work, with trusted facts" },
   { id: "studio", name: "Art and inventions", group: "experience", about: "drawings, pictures, sounds and inventions" },
-  { id: "memories", name: "Memories and albums", group: "experience", components: ["PhotoAlbum", "FamilyStories", "Recording"], about: "memories, recordings, photos, albums, books and treasured objects" },
-  { id: "collections", name: "Collections and quests", group: "experience", about: "things someone has made, found or finished" },
+  { id: "memories", name: "Memories and albums", group: "experience", components: ["PhotoAlbum", "FamilyStories", "Recording", "RecordVoice", "AddPhoto", "FamilyTree", "Timeline"], about: "memories, recordings, photos, albums, treasured objects, the family tree and the family's history" },
+  { id: "collections", name: "Collections and quests", group: "experience", components: ["Shelf"], about: "things someone has made, found or finished" },
 
   { id: "lists", name: "Shared lists", group: "everyday", about: "groceries, packing and other simple lists people tick" },
   { id: "trackers", name: "Trackers", group: "everyday", components: ["LineChart"], about: "recording something again and again over time" },
@@ -47,7 +47,7 @@ export const features: Feature[] = [
   { id: "documents", name: "Documents", group: "everyday", about: "where important papers are and who knows" },
   { id: "information", name: "People and household information", group: "everyday", about: "contacts, household facts, and cards about people" },
 
-  { id: "family", name: "Messages, groups and the feed", group: "together", components: ["VoteRow", "FamilyStories"], about: "private chats, groups, votes and the family feed" },
+  { id: "family", name: "Messages, groups and the feed", group: "together", components: ["VoteRow", "FamilyStories", "FamilyFaces", "Shelf", "PhotoAlbum", "Recording", "Timeline"], about: "private chats, groups, votes, the family feed, what two people share, and the family storybook" },
 
   { id: "medicines", name: "Medicines", group: "care", about: "what to take and when, as it was recorded" },
   { id: "appointments", name: "Doctor visits", group: "care", about: "what to bring and ask before a visit, and what was said after" },

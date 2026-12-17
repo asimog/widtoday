@@ -419,6 +419,12 @@ export function programStrings(source: string, names: string[]) {
   return found.filter(Boolean);
 }
 
+/** What one component was given, in order, where it was written as plain words. Anything else is blank. */
+export function argumentsOf(source: string, name: string): string[] {
+  const call = statementsOf(source).map((each) => each.node).find((node) => node.k === "Comp" && node.name === name);
+  return call?.k === "Comp" ? call.args.map((each) => (each.k === "Str" ? each.v : "")) : [];
+}
+
 /** The title a module gives itself. */
 export function titleOf(source: string) {
   const root = statementsOf(source).find(({ name }) => name === "root")?.node;

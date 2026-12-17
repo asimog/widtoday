@@ -115,6 +115,83 @@ try {
         await page.getByRole("button", { name: "Ask", exact: true }).click();
         await look(page, "emma-ask", 1500);
       }
+      if (!only || "emma-tidy".includes(only)) {
+        await page.goto(address);
+        await page.getByText("You haven't used Packing for Goa").waitFor();
+        await page.getByRole("button", { name: "Tidy it away" }).click();
+        await page.locator("article").getByRole("heading", { name: "Packing for Goa" }).waitFor({ state: "detached" });
+        await page.goto(`${address}/more/away`);
+        await page.getByText("Packing for Goa").first().waitFor();
+        await look(page, "emma-tidy");
+      }
+      if (!only || "emma-storybook".includes(only)) {
+        await page.goto(address);
+        await page.getByRole("button", { name: "Yes, put it there" }).click();
+        await page.getByRole("button", { name: "Yes, put it there" }).waitFor({ state: "detached" });
+        await page.goto(`${address}/family`);
+        await page.getByRole("link", { name: "The Family Storybook" }).click();
+        await page.getByRole("button", { name: /The night the lights went out/ }).waitFor();
+        await page.getByRole("button", { name: /The red bicycle/ }).waitFor();
+        await look(page, "emma-storybook", 1500);
+        await page.getByRole("button", { name: /The red bicycle/ }).click();
+        await page.waitForURL(/\/story\//);
+      }
+      if (!only || "emma-history".includes(only)) {
+        await page.goto(`${address}/family/history`);
+        const tree = page.getByRole("region", { name: "Family tree" });
+        for (const each of ["Great-grandpa Tom", "Grandpa", "Grandma Lila", "Dadi Meera", "Emma", "Raj", "Aarav"]) await tree.getByRole("button", { name: each, exact: false }).first().waitFor();
+        if (await page.getByText("Not joined to the tree yet").count()) problems.push("emma-history: someone isn't in the tree");
+        await look(page, "emma-history", 2500);
+        await page.getByRole("heading", { name: "The night train" }).waitFor();
+        await tree.getByRole("button", { name: /Grandma Lila/ }).click();
+        await page.getByText("The life of Grandma Lila").waitFor();
+        await page.getByRole("heading", { name: "The night train" }).waitFor({ state: "detached" });
+        await look(page, "emma-history-one-life");
+        await page.getByRole("button", { name: "Add someone to the tree" }).click();
+        await page.getByLabel("Their name").fill("Aunt Rosa");
+        await page.getByLabel("Born, such as 1938").fill("1979");
+        await page.getByRole("radio", { name: "child" }).check({ force: true });
+        await page.getByLabel("of", { exact: true }).selectOption({ label: "Grandma Lila" });
+        await page.getByRole("button", { name: "Add them" }).click();
+        // Around Grandma Lila, both her children show.
+        await tree.getByRole("button", { name: /Aunt Rosa/ }).waitFor();
+        await tree.getByRole("button", { name: /Emma/ }).waitFor();
+        await look(page, "emma-history-added");
+      }
+      if (!only || "emma-with".includes(only)) {
+        await page.goto(`${address}/family`);
+        await page.getByLabel("Who to talk to").getByRole("button", { name: "Grandpa" }).click();
+        await page.getByRole("link", { name: "Everything you and Grandpa share" }).click();
+        await page.getByRole("heading", { name: "You and Grandpa" }).last().waitFor();
+        await page.getByText("A memory from Grandpa").first().waitFor();
+        await look(page, "emma-with", 2000);
+      }
+      if (!only || "emma-week".includes(only)) {
+        await page.goto(`${address}/family`);
+        await page.getByRole("region", { name: "Our week" }).getByRole("link").click();
+        await page.getByText("No hands held").waitFor();
+        await look(page, "emma-week", 1500);
+      }
+      if (!only || "emma-reset".includes(only)) {
+        await page.goto(address);
+        const names = () => page.locator("article .wt-panel > h2").allInnerTexts();
+        await page.getByRole("button", { name: "Move things around" }).click();
+        await page.getByRole("button", { name: "Take Groceries off my home" }).click();
+        await page.getByRole("button", { name: "Keep this" }).click();
+        await page.locator("article").getByRole("heading", { name: "Groceries" }).waitFor({ state: "detached" });
+        await page.locator("article").getByRole("heading", { name: "Chores this week" }).waitFor();
+        const before = await names();
+        await page.getByRole("button", { name: "Move things around" }).click();
+        await page.getByRole("button", { name: "Reset my page" }).click();
+        await look(page, "emma-reset-question");
+        await page.getByRole("button", { name: "Yes, reset my page" }).click();
+        await page.getByText("Your page is back to how it began").waitFor();
+        await page.locator("article").getByRole("heading", { name: "Groceries" }).waitFor();
+        await look(page, "emma-reset");
+        await page.getByRole("button", { name: "Undo" }).click();
+        await page.locator("article").getByRole("heading", { name: "Groceries" }).waitFor({ state: "detached" });
+        if ((await names()).join() !== before.join()) problems.push(`emma-reset: undo gave ${await names()} instead of ${before}`);
+      }
       if (!only || "emma-arrange".includes(only)) {
         await page.goto(address);
         await page.getByRole("button", { name: "Move things around" }).click();
@@ -157,11 +234,28 @@ try {
         await page.getByRole("group", { name: "See it as" }).getByRole("button", { name: "Aarav" }).click();
         await page.getByText("Grandpa said yes").waitFor();
       }
+      if (!only || "aarav-print".includes(only)) {
+        await page.goto(`${address}/explore`);
+        await page.getByRole("link", { name: /The red bicycle/ }).click();
+        await page.getByRole("button", { name: "More to do with this story" }).click();
+        await look(page, "aarav-story-more", 1200);
+        await page.getByRole("button", { name: "Print it as a book" }).click();
+        await page.waitForURL(/\/print$/);
+        await page.locator(".wt-sheet").nth(3).waitFor();
+        await look(page, "aarav-print", 1500);
+        const paper = (await page.pdf({ path: `${pictures}/aarav-print.pdf`, format: "A5", printBackground: true })).toString("latin1");
+        const sheets = paper.match(/\/Type\s*\/Page[^s]/g)?.length ?? 0;
+        if (sheets !== 4) problems.push(`aarav-print: the book has ${sheets} sheets of paper instead of 4`);
+      }
       await page.goto(`${address}/explore`);
       const made = await page.getByRole("link").evaluateAll((all) => all.map((each) => [each.getAttribute("href")!, each.textContent ?? ""] as const).filter(([href]) => /^\/(open|story)\//.test(href)));
       for (const [href, title] of made) {
         const plain = title.replace(/(You choose|Sit back and read)$/, "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/-$/, "");
         await go(page, href, `aarav${href.startsWith("/open") ? "-made" : "-story"}-${plain}`, /mars/.test(plain) ? 9000 : 5000);
+        if (/watch/.test(plain) && (!only || `aarav-made-${plain}`.includes(only))) {
+          await page.getByRole("button", { name: "The other side" }).click();
+          await look(page, "aarav-watch-behind", 2500);
+        }
         // Turns one page, to see that it can be read on and not only opened.
         const next = page.getByRole("button", { name: "Next", exact: true });
         if (href.startsWith("/story") && (!only || `aarav-story-${plain}`.includes(only)) && (await next.count())) {
@@ -214,6 +308,7 @@ try {
   }
 } catch (error) {
   // Said here, so what else was found is still told.
+  for (const page of browser.contexts().flatMap((each) => each.pages())) await page.screenshot({ path: `${pictures}/stopped.png` }).catch(() => {});
   problems.push(`${at}: stopped. ${(error as Error).message.split("\n").slice(0, 3).join(" ")}`);
 } finally {
   await browser.close();

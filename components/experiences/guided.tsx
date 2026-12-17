@@ -9,6 +9,7 @@ import { shown, useCalm } from "@/components/kit";
 import { Button as PixelButton } from "@/vendor/8bitcn/button";
 import { ActionButton, CardDouble } from "@/vendor/sacred";
 import { GuidedLook, Open } from "./guided-context";
+import { Printing, Sheets } from "./paper-sheets";
 
 /** Sprites hop in one frame at a time. anime.js moves everything here; no other engine is used. */
 function hopIn(scene: HTMLElement) {
@@ -100,6 +101,8 @@ export const GuidedStory = defineComponent({
   props: z.object({ title: z.string(), words: z.string(), scene: Scene.ref, next: z.union([TwoChoices.ref, TheEnd.ref]) }),
   component: function GuidedStoryView({ props, renderNode }) {
     const look = useContext(GuidedLook);
+    const printing = useContext(Printing);
+    if (printing) return <SceneStyle value={look === "console" ? "scratchboard" : "pixel"}><Sheets pages={[{ words: shown(props.words), picture: renderNode(props.scene) }]} /></SceneStyle>;
     const inside = (
       <>
         {renderNode(props.scene)}

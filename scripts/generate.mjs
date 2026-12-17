@@ -13,6 +13,7 @@ const libraries = {
   guided: "components/experiences/guided.tsx",
   discover: "components/experiences/discover.tsx",
   make: "components/experiences/make.tsx",
+  treasure: "components/experiences/treasure.tsx",
 };
 const folder = "components/generated";
 mkdirSync(folder, { recursive: true });

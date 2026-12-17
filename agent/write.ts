@@ -13,10 +13,10 @@ export type Writing = {
   householdId: string;
   jobId: string;
   model: ChosenModel;
-  library: Exclude<LibraryId, "module">;
+  library: LibraryId;
   system: string;
   prompt: string;
-  checks: Pick<CheckWith, "mayUse" | "hiddenWords" | "blocked">;
+  checks: Pick<CheckWith, "mayUse" | "hiddenWords" | "blocked"> & Partial<CheckWith>;
   /** Anything else that has to be true of this one. Returns what is wrong. */
   also?: (program: string) => string[];
   signal: AbortSignal;
@@ -59,7 +59,7 @@ export async function writeExperience({ householdId, jobId, model, library, syst
     for (const attempt of [1, 2]) {
       const { text, usage } = await generateText({
         model: model.model, instructions: system, messages, maxOutputTokens: limits().aiAnswerTokens, reasoning: model.reasoning ?? "none",
-        temperature: library === "discover" ? 0.2 : 0.8, maxRetries: 2, abortSignal: signal,
+        temperature: library === "discover" || library === "module" ? 0.2 : library === "treasure" ? 0.4 : 0.8, maxRetries: 2, abortSignal: signal,
       });
       spend(usage);
       const source = mendWords(programIn(text) || text.replace(/^```[\w-]*\n?|```\s*$/g, "").trim(), library);

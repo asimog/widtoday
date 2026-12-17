@@ -90,6 +90,30 @@ note = NotePiece("Thank you for teaching me to plant tomatoes.", "mint")
 cake = StickerPiece("🎂")`,
     ],
   },
+  treasure: {
+    preamble: "You build one family's treasured object so it can be turned around, and tell its story in their own words. You place simple solid pieces with care, like a model maker. You write one openui-lang program.",
+    bindings: false,
+    examples: [
+      `root = TreasuredObject("Nani's kettle", "Everyone who came to the house had tea from it. It still whistles.", "A round copper kettle with a dark wooden handle", [body, base, lid, knob, spout, handle], "Nani's kitchen in Pune")
+body = Solid("ball", "copper", [12, 10, 12], [0, 0, 0])
+base = Solid("disc", "copper", [8, 1, 8], [0, -4.7, 0])
+lid = Solid("half ball", "copper", [6, 1.6, 6], [0, 5, 0])
+knob = Solid("ball", "dark wood", [1.6, 1.6, 1.6], [0, 6.4, 0])
+spout = Bend([[5, -1.5, 0], [7.5, 0.5, 0], [9, 4.5, 0]], 1.8, "copper")
+handle = Bend([[-3.6, 4, 0], [-4.4, 8, 0], [0, 10.5, 0], [4.4, 8, 0], [3.6, 4, 0]], 0.9, "dark wood")`,
+      `root = TreasuredObject("The station clock", "It hung in the station where Papa worked, and it has never been set to the wrong time.", "A round brass wall clock with a cream face and black hands", [case, rim, face, marks, hour, minute, pin, maker, back])
+case = Solid("disc", "brass", [20, 4, 20], [0, 0, 0], [90, 0, 0])
+rim = Solid("ring", "brass", [20, 1.4, 20], [0, 0, 2], [90, 0, 0])
+face = Solid("disc", "paper", [18, 0.2, 18], [0, 0, 2], [90, 0, 0])
+marks = Around(mark, 12, 7.8)
+mark = Solid("box", "steel", [0.4, 1.4, 0.2], [0, 0, 2.2], [0, 0, 0], "#241f2b")
+hour = Solid("box", "steel", [0.6, 4.6, 0.2], [1, 1.7, 2.3], [0, 0, -30], "#241f2b")
+minute = Solid("box", "steel", [0.4, 7, 0.2], [0, 3.3, 2.5], [0, 0, 0], "#241f2b")
+pin = Solid("ball", "brass", [1, 1, 1], [0, 0, 2.5])
+maker = Engraving("Pune Junction", 1, [0, -3.5, 2.2])
+back = Solid("disc", "dark wood", [19, 0.6, 19], [0, 0, -2.2], [90, 0, 0])`,
+    ],
+  },
 };
 
 /** The prompt for one experience. It holds that experience's components and no others. */

@@ -27,13 +27,14 @@ The owner agreed how components are divided and which open source they use. The 
 | Library | Root | Built on | Style |
 |---|---|---|---|
 | Shell (not AI-written) | none | Konsta UI, react-grid-layout, Tailwind, lucide | Calm, flat |
-| `components/basic` | `Panel` | recharts, react-photo-album, Yet Another React Lightbox, react-insta-stories, react-rewards | Flat 2D |
+| `components/basic` | `Panel` | recharts, react-photo-album, Yet Another React Lightbox, react-insta-stories, react-rewards, react-vertical-timeline-component, react-family-tree | Flat 2D |
 | `book` | `SketchbookStory` | @lassfar/sketchbook, GSAP | Storybook drawing |
 | `slides` | `SlideStory` | Spectacle, Motion | Comic drawing |
 | `dream` | `DreamStory` | Canvas UI | Ink drawing |
 | `guided` | `GuidedStory` | 8bitcn, with Sacred as a second look; anime.js | Pixel or scratchboard drawing |
 | `discover` | `Discovery` | Matter.js, 3Dmol, a ready-made solar system, formulas drawn with Recharts, fact cards | Its own engines |
 | `make` | `Creation` | decoupage, react-sketch-canvas, Tone.js | Paper |
+| `treasure` | `TreasuredObject` | React Three Fiber, drei | A 3D model the AI builds from simple solids |
 
 Scenes and people are one shared group, `components/art`, drawn by Anidoodle in five styles. The same name always looks the same, in every style. What the family drew wins, and the story decides the age, so Grandpa can be a boy. The shell uses the same drawings for faces, cards and the picture on each home.
 
@@ -66,7 +67,7 @@ Anidoodle worked in all of them.
 
 ## Using open source
 
-Build on strong libraries for solved problems and spend the effort on what makes WidToday special. This includes the shell: don't write layout, bars, sheets or dragging ourselves. Checked as maintained: shadcn/ui, Motion, Victory, 8bitcn/ui (retro stories), react-insta-stories (self-playing stories), wavesurfer.js, Yet Another React Lightbox, Schedule-X, rrule, d3-force, family-chart, Tone.js, DiceBear, Astronomy Engine. Keep licence notices with any code that is copied.
+Build on strong libraries for solved problems and spend the effort on what makes WidToday special. This includes the shell: don't write layout, bars, sheets or dragging ourselves. Checked as maintained: shadcn/ui, Motion, Victory, 8bitcn/ui (retro stories), react-insta-stories (self-playing stories), wavesurfer.js, Yet Another React Lightbox, Schedule-X, rrule, d3-force, Tone.js, DiceBear, Astronomy Engine. Keep licence notices with any code that is copied.
 
 ## 3D
 
@@ -83,6 +84,12 @@ Rules:
 - Give every scene a description and a way to get the same information without 3D.
 - The AI can control only what a component exposes: names, colours, sizes, distances, speeds. To let it do more, add a prop.
 
+## Pieces that open and keep things
+
+`Shelf`, `StartCard` and `FamilyFaces` open things; `RecordVoice` and `AddPhoto` keep a file and put its id in a `$variable`. They only report what was pressed, through `components/doing.ts`. The app does it and checks it.
+
+Told stories and adventures print from the same program. Inside `Printing`, each story library lays its pages out flat, one to a sheet.
+
 ## Lessons from the first components
 
 - An open sheet, book or slideshow must leave nothing reachable behind it. Closed sheets are empty.
@@ -94,5 +101,7 @@ Rules:
 - A chart crashed because its numbers were empty for a moment while loading.
 - The Sun had a line through it because any tilt, even 0, drew an axis. Treat 0 and "not given" as different.
 - Planets left the picture because the camera was fixed. The camera should fit its content.
+- The timeline's own animation hides each moment until it is scrolled to. It is off, or the page can look blank.
+- The family tree library draws from one person outwards, and can't show an aunt and the in-laws together. Pressing a face draws it again around them.
 - A 3D canvas sometimes stayed blank until it measured itself again after the page settled.
 - HTML labels over a scene caused an error when the screen was replaced.

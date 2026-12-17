@@ -4,6 +4,8 @@
  */
 export type Recipe = { name: string; request: string; feature: string | null; program: string };
 
+import { readyPages } from "@/agent/ready";
+
 export const EXAMPLE_LIST = "00000000-0000-4000-8000-000000000001";
 export const EXAMPLE_TRACKER = "00000000-0000-4000-8000-000000000002";
 
@@ -84,6 +86,18 @@ $option = ""
 vote = Query("see_vote", {id: "${EXAMPLE_LIST}"}, {question: "", rows: []})
 cast = Mutation("cast_vote", {id: "${EXAMPLE_LIST}", option: $option})
 rows = @Each(vote.rows, "o", VoteRow(o.name, o.count, o.who, o.mine, Action([@Set($option, o.name), @Run(cast), @Run(vote)])))`,
+  },
+  {
+    name: "The family tree, where pressing a face shows that life, with a form to add a relative",
+    request: "Show our family tree and our history",
+    feature: "memories",
+    program: readyPages.history(),
+  },
+  {
+    name: "Everything two people share, laid out by kind",
+    request: "A page for me and Grandpa",
+    feature: "family",
+    program: readyPages.between("Grandpa", EXAMPLE_LIST),
   },
   {
     name: "Trying out numbers, with nothing to load or save",

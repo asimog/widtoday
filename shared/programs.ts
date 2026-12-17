@@ -39,6 +39,15 @@ export type HomeView = {
   offered: { id: string; title: string; page: string; answer: "yes" | "no" | null; note: string | null; by: string | null }[];
   /** Apps this person made or was given. */
   apps: { id: string; title: string; icon: string | null }[];
+  /** False until this home has been set up. `alone` when the Owner hasn't said who is in the family yet. */
+  started: boolean;
+  alone: boolean;
+  /** One thing to try asking for, a new one each day. */
+  tryAsking: string | null;
+  /** A module this person hasn't used for a long while. */
+  unused: { id: string; title: string } | null;
+  /** This person's own things that someone would like in the Family Storybook. */
+  forStorybook: { id: string; who: string; title: string }[];
   /** Devices signed in as this person that they haven't been told about. */
   newDevices: { id: string; device: string }[];
   /** The cards this person can start something from. */
@@ -50,6 +59,9 @@ export type HomeView = {
   /** The device shows only a child's home. */
   childMode: boolean;
 };
+
+/** Sent while a new home is being built. `elsewhere` means another window is already doing it. */
+export type StartEvent = { type: "plan"; modules: { id: string; name: string }[] } | { type: "made"; id: string } | { type: "done" } | { type: "elsewhere" } | { type: "failed"; message: string };
 
 /** Sent while a request is worked on, one JSON object on each line. */
 export type AskEvent =

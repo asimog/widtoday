@@ -17,6 +17,7 @@ import { promptVersion, systemPrompt } from "@/agent/prompt";
 import { runTool } from "@/agent/tools";
 import { understand, type Understood } from "@/agent/understand";
 import { makeFromCard } from "@/agent/experiences";
+import { remakeStory, type Remake } from "@/agent/stories";
 import { limits } from "@/config/limits";
 import { peopleInChat, sendMessage, type ChatWith } from "@/server/family";
 import { blockedIn, soundsWorried } from "@/server/safety";
@@ -48,6 +49,8 @@ export type AskInput = {
   appId?: string;
   /** Asked from the card that makes an app. */
   newApp?: boolean;
+  /** Asked while a story is open: change it, give it choices, or tell it as it went. */
+  story?: { id: string; does: Remake };
 };
 
 /** The app something is made for: one that is there, or one to make around it. */
@@ -84,7 +87,7 @@ type Options = {
   onTrace?: (trace: Trace) => void;
 };
 
-type Work = { request: string; before: ModuleView | null; makeNew: boolean; card: CardId | null; style: string | null; chat: ChatWith | null; jobId: string; made: string[]; note: (words: string) => void; app: { for: ForApp | null; wanted: boolean } };
+type Work = { request: string; before: ModuleView | null; makeNew: boolean; card: CardId | null; style: string | null; chat: ChatWith | null; jobId: string; story: AskInput["story"]; made: string[]; note: (words: string) => void; app: { for: ForApp | null; wanted: boolean } };
 
 const ASKED = "Someone who runs your home needs to say yes first. We've asked them for you.";
 const STOPPED = "Stopped. Nothing has changed.";
@@ -97,7 +100,7 @@ const WORRIED = "That sounds like something to tell a grown-up you trust. Would 
 export async function ask(session: Session, input: AskInput, options: Options = {}): Promise<ModuleView | null> {
   const send = options.send ?? (() => {});
   const request = input.request.trim();
-  if (!request) throw new NotValid("Type what you'd like first.");
+  if (!request && (!input.story || input.story.does === "change")) throw new NotValid("Type what you'd like first.");
   if (request.length > limits().aiRequestCharacters) throw new NotValid("That's a little long. Try saying it in fewer words.");
 
   const before = input.moduleId ? await openModule(session, { id: input.moduleId }) : null;
@@ -107,7 +110,7 @@ export async function ask(session: Session, input: AskInput, options: Options = 
   const app: Work["app"] = { for: opened && { id: opened.id, title: opened.title, subject: opened.subject }, wanted: input.newApp ?? false };
   const job = { id: randomUUID() };
   try {
-    await startJob(session, { id: job.id, request, moduleId: before?.id }, { asked: { request, jobId: job.id } });
+    await startJob(session, { id: job.id, request: request || "Work on a story", moduleId: before?.id }, { asked: { request, jobId: job.id } });
   } catch (error) {
     if (!(error instanceof AskFirst)) throw error;
     send({ type: "asked", message: ASKED });
@@ -133,7 +136,7 @@ export async function ask(session: Session, input: AskInput, options: Options = 
     send({ type: "state", state: "working" });
     const outcome = await work(
       session,
-      { request, before, makeNew: input.makeNew ?? false, card: input.card ?? null, style: input.style ?? null, chat: input.chat ?? null, jobId: job.id, made, note, app },
+      { request, before, makeNew: input.makeNew ?? false, card: input.card ?? null, style: input.style ?? null, chat: input.chat ?? null, jobId: job.id, story: input.story, made, note, app },
       { ...options, send, signal },
     );
     const saved = outcome.type === "saved" ? outcome.module : null;
@@ -184,7 +187,7 @@ async function clearUp(session: Session, jobId: string, made: string[], keepYes:
 
 async function work(
   session: Session,
-  { request, before: selected, makeNew, card, style, chat, jobId, made, note, app }: Work,
+  { request, before: selected, makeNew, card, style, chat, jobId, story, made, note, app }: Work,
   { send, signal: stopped, model: givenModel, onTrace }: Options & { send: (event: AskEvent) => void; signal: AbortSignal },
 ): Promise<AskEvent> {
   const all = await gather(session, chat);
@@ -241,6 +244,19 @@ async function work(
     // 1. What kind of request is it, and what does it refer to?
     let before = selected;
     let needed: string[] = [];
+    const remake = async ({ id, does }: NonNullable<AskInput["story"]>): Promise<AskEvent> => {
+      if (!all.features.some((feature) => feature.id === "stories")) throw new NotFound();
+      const { people, characters, worlds } = all.family;
+      const done = await remakeStory(
+        {
+          session, person: all.person, jobId, request, safety: all.safety, hiddenWords: (await checksFor(session, [])).hiddenWords, model: strong, signal, note,
+          family: { asking: all.person.name, people: people.map(({ name, role }) => ({ name, role })), characters: characters.map((each) => each.name), worlds: worlds.map((each) => each.name) },
+        },
+        id, does, style,
+      );
+      return { type: "story", id: done.id, title: done.title };
+    };
+    if (story) return await remake(story);
     if (!makeNew) {
       called = true;
       const { understood, usage, certain } = await understand(request, all, fast, signal, { about: app.for?.subject, wanted: app.wanted });
@@ -256,6 +272,9 @@ async function work(
         understood.modules = [];
         understood.kind = "make";
       }
+      // A new story or treasure is never the same as a screen they have, even one about the same thing.
+      if (understood.kind === "make" && ["story", "guided", "make", "treasure"].includes(card ?? understood.card)) understood.modules = [];
+      if (!selected && !card && understood.story) return await remake(understood.story);
       const settled = await settle(session, request, selected, understood, all);
       if ("type" in settled) return settled;
       before = settled.before;

@@ -93,10 +93,12 @@ export async function checksFor(session: Session, screenTools: CheckWith["tools"
   const db = await database();
   const person = await personOf(db, session);
   if (!person) throw new SignedOut();
+  const here = new Set((await householdPeople(db, person.household.id)).map((each) => each.id));
   const trackers = screenTools.some((tool) => tool.feature === "trackers") ? await myTrackers(session, {}) : [];
   return {
     tools: screenTools,
-    mayUse: (id) => hasAccess(db, person, id, "see"),
+    // A screen can name someone at home too, such as the page two people share.
+    mayUse: async (id) => here.has(id) || hasAccess(db, person, id, "see"),
     trackerFields: new Map(trackers.map(({ id, fields }) => [id, fields.map((field) => field.key)])),
     hiddenWords: hiddenFrom(person),
   };

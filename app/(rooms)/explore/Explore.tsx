@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DrawnPicture } from "@/components/art/picture";
 import { lookFrom } from "@/components/art/doodle/people";
-import { PLACES } from "@/components/art/doodle/places";
 import type { Style } from "@/components/art/doodle/draw";
 import { cards, type LibraryId } from "@/shared/experiences";
 import { AGES, CLOTHES, HAIR, type Look } from "@/shared/looks";
@@ -13,7 +12,8 @@ import { seeded } from "@/shared/seed";
 import type { Theme } from "@/shared/stories";
 import { AppSheet } from "@/app/shell/AppSheet";
 import { appAction } from "@/app/shell/app-action";
-import { CARD_PICTURES, useAsk } from "@/app/shell/AskProvider";
+import { useAsk } from "@/app/shell/AskProvider";
+import { CARD_PICTURES, coverOf } from "@/components/art/covers";
 import styles from "@/app/shell/shell.module.css";
 
 type Character = { id: string; name: string; drawn?: Look; version: number };
@@ -25,8 +25,6 @@ type Props = {
 };
 
 const COVER: Record<Theme, Style> = { storybook: "storybook", cinematic: "comic", dream: "ink", retro: "pixel", console: "scratchboard" };
-/** The same story always has the same cover. */
-const coverOf = (id: string) => seeded(`cover ${id}`).pick(PLACES);
 
 export function Explore({ stories, made, characters, collection }: Props) {
   const { home, openAsk } = useAsk();
@@ -55,11 +53,12 @@ export function Explore({ stories, made, characters, collection }: Props) {
       {stories.length > 0 && (
         <section aria-labelledby="stories">
           <h2 id="stories">Your bookshelf</h2>
+          <p className={styles.quiet}><Link href="/family/storybook">See the Family Storybook</Link>, the shelf everyone shares.</p>
           <ul className={styles.shelf}>
             {stories.map((story) => (
               <li key={story.id}>
                 <Link href={`/story/${story.id}`}>
-                  <DrawnPicture picture={{ style: COVER[story.theme], place: coverOf(story.id), time: "day", people: [], layer: "both" }} width={320} />
+                  <DrawnPicture picture={coverOf(story.id, COVER[story.theme])} width={320} />
                   <strong>{story.title}</strong>
                   <span>{story.kind === "playable" ? "You choose" : "Sit back and read"}</span>
                 </Link>

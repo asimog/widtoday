@@ -127,7 +127,7 @@ export const VoteRow = defineComponent({
 
 export const PhotoAlbum = defineComponent({
   name: "PhotoAlbum",
-  description: "Photos the family kept, laid out to fit and opened large when pressed. `files` are photo ids.",
+  description: "Photos the family kept, laid out to fit and opened large when pressed. `files` are photo ids. It says by itself when there are none.",
   props: z.object({ files: words, captions: words.optional() }),
   component: ({ props }) => {
     const photos = listOf(props.files).map((file, index) => ({ file: shown(file), caption: shown(listOf(props.captions)[index]) })).filter((photo) => /^[\w-]{8,}$/.test(photo.file));

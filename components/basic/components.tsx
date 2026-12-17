@@ -6,6 +6,7 @@ import { z } from "zod/v4";
 import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
 import { Face } from "./face";
 import { familyComponents } from "./family";
+import { familyParts } from "./family-parts";
 
 /*
  * Saved screens store values by position. Never reorder or remove a prop here:
@@ -207,7 +208,7 @@ export const Item = defineComponent({
   ),
 });
 
-const inside = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents] as const;
+const inside = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents, ...familyParts] as const;
 
 export const Panel = defineComponent({
   name: "Panel",

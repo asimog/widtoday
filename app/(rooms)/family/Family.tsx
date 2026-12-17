@@ -7,7 +7,9 @@ import { Message, Messagebar, Messages } from "konsta/react";
 import { ArrowLeft, ImagePlus, Mic, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
 import { DrawnPicture } from "@/components/art/picture";
 import { KnownLooks } from "@/components/art/scene";
+import { coverOf } from "@/components/art/covers";
 import { Face } from "@/components/basic/face";
+import { useRecorder } from "@/components/recorder";
 import type { About, ChatFace, ChatMessage, FeedPost } from "@/shared/family";
 import { AppSheet } from "@/app/shell/AppSheet";
 import { appAction } from "@/app/shell/app-action";
@@ -36,36 +38,9 @@ function Pointed({ about }: { about: About }) {
   return href ? <Link className={styles.pointed} href={href}>{name}</Link> : <p className={styles.pointed}>{name}</p>;
 }
 
-/** Records a voice note. It starts and stops only when pressed, and shows that it is on. */
-function useRecorder(onDone: (note: Blob, seconds: number) => void) {
-  const [on, setOn] = useState(false);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const toggle = async (failed: (message: string) => void) => {
-    if (recorder.current) return recorder.current.stop();
-    try {
-      const sound = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const made = new MediaRecorder(sound);
-      const parts: Blob[] = [];
-      const started = Date.now();
-      made.ondataavailable = (event) => parts.push(event.data);
-      made.onstop = () => {
-        sound.getTracks().forEach((track) => track.stop());
-        recorder.current = null;
-        setOn(false);
-        onDone(new Blob(parts, { type: made.mimeType.split(";")[0] }), Math.max(1, (Date.now() - started) / 1000));
-      };
-      recorder.current = made;
-      made.start();
-      setOn(true);
-    } catch {
-      failed("We can't use your microphone. Check that your browser allows it.");
-    }
-  };
-  useEffect(() => () => recorder.current?.stop(), []);
-  return { on, toggle };
-}
+type WeekSoFar = { last: { id: string; title: string } | null; due: boolean };
 
-export function Family({ faces, news, live, openWith }: { faces: ChatFace[]; news: News; live: boolean; openWith: string | null }) {
+export function Family({ faces, news, week, live, openWith }: { faces: ChatFace[]; news: News; week: WeekSoFar; live: boolean; openWith: string | null }) {
   const router = useRouter();
   const { home } = useAsk();
   const [open, setOpen] = useState<ChatFace | null>(() => (openWith && faces.find((face) => face.person === openWith)) || null);
@@ -107,7 +82,16 @@ export function Family({ faces, news, live, openWith }: { faces: ChatFace[]; new
         )}
       </nav>
       </KnownLooks>
-      {open ? <Conversation key={open.person ?? open.group} face={open} live={live} onBack={() => (setOpen(null), router.refresh())} /> : <Feed news={news} />}
+      {open ? <Conversation key={open.person ?? open.group} face={open} live={live} onBack={() => (setOpen(null), router.refresh())} /> : (
+        <>
+          <nav className={styles.doors} aria-label="The family's own pages">
+            <Link href="/family/history">Our family&apos;s history</Link>
+            <Link href="/family/storybook">The Family Storybook</Link>
+          </nav>
+          <Week week={week} />
+          <Feed news={news} />
+        </>
+      )}
       <NewGroup faces={faces.filter((face) => face.person)} opened={grouping} onClose={() => setGrouping(false)} />
     </main>
   );
@@ -170,7 +154,7 @@ function Conversation({ face, live, onBack }: { face: ChatFace; live: boolean; o
     <section className={styles.chat} aria-label={face.name}>
       <p className={styles.private}>
         <button type="button" className={styles.round} aria-label="Back to everyone" onClick={onBack}><ArrowLeft aria-hidden /></button>
-        {face.person ? `Only you and ${face.name} can see this.` : `Only ${chat?.people.join(", ") ?? "this group"} can see this.`}
+        {face.person ? <span>Only you and {face.name} can see this. <Link href={`/family/with/${face.person}`}>Everything you and {face.name} share</Link></span> : `Only ${chat?.people.join(", ") ?? "this group"} can see this.`}
         {face.group && chat && <button type="button" className={styles.round} aria-label="Group settings" onClick={() => setSettings(true)}><Settings2 aria-hidden /></button>}
       </p>
       {settings && chat && <GroupSettings id={face.group!} chat={chat} onClose={() => setSettings(false)} onChanged={() => (setSettings(false), void load(), router.refresh())} onLeft={onBack} />}
@@ -205,6 +189,37 @@ function Conversation({ face, live, onBack }: { face: ChatFace; live: boolean; o
           </span>
       </div>
       {recorder.on && <p className={styles.recording} role="status">Recording. Press the square to stop and send.</p>}
+    </section>
+  );
+}
+
+/** The family's week as a story. A grown-up presses the button, at most once a week. */
+function Week({ week }: { week: WeekSoFar }) {
+  const router = useRouter();
+  const { home, say } = useAsk();
+  const [making, setMaking] = useState(false);
+  const make = async () => {
+    setMaking(true);
+    const response = await fetch("/api/recap", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+    const done = (await response?.json().catch(() => null)) as { id?: string; message?: string } | null;
+    setMaking(false);
+    if (response?.ok && done?.id) router.refresh();
+    else say(done?.message ?? "We can't reach your home right now. Try again soon.");
+  };
+  if (!week.last && !week.due) return null;
+  return (
+    <section className={styles.week} aria-label="Our week">
+      {week.last && (
+        <Link href={`/story/${week.last.id}`}>
+          <DrawnPicture picture={coverOf(week.last.id, "comic")} width={320} />
+          <span><small>Our week</small><strong>{week.last.title}</strong></span>
+        </Link>
+      )}
+      {week.due && home.mayMake && (
+        <button type="button" className="wt-button" data-style="quiet" disabled={making} onClick={() => void make()}>
+          {making ? "Telling the story of your week…" : "Tell the story of our week"}
+        </button>
+      )}
     </section>
   );
 }

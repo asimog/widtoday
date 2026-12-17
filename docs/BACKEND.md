@@ -186,7 +186,7 @@ Reminders appear only inside the app, so no background timer is needed.
 - Working this out twice must never create a dose, task or check-in twice.
 - Times are stored in one standard form and shown in the person's own time zone.
 
-None of this uses the AI. A once-a-day schedule calls `/api/daily` with `DAILY_KEY`, to tidy up and later to prepare the weekly recap. Free hosts may allow only one run a day and start it late, so nothing time-sensitive may depend on it.
+None of this uses the AI. A once-a-day schedule calls `/api/daily` with `DAILY_KEY`, to tidy up. Free hosts may allow only one run a day and start it late, so nothing time-sensitive may depend on it. The weekly recap doesn't: an adult's button on the Family page makes it, at most once in `RECAP_DAYS`, so a home nobody opens costs nothing.
 
 ## Photos, voice and files
 

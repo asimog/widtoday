@@ -31,6 +31,10 @@ const shape = z.object({
     })
     .nullish()
     .describe("only when they ask for an app, such as \"an app with only molecules\". Leave out for anything else"),
+  story: z
+    .object({ id: z.string(), does: z.enum(["change", "choices", "tell"]).describe("change: alter that story. choices: make it into one the reader steers. tell: retell an adventure they went through as a finished story") })
+    .nullish()
+    .describe("only when the request is to work on one of the stories in the list, by its id. Leave out for a new story, or one from a memory"),
   inside: z.boolean().default(true).describe("only for a request made inside an app: false when it has nothing to do with what the app is about"),
   people: z
     .array(z.object({ person: z.string(), can: z.enum(["see", "add", "change"]) }))
@@ -62,7 +66,7 @@ export async function understand(
   const { toolCalls, usage } = await generateText({
     model: model.model,
     instructions: INSTRUCTIONS,
-    prompt: `FAMILY INFORMATION:\n${JSON.stringify({ modules: family.modules, people: family.people, features })}${app.about ? `\n\nASKED INSIDE AN APP ABOUT: ${app.about}` : ""}${app.wanted ? "\n\nThey want an app, so fill in app. Choose the features and card for the first thing in it." : ""}\n\nTHE REQUEST:\n${request}`,
+    prompt: `FAMILY INFORMATION:\n${JSON.stringify({ modules: family.modules, stories: family.stories, people: family.people, features })}${app.about ? `\n\nASKED INSIDE AN APP ABOUT: ${app.about}` : ""}${app.wanted ? "\n\nThey want an app, so fill in app. Choose the features and card for the first thing in it." : ""}\n\nTHE REQUEST:\n${request}`,
     tools: { decide: tool({ description: "Say what the request means.", inputSchema: shape }) },
     toolChoice: "auto",
     maxOutputTokens: 1500,
@@ -86,6 +90,7 @@ export async function understand(
     certain: given.success,
     understood: {
       ...answer,
+      story: answer.story && family.stories.some((each) => each.id === answer.story!.id) ? answer.story : null,
       app: answer.app && { ...answer.app, icon: oneEmoji(answer.app.icon) },
       kind: answer.kind !== "make" && !modules.length ? "make" : answer.kind,
       modules,

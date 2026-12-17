@@ -45,6 +45,11 @@ const definitions = {
   rowsPerQuery: limit("ROWS_PER_QUERY", 500, whole),
   daysToKeepDeleted: limit("DAYS_TO_KEEP_DELETED", 30, whole),
   versionsToKeep: limit("VERSIONS_TO_KEEP", 20, whole),
+  /** A module on someone's home that they haven't used for this long is offered to be tidied away. */
+  tidyAfterDays: limit("TIDY_AFTER_DAYS", 45, whole),
+  /** The family's week becomes a story at most this often, and only when there is this much to tell. */
+  recapDays: limit("RECAP_DAYS", 7, whole),
+  recapLeast: limit("RECAP_LEAST", 3, whole),
   storySavedPoints: limit("STORY_SAVED_POINTS", 3, whole),
   partCharacters: limit("STORY_PART_CHARACTERS", 8000, whole),
   placeCharacters: limit("PLACE_CHARACTERS", 50_000, whole),

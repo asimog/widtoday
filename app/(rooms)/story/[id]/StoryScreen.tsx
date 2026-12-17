@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Share2, Volume2, VolumeX } from "lucide-react";
+import { Ellipsis, Share2, Volume2, VolumeX } from "lucide-react";
 import { ProgramView } from "@/components/ProgramView";
 import { GuidedLook, Open } from "@/components/experiences/guided-context";
 import { MadePicture } from "@/components/art/scene";
@@ -12,13 +12,14 @@ import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
 import { ShareSheet } from "@/app/shell/ShareSheet";
 import styles from "@/app/shell/shell.module.css";
+import { StoryMore } from "./StoryMore";
 import { THEME_LIBRARY } from "@/shared/experiences";
 import type { Theme } from "@/shared/stories";
 
 type Part = { narrative: string; scene: string | null; current: boolean } | null;
 export type OpenedStory = {
   id: string; title: string; kind: "told" | "playable"; theme: Theme; version: number; key: string; leaf: number; part: Part;
-  choices: { id: string; label: string; open: boolean; why: string | null }[]; ended: boolean; has: string[]; placeVersion: number;
+  choices: { id: string; label: string; open: boolean; why: string | null }[]; ended: boolean; has: string[]; placeVersion: number; mayChange: boolean; from: { id: string; kind: string; title: string; recording: string | null }[];
 };
 
 /** Something a service made for this part. Null means it isn't there, and ours is used. */
@@ -74,6 +75,7 @@ export function StoryScreen({ first, together, people }: { first: OpenedStory; t
   const [trouble, setTrouble] = useState<{ message: string; details: string[] } | null>(null);
   const [look, setLook] = useState<"eight_bit" | "console">(first.theme === "console" ? "console" : "eight_bit");
   const [sharing, setSharing] = useState(false);
+  const [doing, setDoing] = useState(false);
   const version = useRef(first.placeVersion);
   const library = THEME_LIBRARY[story.theme];
   const { id } = story;
@@ -139,6 +141,7 @@ export function StoryScreen({ first, together, people }: { first: OpenedStory; t
     };
   }, [id, startLeaf, together]);
 
+  const closeMore = useCallback(() => setDoing(false), []);
   const [one, two] = story.choices;
   const open = useMemo(() => ({ first: one && !one.open ? (one.why ?? "Not yet.") : null, second: two && !two.open ? (two.why ?? "Not yet.") : null, busy }), [busy, one, two]);
 
@@ -159,6 +162,9 @@ export function StoryScreen({ first, together, people }: { first: OpenedStory; t
           )}
           <button type="button" className={styles.round} aria-label="Share it" onClick={() => setSharing(true)}>
             <Share2 aria-hidden />
+          </button>
+          <button type="button" className={styles.round} aria-label="More to do with this story" onClick={() => setDoing(true)}>
+            <Ellipsis aria-hidden />
           </button>
         </span>
       </div>
@@ -209,6 +215,7 @@ export function StoryScreen({ first, together, people }: { first: OpenedStory; t
           <button type="button" className="wt-button" data-style="quiet" onClick={() => router.push("/explore")}>Find another story</button>
         </div>
       )}
+      <StoryMore story={story} opened={doing} onClose={closeMore} />
       <ShareSheet id={id} title={story.title} people={people} opened={sharing} onClose={() => setSharing(false)} />
     </main>
   );

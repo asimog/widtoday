@@ -70,6 +70,23 @@ export const pageOffers = pgTable(
 ).enableRLS();
 
 /**
+ * The pages someone's WidToday set up for them, and the modules each began with: their home, the page
+ * they share with another person ("with:" and that person's id), the family's history and its
+ * storybook. "Reset my page" goes back to this.
+ */
+export const starts = pgTable(
+  "starts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    personId: uuid("person_id").notNull().references(() => people.id),
+    page: text().notNull(),
+    modules: jsonb().$type<string[]>().notNull().default([]),
+    at: when("at").notNull().defaultNow(),
+  },
+  (table) => [unique("starts_one").on(table.personId, table.page)],
+).enableRLS();
+
+/**
  * Where someone is in a module, an app or a story. Kept apart from how it looks and who it is
  * shared with. No person means one place shared by everyone using it together.
  */

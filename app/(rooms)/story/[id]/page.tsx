@@ -16,5 +16,5 @@ export default async function StoryPage({ params, searchParams }: PageProps<"/st
   const kept = await openStory(session, { id, together }).then(() => null, (error) => (error instanceof NotValid ? error.message : null));
   if (kept) return <main className={styles.home}><p className={styles.empty}>{kept}</p></main>;
   const { story, people } = await page(async () => ({ story: await openStory((await currentSession())!, { id, together }), people: await familyToShareWith(session) }));
-  return <StoryScreen key={`${id}:${together}`} first={story} together={together} people={people} />;
+  return <StoryScreen key={`${id}:${together}:${story.version}`} first={story} together={together} people={people} />;
 }

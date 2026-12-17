@@ -6,19 +6,39 @@ import { Sketchbook, type SketchbookHandle, type SketchbookState } from "@lassfa
 import "@lassfar/sketchbook/style.css";
 import { z } from "zod/v4";
 import { artComponents, artGroup, Enter, Scene, SceneStyle } from "@/components/art/scene";
-import { keyed, listOf, shown } from "@/components/kit";
+import { keyed, listOf, piecesOf, shown } from "@/components/kit";
 import { riseIn } from "./gsap-enter";
+import { PrintedPhoto, Printing, Sheets } from "./paper-sheets";
 import { Reading } from "./reading";
 
 /** A told story in a book whose pages turn. Sketchbook turns the pages; GSAP moves what is on them. */
 export const BookPage = defineComponent({
   name: "BookPage",
   description: "One page: a few short sentences and a picture.",
-  props: z.object({ words: z.string(), scene: Scene.ref }),
+  props: z.object({ words: z.string(), scene: Scene.ref, recording: z.string().optional().describe("a recording id you were given, for the page that tells that memory") }),
   component: ({ props, renderNode }) => (
     <div className="wt-paper">
       {renderNode(props.scene)}
       <p>{shown(props.words)}</p>
+      <OwnVoice file={shown(props.recording)} />
+    </div>
+  ),
+});
+
+/** The voice a page was made from, always as it was recorded. */
+const OwnVoice = ({ file }: { file: string }) =>
+  /^[\w-]{8,}$/.test(file) ? <audio controls preload="none" src={`/api/files/${file}`} aria-label="The recording this page comes from" /> : null;
+
+export const PhotoPage = defineComponent({
+  name: "PhotoPage",
+  description: "One page with one of the family's own photos, for a book of photos or memories. Only with a photo id you were given.",
+  props: z.object({ words: z.string(), photo: z.string(), recording: z.string().optional().describe("a recording id you were given") }),
+  component: ({ props }) => (
+    <div className="wt-paper">
+      {/* eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy. */}
+      {/^[\w-]{8,}$/.test(shown(props.photo)) && <img className="wt-page-photo" src={`/api/files/${shown(props.photo)}`} alt={shown(props.words)} />}
+      <p>{shown(props.words)}</p>
+      <OwnVoice file={shown(props.recording)} />
     </div>
   ),
 });
@@ -26,12 +46,14 @@ export const BookPage = defineComponent({
 export const SketchbookStory = defineComponent({
   name: "SketchbookStory",
   description: "A whole story in a picture book.",
-  props: z.object({ title: z.string(), pages: z.array(BookPage.ref) }),
+  props: z.object({ title: z.string(), pages: z.array(z.union([BookPage.ref, PhotoPage.ref])) }),
   component: function SketchbookStoryView({ props, renderNode }) {
     const book = useRef<SketchbookHandle>(null);
     const { page, onPage } = useContext(Reading);
     const [start] = useState(page);
     const [state, setState] = useState<SketchbookState | null>(null);
+    const printing = useContext(Printing);
+    if (printing) return <SceneStyle value="storybook"><Sheets title={shown(props.title)} pages={piecesOf(props.pages).map((page) => ({ words: shown(page.props.words), picture: page.typeName === "PhotoPage" ? <PrintedPhoto file={shown(page.props.photo)} /> : renderNode(page.props.scene) }))} /></SceneStyle>;
     const pages = keyed(listOf(props.pages as unknown[]), renderNode);
     if (!pages.length) return <p className="wt-waiting">Opening the book…</p>;
     const open = state?.pages.at(-1);
@@ -80,12 +102,12 @@ export const SketchbookStory = defineComponent({
 export const library = createLibrary({
   id: "widtoday-book",
   root: "SketchbookStory",
-  components: [SketchbookStory, BookPage, ...artComponents],
+  components: [SketchbookStory, BookPage, PhotoPage, ...artComponents],
   componentGroups: [
     {
       name: "The book",
-      components: ["SketchbookStory", "BookPage"],
-      notes: ["- Write 6 to 8 pages, each with at most 45 words.", "- No choices and no questions for the reader. The story ends on the last page."],
+      components: ["SketchbookStory", "BookPage", "PhotoPage"],
+      notes: ["- Write 6 to 8 pages, each with at most 45 words.", "- PhotoPage is only for a book of the family's own photos or memories, when you are given photo ids. A story someone asks for uses BookPage.", "- No choices and no questions for the reader. The story ends on the last page."],
     },
     artGroup,
   ],

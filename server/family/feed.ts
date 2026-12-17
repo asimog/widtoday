@@ -8,6 +8,8 @@ import type { Share } from "@/server/permissions/sharing";
 import { things } from "@/server/permissions/things";
 import { titlesOf } from "@/server/search/entries";
 import type { FeedPost } from "@/shared/family";
+import { dayInWords, todayIn } from "@/shared/days";
+import { openChat } from "./chats";
 import { ballots, comments, posts, reactions, votes } from "./tables";
 
 const feature = "family";
@@ -174,18 +176,34 @@ export const sharedBetween = guarded({ name: "see_shared_between", feature, kind
   const { db, person } = context;
   if (!(await householdPeople(db, person.household.id)).some((each) => each.id === other)) throw new NotFound();
   const mine = await db
-    .select({ id: things.id, kind: things.kind, owner: things.ownerId })
+    .select({ id: things.id, kind: things.kind, owner: things.ownerId, at: things.createdAt })
     .from(things)
     .where(and(eq(things.householdId, person.household.id), inArray(things.ownerId, [person.id, other]), isNull(things.deletedAt)))
     .orderBy(desc(things.createdAt))
     .limit(limits().rowsPerQuery);
   const both = [];
   for (const each of mine) {
-    if (["post", "reminder", "page"].includes(each.kind)) continue;
+    // Who is in the family, and how each person is drawn, belong to everyone and say nothing about these two.
+    if (["post", "reminder", "page", "character", "relative"].includes(each.kind)) continue;
     const theirs = { ...person, id: each.owner === person.id ? other : person.id };
     if (await hasAccess(db, theirs, each.id, "see")) both.push(each);
     if (both.length >= limits().itemsPerPage) break;
   }
   const titles = await titlesOf(context, both.map((each) => each.id));
-  return both.flatMap((each) => titles.get(each.id) ?? []);
+  const names = await namesOf(db, [person.id, other]);
+  const today = todayIn(person.household.timeZone);
+  const on = new Intl.DateTimeFormat("en-CA", { timeZone: person.household.timeZone });
+  return both.flatMap((each) => {
+    const found = titles.get(each.id);
+    return found ? [{ ...found, by: names.get(each.owner) ?? "", day: dayInWords(on.format(each.at), today), opens: OPENS.includes(found.kind) }] : [];
+  });
+});
+
+/** What has a page of its own to open. */
+export const OPENS = ["story", "module", "app"];
+
+/** The last few messages between two people, for the page they share. */
+export const messagesWith = guarded({ name: "see_messages_with", feature, kind: "read" }, async (context, { person }: { person: string }) => {
+  const { messages } = await openChat.inside(context, { chat: { person } });
+  return messages.slice(-4).map((each) => ({ id: each.id, by: each.fromWidToday ? "WidToday" : each.by, mine: each.mine, text: each.text || (each.about ? `${each.about.kind === "voice" ? "A voice note" : each.about.title || `A ${each.about.kind}`}` : "") }));
 });

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, like, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, like, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { namesOf } from "@/server/people";
 import { createThing, guarded, hasAccess, sharedWith, type Context } from "@/server/permissions/guard";
@@ -13,13 +13,14 @@ import { versionOf } from "./libraries";
 import { pageProgram, readPage, type Placed } from "./page";
 import { index, titlesOf, used } from "@/server/search/entries";
 import { recentUse } from "@/server/search/recent";
+import { storyPages } from "@/server/records/stories/pages";
 import { placements, programs, programVersions } from "./tables";
 
 const feature = "modules";
 const see = async (input: { id: string }) => ({ id: input.id, access: "see" as const });
 const change = async (input: { id: string }) => ({ id: input.id, access: "change" as const });
 
-async function viewsOf({ db, person, mayUse }: Context, ids: string[]): Promise<ModuleView[]> {
+export async function viewsOf({ db, person, mayUse }: Context, ids: string[]): Promise<ModuleView[]> {
   if (!ids.length) return [];
   const found = await db
     .select({ id: programs.id, title: programs.title, version: programs.version, library: programs.uses, source: programVersions.source })
@@ -49,7 +50,7 @@ async function viewsOf({ db, person, mayUse }: Context, ids: string[]): Promise<
   );
 }
 
-async function addVersion({ db, person }: Context, id: string, version: number, source: string, library: LibraryId = "module") {
+export async function addVersion({ db, person }: Context, id: string, version: number, source: string, library: LibraryId = "module") {
   await db.insert(programVersions).values({ programId: id, version, source, library: versionOf(library), madeBy: person.id });
   // Keep the last few of each thing.
   await db
@@ -87,6 +88,17 @@ export const recentMade = guarded({ name: "see_made", feature, kind: "read" }, (
     .limit(limits().itemsPerPage),
 );
 
+/** The same, and apps too, for a shelf on a screen. */
+export const myThings = guarded({ name: "see_my_things", feature: "household", kind: "read" }, async ({ db, mayUse }, { kind }: { kind?: string }) => {
+  const found = await db
+    .select({ id: programs.id, title: programs.title, kind: programs.kind, uses: programs.uses })
+    .from(programs)
+    .where(and(mayUse(programs.id, "see"), ne(programs.kind, "page"), or(eq(programs.kind, "app"), ne(programs.uses, "module"))))
+    .orderBy(desc(programs.changedAt))
+    .limit(limits().itemsPerPage);
+  return found.map((each) => ({ id: each.id, title: each.title, kind: each.kind === "app" ? "app" : each.uses })).filter((each) => !kind || each.kind === kind);
+});
+
 export const saveNewModule = guarded(
   { name: "make_module", feature, kind: "save" },
   async (context, input: { program: CheckedProgram; library?: LibraryId; shareWith: Share[] }) => {
@@ -95,6 +107,8 @@ export const saveNewModule = guarded(
     await addVersion(context, id, 1, input.program, input.library);
     await index(context, { id, kind: "module", title: titleOf(input.program) });
     await used(context, id);
+    // Made for others as well, so what it shows, such as a photo, has to open for them too.
+    if (input.shareWith.length) await followSharing(context, await shownBy(context, id), { people: [], everyone: null }, await reachOf(context, id));
     const [view] = await viewsOf(context, [id]);
     return view!;
   },
@@ -164,7 +178,7 @@ export const looseModules = guarded({ name: "see_loose_modules", feature, kind: 
     .limit(limits().itemsPerPage),
 );
 
-async function homeOf({ db }: Context, personId: string) {
+export async function homeOf({ db }: Context, personId: string) {
   const [page] = await db
     .select({ id: programs.id, version: programs.version, source: programVersions.source })
     .from(programs)
@@ -303,13 +317,15 @@ export const screensShowing = guarded({ name: "see_screens", feature, kind: "rea
 
 /** The things a module or an app puts on the screen, and what else of this person's shows each one. */
 async function shownBy({ db, mayUse }: Context, id: string, seen = new Set([id])): Promise<{ id: string; alsoShownBy: string[] }[]> {
-  const [now] = await db
+  const [program] = await db
     .select({ source: programVersions.source, kind: programs.kind })
     .from(programs)
     .innerJoin(programVersions, and(eq(programVersions.programId, programs.id), eq(programVersions.version, programs.version)))
     .where(eq(programs.id, id));
+  // A story's pages can hold the family's photos and recordings too.
+  const now: { kind: string; source: string } = program ?? { kind: "story", source: await storyPages(db, id) };
   const inside: { id: string; alsoShownBy: string[] }[] = [];
-  for (const each of new Set(now?.source.match(UUID) ?? [])) {
+  for (const each of new Set(now.source.match(UUID) ?? [])) {
     if (seen.has(each)) continue;
     seen.add(each);
     const also = await db
@@ -318,7 +334,7 @@ async function shownBy({ db, mayUse }: Context, id: string, seen = new Set([id])
       .innerJoin(programVersions, and(eq(programVersions.programId, programs.id), eq(programVersions.version, programs.version)))
       .where(and(ne(programs.id, id), ne(programs.kind, "page"), mayUse(programs.id, "own"), like(programVersions.source, `%${each}%`)));
     inside.push({ id: each, alsoShownBy: also.map((one) => one.id) });
-    if (now!.kind === "app") inside.push(...(await shownBy({ db, mayUse } as Context, each, seen)));
+    if (now.kind === "app") inside.push(...(await shownBy({ db, mayUse } as Context, each, seen)));
   }
   return inside;
 }
@@ -371,6 +387,8 @@ export const arrange = guarded(
     await saveVersion(context, id, pageProgram(page.title, [...modules, ...unseen]));
     if (page.homeOf === person.id) {
       const keep = modules.map(({ module }) => module);
+      // Something put back, such as by undoing, is placed again.
+      if (keep.length) await db.insert(placements).values(keep.map((moduleId) => ({ pageOf: person.id, moduleId, addedBy: person.id }))).onConflictDoNothing();
       await db.delete(placements).where(and(eq(placements.pageOf, person.id), keep.length ? notInArray(placements.moduleId, keep) : undefined));
     }
     return { id };

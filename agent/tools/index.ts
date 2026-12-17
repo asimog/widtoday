@@ -6,7 +6,9 @@ import type { Database } from "@/server/platform/database";
 import { featuresFor, type Action, type Call } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { putAway } from "@/server/permissions/sharing";
-import { castVote, feed, makeVote, seeVote } from "@/server/family";
+import { castVote, familyStorybook, feed, makeVote, messagesWith, seeVote, sharedBetween } from "@/server/family";
+import { myThings } from "@/server/programs";
+import { addRelative, familyTimeline, familyTree, recordFamily, relatePeople } from "@/server/records/history";
 import { checkIn, planCheckin, seeCheckins } from "@/server/records/checkins";
 import { addMedicine, checkMedicine, dosesToday, listMedicines, markDose } from "@/server/records/medicines";
 import { addReminder, listReminders } from "@/server/reminders";
@@ -134,6 +136,16 @@ export const toolWork: Work[] = [
     shape: ({ posts }) => ({ rows: posts.map(({ id, by, text, about, at }) => ({ id, by, text, title: about?.title ?? "", at })) }),
   }),
 
+  work(tools.familyTreeTool, familyTree, rows),
+  work(tools.familyTimelineTool, familyTimeline, rows),
+  work(tools.addRelativeTool, addRelative),
+  work(tools.relatePeopleTool, relatePeople),
+  work(tools.recordFamilyTool, recordFamily),
+  work(tools.sharedWithPersonTool, sharedBetween, rows),
+  work(tools.messagesWithTool, messagesWith, rows),
+  work(tools.familyStorybookTool, familyStorybook, rows),
+  work(tools.myThingsTool, myThings, rows),
+
   work(tools.searchWebTool, lookUp, rows),
   work(tools.rememberTool, remember),
 ];
@@ -176,6 +188,19 @@ function versionsIn(result: unknown, found: Versions = {}): Versions {
   return found;
 }
 
+function withoutBlanks(input: unknown): unknown {
+  const { details } = (input ?? {}) as { details?: unknown };
+  if (!details || typeof details !== "object" || Array.isArray(details)) return input;
+  const blank = (value: unknown) => value === "" || value === null;
+  const kept = Object.entries(details).flatMap(([key, value]) => {
+    if (blank(value)) return [];
+    if (!Array.isArray(value)) return [[key, value]];
+    const full = value.filter((each) => !blank(each));
+    return full.length ? [[key, full]] : [];
+  });
+  return { ...(input as object), details: Object.fromEntries(kept) };
+}
+
 /** Runs a tool by name for whoever the session belongs to. Every check happens inside. */
 export async function runTool(
   session: Session,
@@ -186,7 +211,8 @@ export async function runTool(
 ): Promise<{ result: unknown; versions: Versions }> {
   const found = toolWork.find(({ tool }) => tool.name === name && tool.usedBy === usedBy);
   if (!found) throw new NotFound();
-  const given = found.tool.input.safeParse(input);
+  // A box or a photo someone left empty on a screen is the same as not giving it.
+  const given = found.tool.input.safeParse(usedBy === "screen" && name.startsWith("add_") ? withoutBlanks(input) : input);
   if (!given.success) {
     const wrong = [...new Set(given.error.issues.map((issue) => String(issue.path[0] ?? "")))].filter(Boolean).join(", ");
     throw new NotValid(wrong ? `Check the ${wrong.replaceAll("_", " ")} and try again.` : "That couldn't be used. Check it and try again.");
