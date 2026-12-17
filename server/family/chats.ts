@@ -224,6 +224,20 @@ export const changeGroup = guarded(
   },
 );
 
+/** When whoever started a group leaves it, the grown-up who has been in it longest looks after it. With no grown-up left, nobody does. */
+export async function handOn({ db, person }: Context, chat: { id: string; kind: string; madeBy: string }) {
+  if (chat.kind !== "group" || chat.madeBy !== person.id) return;
+  const grown = (await householdPeople(db, person.household.id)).filter((each) => each.role !== "child" && each.id !== person.id).map((each) => each.id);
+  if (!grown.length) return;
+  const [next] = await db
+    .select({ id: members.personId })
+    .from(members)
+    .where(and(eq(members.conversationId, chat.id), isNull(members.leftAt), inArray(members.personId, grown)))
+    .orderBy(members.joinedAt, members.personId)
+    .limit(1);
+  if (next) await db.update(conversations).set({ madeBy: next.id }).where(eq(conversations.id, chat.id));
+}
+
 export const leaveGroup = guarded({ name: "leave_group", feature, kind: "save" }, async (context, { group }: { group: string }) => {
   const found = await chatFor(context, { group });
   if (!found) throw new NotFound();
@@ -231,6 +245,7 @@ export const leaveGroup = guarded({ name: "leave_group", feature, kind: "save" }
     .update(members)
     .set({ leftAt: new Date() })
     .where(and(eq(members.conversationId, group), eq(members.personId, context.person.id)));
+  await handOn(context, found.chat);
   return { id: group };
 });
 

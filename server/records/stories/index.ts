@@ -12,7 +12,7 @@ import { index, titlesOf } from "@/server/search/entries";
 import { madeFrom } from "@/server/records/links";
 import { keptOf } from "@/server/records/creations";
 import { blockedIn, safetyFor } from "@/server/safety";
-import { storyState, type StoryShape, type StoryState, type Theme } from "@/shared/stories";
+import { coverIn, storyState, type StoryShape, type StoryState, type Theme } from "@/shared/stories";
 import { stories, storyParts } from "./tables";
 
 const feature = "stories";
@@ -292,7 +292,7 @@ export const storySoFar = guarded(
     const steps = [...(state?.path ?? []).map((step) => step.split(".") as [string, string]), [state?.at ?? story.shape.start, ""] as [string, string]];
     return steps.flatMap(([key, id]) => {
       const part = parts.find((each) => each.key === key);
-      const chose = partOf(story.shape!, key)?.choices.find((each) => each.id === id)?.label ?? null;
+      const chose = state?.said?.[`${key}.${id}`] ?? partOf(story.shape!, key)?.choices.find((each) => each.id === id)?.label ?? null;
       return part ? [{ key, narrative: part.narrative, chose }] : [];
     });
   },
@@ -313,11 +313,13 @@ export const storyToPrint = guarded(
   },
 );
 
-export const myStories = guarded({ name: "see_stories", feature, kind: "read" }, ({ db, mayUse }, { ids }: { ids?: string[] }) =>
-  db
-    .select({ id: stories.id, title: stories.title, kind: stories.kind, theme: stories.theme })
+export const myStories = guarded({ name: "see_stories", feature, kind: "read" }, async ({ db, mayUse }, { ids }: { ids?: string[] }) => {
+  const found = await db
+    .select({ id: stories.id, title: stories.title, kind: stories.kind, theme: stories.theme, shape: stories.shape })
     .from(stories)
     .where(and(mayUse(stories.id, "see"), ids ? inArray(stories.id, ids) : undefined))
     .orderBy(desc(stories.changedAt))
-    .limit(limits().itemsPerPage),
-);
+    .limit(limits().itemsPerPage);
+  const firsts = found.length ? await db.select({ id: storyParts.storyId, key: storyParts.key, scene: storyParts.scene }).from(storyParts).where(and(inArray(storyParts.storyId, found.map((each) => each.id)), inArray(storyParts.key, [...new Set(found.map((each) => each.shape?.start ?? "1"))]))) : [];
+  return found.map(({ shape, ...story }) => ({ ...story, cover: coverIn(firsts.find((each) => each.id === story.id && each.key === (shape?.start ?? "1"))?.scene) }));
+});

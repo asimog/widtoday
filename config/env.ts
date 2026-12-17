@@ -47,7 +47,7 @@ const schema = z.object({
   APP_ADDRESS: httpAddress.default("http://localhost:3000"),
   /** "on" gives every visitor their own copy of the made-up family. Never set it for a real one. */
   SAMPLE_FAMILY: z.enum(["on", "off"]).default("off"),
-  LIVE_UPDATES: z.enum(["off", "chats", "shared"]).default("off"),
+  LIVE_UPDATES: z.enum(["off", "chats", "shared"]).default("chats"),
   MODEL_BASE_URL: httpAddress.optional(),
   MODEL_API_KEY: z.string().optional(),
   MODEL_STRONG: z.string().optional(),

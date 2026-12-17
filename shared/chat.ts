@@ -1,5 +1,5 @@
 import type { AskEvent, ModuleView } from "./programs";
-import type { Theme } from "./stories";
+import type { Cover, Theme } from "./stories";
 
 /**
  * `home`: everyone in the household, always. `mine`: one person and WidToday, always. `chat`: another
@@ -27,14 +27,16 @@ export type Thread = {
 /** Something made in WidToday, as a chat shows it. `gone` when this person may not see it. */
 export type Shown =
   | { kind: "screen"; module: ModuleView }
-  | { kind: "story"; id: string; title: string; theme: Theme; playable: boolean }
+  | { kind: "story"; id: string; title: string; theme: Theme; playable: boolean; cover: Cover }
   | { kind: "app"; id: string; title: string; icon: string | null; version: number }
   | { kind: "photo" | "voice"; id: string; title: string }
   | { kind: "other"; title: string }
   | { kind: "gone" };
 
 /** What WidToday says when the answer isn't a thing: which one, who has to agree, or what went wrong. */
-export type Reply = Extract<AskEvent, { type: "choose" | "worried" | "asked" | "shared" | "failed" }>;
+export type Reply = Extract<AskEvent, { type: "choose" | "worried" | "asked" | "shared" | "failed" }> | Moved;
+/** Asked in a chat that belongs to one thing, but about something else. It has its own chat now, which only this person can open. */
+export type Moved = { type: "moved"; thread: string };
 
 export type ThreadMessage = {
   id: string;

@@ -20,6 +20,10 @@ const attachedFrom = (shown: Shown): Attached | null =>
 const toolFor = (answer: Answer) =>
   answer.shown?.kind === "screen" ? REPLY_TOOLS.screen : answer.shown?.kind === "story" ? REPLY_TOOLS.story : answer.shown?.kind === "app" ? REPLY_TOOLS.app : REPLY_TOOLS.card;
 
+/** Answers that were read from the server. Any other arrived just now, and nobody has been anywhere in it yet. */
+const loaded = new Set<string>();
+export const isFresh = (answer: Answer) => !loaded.has(answer.id);
+
 /** A chat from our server, as Agent Interface keeps one. An answer is a finished tool call, the way it first arrived. */
 export function toMessages(said: ThreadMessage[]): Message[] {
   return said.flatMap((each): Message[] => {
@@ -27,6 +31,7 @@ export function toMessages(said: ThreadMessage[]): Message[] {
       const attached = each.shown && attachedFrom(each.shown);
       return [{ id: each.id, role: "user", name: each.mine ? undefined : each.by, content: each.text + (attached ? mark(attached) : "") } as Message];
     }
+    loaded.add(each.id);
     const answer: Answer = { id: each.id, line: each.text || null, shown: each.shown, reply: each.reply };
     const call = `call ${each.id}`;
     return [

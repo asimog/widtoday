@@ -17,6 +17,7 @@ import * as events from "@/server/records/events";
 import * as expenses from "@/server/records/expenses";
 import { lookUpFact } from "@/server/records/facts";
 import * as lists from "@/server/records/lists";
+import { listDuties } from "@/server/records/duties";
 import { householdKnows } from "@/server/records/continuity";
 import { remember } from "@/server/records/memory";
 import { myStories, startStory } from "@/server/records/stories";
@@ -147,6 +148,7 @@ export const toolWork: Work[] = [
   work(tools.familyStorybookTool, familyStorybook, rows),
   work(tools.myThingsTool, myThings, rows),
   work(tools.householdKnowsTool, householdKnows, rows),
+  work(tools.listDutiesTool, listDuties, rows),
 
   work(tools.searchWebTool, lookUp, rows),
   work(tools.rememberTool, remember),

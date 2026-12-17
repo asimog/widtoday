@@ -1,12 +1,18 @@
 "use client";
 
-import { Component, createContext, lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, createContext, Fragment, lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { action, createLibrary, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import Matter from "matter-js";
 import { z } from "zod/v4";
 import { curve, FACT_KINDS, SPACE_STOPS, TOPICS, topics, type Topic, type TopicName } from "@/shared/science";
 import { listOf, piecesOf, shown, usePress } from "@/components/kit";
 import { FormulaPicture } from "./formula-picture";
+import { Photo } from "@/components/basic/catalogue";
+import { Slider } from "@/components/basic/components";
+import { Choice } from "@/components/basic/family";
+import { Callout, Switch } from "@/components/basic/layout";
+import { Compare, Graph, Guess, LabBench, Meter, World } from "./lab";
+import { worldParts } from "./lab-parts";
 import type { ModelFlow, ModelPart } from "./inside-3d";
 
 /** A molecule's shape, from PubChem through our server. The app gives this; nothing here fetches by itself. */
@@ -546,43 +552,71 @@ export const Discovery = defineComponent({
   description: "One question answered by trying it.",
   props: z.object({
     question: z.string(),
-    show: z.union([FallingThings.ref, Molecule.ref, SolarSystem.ref, SpaceScale.ref, EngineInside.ref, HeartInside.ref, VolcanoInside.ref, Model.ref, FactCard.ref, TryFormula.ref]),
+    show: z.union([FallingThings.ref, Molecule.ref, SolarSystem.ref, SpaceScale.ref, EngineInside.ref, HeartInside.ref, VolcanoInside.ref, Model.ref, FactCard.ref, TryFormula.ref, World.ref, Compare.ref]),
     why: z.string().describe("the reason, in plain words"),
     next: WhatIf.ref,
-    controls: z.array(z.union([Dial.ref, Fact.ref])).optional(),
+    controls: z.array(z.union([Dial.ref, Fact.ref, Meter.ref, Graph.ref, Guess.ref, Slider.ref, Switch.ref, Choice.ref, Callout.ref, Photo.ref])).optional(),
   }),
   component: ({ props, renderNode }) => (
-    <section className="wt-panel" data-kind="discovery">
-      <h2>{shown(props.question)}</h2>
-      {renderNode(props.show)}
-      {renderNode(props.controls)}
-      <p className="wt-text">{shown(props.why)}</p>
-      {renderNode(props.next)}
-    </section>
+    <LabBench>
+      <section className="wt-panel" data-kind="discovery">
+        <h2>{shown(props.question)}</h2>
+        {piecesOf(props.controls, "Guess").map((each, index) => <Fragment key={index}>{renderNode(each)}</Fragment>)}
+        {renderNode(props.show)}
+        {renderNode(piecesOf(props.controls).filter((each) => each.typeName !== "Guess" && each.typeName !== "Meter"))}
+        {piecesOf(props.controls, "Meter").length > 0 && <div className="wt-meters">{renderNode(piecesOf(props.controls, "Meter"))}</div>}
+        <p className="wt-text">{shown(props.why)}</p>
+        {renderNode(props.next)}
+      </section>
+    </LabBench>
   ),
 });
 
 export const library = createLibrary({
   id: "widtoday-discover",
   root: "Discovery",
-  components: [Discovery, FallingThings, Body, Molecule, SolarSystem, SpaceScale, EngineInside, HeartInside, VolcanoInside, Model, Part, Stream, FactCard, TryFormula, Dial, Fact, WhatIf],
+  components: [Discovery, FallingThings, Body, Molecule, SolarSystem, SpaceScale, EngineInside, HeartInside, VolcanoInside, Model, Part, Stream, FactCard, TryFormula, Dial, Fact, WhatIf, World, Compare, Meter, Graph, Guess, Slider, Switch, Choice, Callout, Photo, ...worldParts],
   componentGroups: [
     {
       name: "The discovery",
-      components: ["Discovery", "Dial", "Fact", "WhatIf"],
+      components: ["Discovery", "World", "Compare", "Slider", "Switch", "Choice", "Meter", "Graph", "Guess", "Callout", "Photo", "Fact", "WhatIf"],
       notes: [
-        "- Use a Dial only for something that changes what is shown. Bind it to a $variable and pass that $variable to the engine or a Fact.",
-        "- The next question is asked with @ToAssistant and could be answered by one of the engines.",
+        "- Almost every question is answered by a World: put in what matters, and let it run. Think about which laws the question is really about.",
+        "- Give 1 to 3 Sliders or Switches for what matters most. Bind each to a $variable and use that $variable inside the World, so sliding it changes what runs. ",
+        "- Give 1 to 3 Meters, or a Graph and up to 2 Meters, that show the answer. Name things in them exactly as in the World.",
+        "- Only put in what really works that way. Never let one thing stand in for another, such as a heart as a Thing that falls. The heart, lungs, plants and animals are Amounts that flow. An engine is a Wheel, a Motor and a Crank.",
+        "- When no parts can truly show it, build the nearest thing they can, and say in why what that is.",
+        "- The World works out what happens. Never state a time, speed or result yourself, also not in why.",
+        "- A Guess is for a question with a surprising answer. Leave it out otherwise.",
+        "- why says the reason in one or two short sentences, and says it when something is left out, such as the air.",
       ],
     },
     {
-      name: "Engines",
-      components: ["EngineInside", "HeartInside", "VolcanoInside", "SpaceScale", "SolarSystem", "FallingThings", "Body", "Molecule", "TryFormula", "FactCard"],
+      name: "Moving, and planets",
+      components: ["Thing", "Surface", "Pin", "Join", "Push", "Gravity", "Air", "Water", "RealBody"],
       notes: [
-        "- The engine works out what happens. Never state a time, distance or result yourself.",
-        "- EngineInside, HeartInside, VolcanoInside, SpaceScale, Model and TryFormula bring their own sliders, so add no Dial or Fact beside them.",
-        "- Pick the engine that truly answers the question, and prefer one that shows how it works. TryFormula only when the question is about that very formula: how a car engine works is never stopping distance.",
+        "- Sizes are real, in metres and kilograms. Place things so they start apart, 1 to 10 metres from each other, and something happens within a few seconds.",
+        "- To make something swing, start it to the side of its Pin, not straight below.",
+        "- For planets and moons use only RealBody, and include what they circle. They need no Gravity, Surface or Air.",
       ],
+    },
+    { name: "Amounts that flow", components: ["Amount", "Flow"], notes: ["- For living things, the body, spreading, growing, fading and mixing. 3 to 7 Amounts. Choose rates so that the change can be seen within 10 to 30 seconds."] },
+    { name: "Wheels", components: ["Wheel", "Link", "Motor", "Crank"], notes: ["- One Motor turns the first Wheel, and each other Wheel is joined to one before it by a Link."] },
+    { name: "Heat", components: ["Warm", "Touch", "Heater", "HeatPump", "Room"], notes: ["- Join things that touch with Touch. Small amounts, such as 0.2 kg, change faster."] },
+    { name: "Electricity", components: ["Circuit", "InLine", "SideBySide", "Bulb", "Resistor", "CircuitSwitch"], notes: ["- One Circuit holds everything. For a switch people can press, bind Switch to a $variable and pass that to CircuitSwitch."] },
+    { name: "Light, ripples and air", components: ["Lamp", "Lens", "Mirror", "Clear", "Ripples", "Tapper", "Gap", "Jar", "Gas"], notes: ["- Ripples needs at least one Tapper, and Jar at least one Gas. Use one of light, ripples and air in a World."] },
+    {
+      name: "Real things looked up",
+      components: ["Molecule", "FactCard", "SpaceScale", "TryFormula"],
+      notes: [
+        "- What something is made of is always a Molecule, never Amounts. FactCard is for facts about one animal, country, element or planet. SpaceScale is for how far away things beyond the planets are.",
+        "- TryFormula is only for money: savings growing and home loan.",
+      ],
+    },
+    {
+      name: "Kept for screens made earlier",
+      components: ["Dial", "EngineInside", "HeartInside", "VolcanoInside", "SolarSystem", "FallingThings", "Body"],
+      notes: [],
     },
     {
       name: "Building a model",

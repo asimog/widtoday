@@ -4,7 +4,7 @@ import { readLimits } from "@/config/limits";
 import { kindOf, safely } from "@/server/log";
 
 describe("settings", () => {
-  it("starts with nothing set: local folders, live updates off, no services", () => {
+  it("starts with nothing set: local folders, live updates for chats only, no services", () => {
     expect(parseEnv({})).toEqual({
       databaseUrl: ".data/db",
       filesUrl: ".data/files",
@@ -15,7 +15,7 @@ describe("settings", () => {
       sampleFamily: false,
       pictures: null,
       narration: null,
-      liveUpdates: "off",
+      liveUpdates: "chats",
       aiRunsFolder: null,
       models: null,
       repair: null,

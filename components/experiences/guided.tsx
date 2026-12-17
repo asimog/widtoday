@@ -105,7 +105,7 @@ export const GuidedStory = defineComponent({
     if (printing) return <SceneStyle value={look === "console" ? "scratchboard" : "pixel"}><Sheets pages={[{ words: shown(props.words), picture: renderNode(props.scene) }]} /></SceneStyle>;
     const inside = (
       <>
-        {renderNode(props.scene)}
+        <div className="wt-view">{renderNode(props.scene)}</div>
         <Typed text={shown(props.words)} />
         {renderNode(props.next)}
       </>

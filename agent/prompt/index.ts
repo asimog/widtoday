@@ -4,6 +4,8 @@ import { z } from "zod/v4";
 import { examplesFor } from "@/agent/recipes";
 import { libraryFor } from "@/agent/prompt/library";
 import { librarySpec } from "@/server/programs/check";
+import { specs as allSpecs } from "@/server/programs/libraries";
+import { LIVES, type LifeId } from "@/shared/life";
 import type { Tool } from "@/shared/tools";
 
 const PREAMBLE = `You are the WidToday household agent. WidToday is a family home that builds itself around each person.
@@ -39,8 +41,11 @@ function schemaOf(schema: z.ZodObject) {
   return json;
 }
 
+/** What one request may use. A side of family life has few enough parts to be shown whole. */
+export const offeredFor = (library: "module" | LifeId, features: ReadonlySet<string>, inUse?: ReadonlySet<string>) => (library === "module" ? libraryFor(librarySpec, features, inUse) : allSpecs[library]);
+
 /** The part that stays the same from one request to the next comes first, so providers can reuse it. */
-export function systemPrompt(tools: Tool[], features: ReadonlySet<string> = new Set(tools.map((tool) => tool.feature)), inUse?: ReadonlySet<string>) {
+export function systemPrompt(tools: Tool[], features: ReadonlySet<string> = new Set(tools.map((tool) => tool.feature)), inUse?: ReadonlySet<string>, library: "module" | LifeId = "module") {
   const specs: ToolSpec[] = tools.map((tool) => ({
     name: tool.name,
     description: tool.description,
@@ -49,11 +54,12 @@ export function systemPrompt(tools: Tool[], features: ReadonlySet<string> = new 
     annotations: { readOnlyHint: tool.kind === "read" },
   }));
   return generateSystemPrompt({
-    library: libraryFor(librarySpec, features, inUse),
+    library: offeredFor(library, features, inUse),
     promptOptions: {
       preamble: PREAMBLE,
       tools: specs,
-      toolExamples: examplesFor(features as Set<string>),
+      // The same examples, standing in this library's own root.
+      toolExamples: examplesFor(features as Set<string>).map((each) => (library === "module" ? each : each.replaceAll("Panel(", `${LIVES[library].root}(`))),
       additionalRules: RULES,
       toolCalls: true,
       bindings: true,

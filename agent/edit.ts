@@ -9,6 +9,23 @@ export function programIn(answer: string): string {
   return /^\s*root\s*=/.test(answer) ? answer.trim() : "";
 }
 
+/** Closes brackets left open at the very end, which the AI sometimes forgets. Only for an answer that really had finished. */
+export function closed(program: string): string {
+  const open: string[] = [];
+  let quoted = false;
+  for (let at = 0; at < program.length; at++) {
+    const letter = program[at]!;
+    if (quoted) {
+      if (letter === "\\") at++;
+      else if (letter === '"') quoted = false;
+    } else if (letter === '"') quoted = true;
+    else if ("([{".includes(letter)) open.push(letter === "(" ? ")" : letter === "[" ? "]" : "}");
+    else if (")]}".includes(letter) && open.at(-1) === letter) open.pop();
+  }
+  // A few are a slip. More, or open quotes, means something larger went wrong.
+  return quoted || open.length > 3 ? program : program + open.reverse().join("");
+}
+
 export type Edit = { source: string; changes: ReturnType<typeof changedStatements> };
 
 /** Joins changed lines to a program. Null if the answer rewrote the screen instead of changing it. */

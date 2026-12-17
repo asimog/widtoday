@@ -65,6 +65,7 @@ export async function operate({ session, jobId, request, said, all, tools, model
       }),
     ]),
   );
+  // It may have done part of it already, so it is never begun again. Only its own limit ends it.
   const { text, totalUsage } = await generateText({
     model: model.model,
     instructions: INSTRUCTIONS,

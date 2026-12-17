@@ -24,14 +24,16 @@ const openModule = defineAction({
   params: z.object({ module: z.string() }),
 });
 
+/** What any screen that loads the family's records can also do. */
+export const screenExtras = (currency?: string) => ({ functions: [moneyIn(currency)], actions: [openModule] });
+
 function build(currency?: string) {
   return createLibrary({
     id: "widtoday-module",
     root: "Panel",
     components: basicComponents,
     componentGroups: basicGroups,
-    functions: [moneyIn(currency)],
-    actions: [openModule],
+    ...screenExtras(currency),
   });
 }
 

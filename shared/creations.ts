@@ -146,6 +146,7 @@ export const creationKinds = {
       date: day.optional().describe("when it happened. Leave out for a goal still to come"),
       note: words(1000).optional(),
       photos: photos.optional(),
+      changes: z.boolean().optional().describe("true for what may change important papers: a birth, a wedding, a move, a new house"),
     }),
   },
   project: {
@@ -190,6 +191,8 @@ export const creationKinds = {
       last_checked: day.optional(),
       expires: day.optional(),
       file: file.optional(),
+      signed: words(160).optional().describe("how it was signed, and in front of whom"),
+      original_with: words(160).optional().describe("who holds the original"),
     }),
   },
   contact: {
@@ -200,6 +203,7 @@ export const creationKinds = {
     details: z.object({
       phone: words(40),
       what_for: words(120).optional(),
+      professional: z.boolean().optional().describe("a doctor, lawyer, accountant or similar"),
       emergency: z.number().int().min(1).max(20).optional().describe("their place in the order to call in an emergency"),
     }),
   },
@@ -262,6 +266,75 @@ export const creationKinds = {
     }),
   },
 
+  // What a home owns, pays for and looks after. Planning reads these and never changes them.
+  account: {
+    feature: "documents", plural: "accounts", about: "a bank, savings, cloud or other account: whose it is, and who can reach it. Never a password or a number", sealed: true, screen: true,
+    details: z.object({
+      type: words(60).optional(), holders: z.array(person).max(10).optional(), passes_to_holder: z.boolean().optional().describe("whether it goes to the other holder by itself"),
+      named: words(160).optional().describe("anyone named on it to receive it"), kept_at: words(200).optional().describe("where the way in is kept"), who_knows: z.array(person).max(20).optional(), note: words(600).optional(),
+    }),
+  },
+  property: {
+    feature: "documents", plural: "properties", about: "a house, land, a car or something else of value, and in whose name it is", spoken: "thing you own", sealed: true, screen: true,
+    details: z.object({ type: words(60).optional(), holders: z.array(person).max(10).optional(), held: z.enum(["alone", "together", "together, and it passes to the other"]).optional(), papers: z.uuid().optional().describe("the id of its document"), note: words(600).optional() }),
+  },
+  loan: {
+    feature: "documents", plural: "loans", about: "money lent to someone or borrowed from someone outside a bank", sealed: true, screen: true,
+    details: z.object({ with: words(120), way: z.enum(["they owe us", "we owe them"]), amount: z.number().nonnegative().optional(), whose: person.optional(), forgive: z.boolean().optional().describe("whether it needn't be paid back later"), note: words(600).optional() }),
+  },
+  policy: {
+    feature: "documents", plural: "policies", about: "insurance or a guarantee", spoken: "insurance", sealed: true, screen: true,
+    details: z.object({ type: words(60).optional(), provider: words(120).optional(), covers: z.array(person).max(20).optional(), renews: day.optional(), kept_at: words(200).optional(), who_knows: z.array(person).max(20).optional() }),
+  },
+  pension: {
+    feature: "documents", plural: "pensions", about: "a pension or a benefit", sealed: true, screen: true,
+    details: z.object({ provider: words(120).optional(), whose: person.optional(), named: words(160).optional(), who_knows: z.array(person).max(20).optional() }),
+  },
+  subscription: {
+    feature: "expenses", plural: "subscriptions", about: "something paid for again and again, such as music or a gym", screen: true,
+    details: z.object({ cost: z.number().nonnegative().optional(), renews: day.optional(), who_uses: z.array(person).max(20).optional(), how_to_stop: words(300).optional() }),
+  },
+  service: {
+    feature: "information", plural: "services", about: "something at home that needs looking after from time to time, such as the boiler or the car", screen: true,
+    details: z.object({ next: day.optional(), who: words(120).optional(), guarantee: day.optional(), how_often: words(80).optional() }),
+  },
+  home_system: {
+    feature: "information", plural: "home_systems", about: "something in the house people need to find, such as the fuse box or the water tap", spoken: "part of the house", screen: true,
+    details: z.object({ where: words(200).optional(), who_knows: z.array(person).max(20).optional(), last_checked: day.optional(), how: words(1000).optional(), photo: file.optional() }),
+  },
+  key: {
+    feature: "information", plural: "keys", about: "a key or a way in, and who has it. Never a code", screen: true,
+    details: z.object({ who_has: z.array(person).max(20).optional(), also: words(120).optional().describe("anyone outside the home who has one"), spare: words(200).optional() }),
+  },
+  pet: {
+    feature: "dependents", plural: "pets", about: "a pet: its care, its vet and who can step in", screen: true,
+    details: z.object({ care: words(600).optional(), vet: words(160).optional(), done_by: person.optional(), stand_in: person.optional(), photo: file.optional() }),
+  },
+  recipe: {
+    feature: "memories", plural: "recipes", about: "a family recipe, where it came from and how it is made", screen: true,
+    details: z.object({ from: words(160).optional(), story: words(1500).optional(), needs: z.array(words(160)).max(60).optional(), steps: z.array(words(600)).max(40).optional(), photo: file.optional() }),
+  },
+  tradition: {
+    feature: "memories", plural: "traditions", about: "something the family does every year or every week", screen: true,
+    details: z.object({ when: words(80).optional(), host: words(120).optional(), bring: z.array(words(120)).max(20).optional(), recipe: words(160).optional(), story: words(1500).optional() }),
+  },
+  letter: {
+    feature: "memories", plural: "letters", about: "a letter someone wrote to someone. It is kept here and never sent by itself", sealed: true, screen: true,
+    details: z.object({ to: words(160).optional(), text: words(8000).optional(), recording: file.optional() }),
+  },
+  gift: {
+    feature: "lists", plural: "gifts", about: "an idea for a present, kept from the person it is for", screen: true,
+    details: z.object({ for_whom: person.optional(), when: words(80).optional(), cost: z.number().nonnegative().optional(), got_by: person.optional(), got: z.boolean().optional() }),
+  },
+  skill: {
+    feature: "information", plural: "skills", about: "something someone can do and could teach", screen: true,
+    details: z.object({ who: person.optional(), for_whom: z.array(person).max(20).optional(), next: words(80).optional(), note: words(600).optional() }),
+  },
+  borrowed: {
+    feature: "information", plural: "borrowed_things", about: "something lent or borrowed, who has it and when it comes back", spoken: "borrowed thing", screen: true,
+    details: z.object({ who_has: words(120), from: words(120).optional(), back_by: day.optional(), back: z.boolean().optional() }),
+  },
+
   // Care
   visit: {
     feature: "appointments",
@@ -314,3 +387,14 @@ export const addedFromScreen = (kind: CreationKind) => Boolean((creationKinds[ki
 export type CreationKind = keyof typeof creationKinds;
 export type Details<Kind extends CreationKind = CreationKind> = z.infer<(typeof creationKinds)[Kind]["details"]>;
 export const KINDS = Object.keys(creationKinds) as CreationKind[];
+
+/** Which details of a kind say who, so a screen can be given their names beside their ids. */
+export function peopleIn(kind: CreationKind): { key: string; many: boolean }[] {
+  const plain = (type: unknown): unknown => (type instanceof z.ZodOptional ? plain(type.unwrap()) : type);
+  return Object.entries(creationKinds[kind].details.shape).flatMap(([key, type]): { key: string; many: boolean }[] => {
+    const found = plain(type);
+    if (found instanceof z.ZodArray) return plain(found.element) === person ? [{ key, many: true }] : [];
+    return found === person ? [{ key, many: false }] : [];
+  });
+}
+export const namedBeside = ({ key, many }: { key: string; many: boolean }) => `${key}_${many ? "names" : "name"}`;

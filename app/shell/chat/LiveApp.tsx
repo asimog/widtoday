@@ -12,15 +12,16 @@ import type { ModuleView } from "@/shared/programs";
 import { appAction } from "../app-action";
 import { useAsk } from "../AskProvider";
 import { ShareSheet } from "../ShareSheet";
-import { fullPage } from "./connect";
 import { LiveFrame, LiveScreen } from "./LiveScreen";
+import { StageContext, useStage } from "./on-stage";
 import styles from "./chat.module.css";
 
 type Placed = { module: string; size: "small" | "wide" };
 type AppView = { id: string; title: string; subject: string; icon: string | null; version: number; page: string; modules: ModuleView[]; stories: { id: string; title: string }[]; mine: boolean; mayChange: boolean };
 
 /** An app, with everything in it working. Its chat is where more is asked for. */
-export function LiveApp({ id, version, where = "chat" }: { id: string; version: number; where?: "chat" | "page" }) {
+export function LiveApp({ id, version }: { id: string; version: number }) {
+  const stage = useStage();
   const router = useRouter();
   const { say, home } = useAsk();
   const [app, setApp] = useState<AppView | "gone" | null>(null);
@@ -34,9 +35,9 @@ export function LiveApp({ id, version, where = "chat" }: { id: string; version: 
     (one: string) => {
       if (!app || app === "gone") return null;
       const story = app.stories.find((each) => each.id === one);
-      if (story) return <Link className={styles.story} href={`/story/${one}`}><DrawnPicture picture={coverOf(one, "storybook")} width={240} /><strong>{story.title}</strong></Link>;
+      if (story) return <Link className={styles.story} href={`/open/${one}`}><DrawnPicture picture={coverOf(one, "storybook")} width={240} /><strong>{story.title}</strong></Link>;
       const made = app.modules.find((each) => each.id === one);
-      return made ? <LiveScreen module={made} /> : null;
+      return made ? <LiveScreen key={`${one}:${made.version}`} module={made} /> : null;
     },
     [app],
   );
@@ -52,8 +53,7 @@ export function LiveApp({ id, version, where = "chat" }: { id: string; version: 
   return (
     <LiveFrame
       title={`${app.icon ?? "✨"} ${app.title}`}
-      fill={where === "chat" ? fullPage("app", id) : undefined}
-      chat={where === "page" ? `/app/${id}` : undefined}
+      open={`/open/${id}`}
       menu={app.mine || app.mayChange ? (close) => (
         <>
           <h2>{app.title}</h2>
@@ -65,6 +65,9 @@ export function LiveApp({ id, version, where = "chat" }: { id: string; version: 
         </>
       ) : undefined}
     >
+      {stage && <h1 className={styles.app_name}>{app.icon ?? "✨"} {app.title}</h1>}
+      {/* Each part of the app keeps its own name and choices. Only the app itself is alone on the screen. */}
+      <StageContext value={null}>
       {tidying ? (
         <div className={styles.tidy}>
           <ul>
@@ -83,6 +86,7 @@ export function LiveApp({ id, version, where = "chat" }: { id: string; version: 
       ) : (
         <p className={styles.gone}>Nothing in it yet. Ask for something about {app.subject}.</p>
       )}
+      </StageContext>
       <ShareSheet id={id} title={app.title} people={home.others} opened={sharing} onClose={() => setSharing(false)} />
     </LiveFrame>
   );

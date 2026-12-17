@@ -93,6 +93,8 @@ const definitions = {
 
   aiToolSteps: limit("AI_TOOL_STEPS", 8, whole),
   aiRequestSeconds: limit("AI_REQUEST_SECONDS", 240, whole),
+  /** How long the AI may send nothing before it is asked once more. */
+  aiSilenceSeconds: limit("AI_SILENCE_SECONDS", 25, whole),
   aiAnswerTokens: limit("AI_ANSWER_TOKENS", 8000, whole),
   aiRequestCharacters: limit("AI_REQUEST_CHARACTERS", 1000, whole),
   aiMonthlySpend: limit<number | null>("AI_MONTHLY_SPEND_LIMIT", null, amount),

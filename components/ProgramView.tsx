@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Renderer, useRendererQuery, type OpenUIError } from "@openuidev/react-lang";
 import type { LibraryId } from "@/shared/experiences";
+import { isLife, type LifeId } from "@/shared/life";
 import type { Look } from "@/shared/looks";
 import { KnownLooks } from "./art/scene";
 import { moduleLibrary } from "./library";
@@ -11,7 +12,7 @@ export type Tools = Record<string, (input: Record<string, unknown>) => Promise<u
 type Library = ReturnType<typeof moduleLibrary>;
 
 /** Each experience's components load only when something made with them is opened. */
-const experiences: Record<Exclude<LibraryId, "module">, () => Promise<{ library: unknown }>> = {
+const experiences: Record<Exclude<LibraryId, "module" | LifeId>, () => Promise<{ library: unknown }>> = {
   book: () => import("./experiences/book"),
   slides: () => import("./experiences/slides"),
   dream: () => import("./experiences/dream"),
@@ -20,23 +21,26 @@ const experiences: Record<Exclude<LibraryId, "module">, () => Promise<{ library:
   make: () => import("./experiences/make"),
   treasure: () => import("./experiences/treasure"),
 };
-const loaded = new Map<LibraryId, Library>();
+const loaded = new Map<string, Library>();
 
 function useLibrary(id: LibraryId, currency: string): Library | "failed" | null {
+  // What a family-life screen writes as money depends on the currency, so each has its own.
+  const key = isLife(id) ? `${id} ${currency}` : id;
   const [, arrived] = useState(0);
   const [failed, setFailed] = useState(false);
-  const ready = id === "module" ? moduleLibrary(currency) : loaded.get(id);
+  const ready = id === "module" ? moduleLibrary(currency) : loaded.get(key);
   useEffect(() => {
-    if (id === "module" || loaded.has(id)) return;
+    if (id === "module" || loaded.has(key)) return;
     let gone = false;
-    experiences[id]()
+    const load = isLife(id) ? import("./life/libraries").then(({ lifeLibrary }) => ({ library: lifeLibrary(id, currency) as unknown })) : experiences[id]();
+    load
       .then(({ library }) => {
-        loaded.set(id, library as Library);
+        loaded.set(key, library as Library);
         if (!gone) arrived((count) => count + 1);
       })
       .catch(() => !gone && setFailed(true));
     return () => void (gone = true);
-  }, [id]);
+  }, [currency, id, key]);
   return ready ?? (failed ? "failed" : null);
 }
 
@@ -45,6 +49,8 @@ type Props = {
   /** Which component library it was written for. */
   library?: LibraryId;
   streaming?: boolean;
+  /** It is being changed, line by line, while it stays in use. */
+  changing?: boolean;
   currency: string;
   tools: Tools;
   /** Goes up when the records behind the screen may have changed elsewhere. */
@@ -93,7 +99,7 @@ function Connected({ library, tools, children }: { library: LibraryId; tools: To
 
 /** Shows one saved program. It never fetches or saves by itself; the app gives it its tools. */
 export function ProgramView({
-  source, library: id = "module", streaming = false, currency, tools, refresh = 0, values, onValues, onAsk, onOpenModule, onChoose, looks = noLooks,
+  source, library: id = "module", streaming = false, changing = false, currency, tools, refresh = 0, values, onValues, onAsk, onOpenModule, onChoose, looks = noLooks,
 }: Props) {
   const library = useLibrary(id, currency);
   const [startingValues] = useState(values);
@@ -140,7 +146,7 @@ export function ProgramView({
           )}
         </Renderer>
       </Connected>
-      {problem === "show" && (
+      {problem === "show" && !changing && (
         <p className="wt-notice" role="alert">
           Part of this couldn&apos;t be shown. Your records are safe.
         </p>

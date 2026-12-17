@@ -161,7 +161,13 @@ describe("a playable story", () => {
       shape.parts = shape.parts.filter((part) => !["cave", "dragon", "sky"].includes(part.key));
       shape.parts[0]!.choices = [{ id: "go", label: "Go", to: "home" }, { id: "fly", label: "Fly", to: "home" }];
     });
-    await expect(changeStory(home.son, { id, shape: noCave })).rejects.toThrow(/no longer a part/);
+    await changeStory(home.son, { id, shape: noCave });
+    // The son is in the cave the new plan left out. His place, what he holds and a way to the end all stay.
+    const now = await openStory(home.son, { id });
+    expect(now).toMatchObject({ key: "cave", placeVersion: 1, has: ["the brass key"] });
+    expect(now.choices.some((choice) => choice.open)).toBe(true);
+    // Someone who hasn't begun gets the new plan.
+    expect((await openStory(home.grandfather, { id })).choices.map((choice) => choice.label)).toEqual(["Go", "Fly"]);
     await hidden(changeStory(home.grandfather, { id, title: "Mine now" }));
   });
 

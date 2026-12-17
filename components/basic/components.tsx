@@ -4,6 +4,7 @@ import { useId } from "react";
 import { action, defineComponent, reactive, useIsStreaming, useStateField } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
+import { catalogue, catalogueEveryday, catalogueFamily, catalogueSenior, stackOf } from "./catalogue";
 import { Face } from "./face";
 import { familyComponents } from "./family";
 import { familyParts } from "./family-parts";
@@ -218,9 +219,12 @@ export const Item = defineComponent({
   ),
 });
 
-const leaves = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents, ...familyParts, ...moreParts] as const;
-const { Row, Section, Tab, Tabs } = arranging(leaves);
-const inside = [...leaves, Row, Section, Tabs] as const;
+const leaves = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, ...familyComponents, ...familyParts, ...moreParts, ...catalogue] as const;
+/** Everything that holds nothing else. The experience libraries choose from these. */
+export const allLeaves: readonly (typeof leaves)[number][] = leaves;
+const Stack = stackOf(leaves);
+const { Row, Section, Tab, Tabs } = arranging([...leaves, Stack]);
+const inside = [...leaves, Stack, Row, Section, Tabs] as const;
 
 export const Panel = defineComponent({
   name: "Panel",
@@ -238,9 +242,12 @@ export const basicComponents = [Panel, ...inside, Tab];
 
 /** How the prompt lays the components out. It only organises them: what may be used is checked on the server. */
 export const basicGroups = [
-  { name: "Arranging a screen", components: ["Panel", "Section", "Row", "Tabs", "Tab"], notes: ["- A short screen needs only Panel. Put two to four Stats, or two Buttons, in a Row. Use Section once there are two clear parts, and Tabs when only one part is wanted at a time.", "- Everything has to read well on a phone, so never rely on things being side by side."] },
-  { name: "Words and numbers", components: ["Text", "Stat", "Callout", "Progress", "Table", "BarChart", "PartsChart", "LineChart"], notes: ["- One number: Stat. Several to compare: BarChart. Parts of a whole: PartsChart. Change over time: LineChart. Exact figures side by side: Table."] },
+  { name: "Arranging a screen", components: ["Panel", "Section", "Row", "Stack", "Tabs", "Tab", "Divider"], notes: ["- A short screen needs only Panel. Put two to four Stats, or two Buttons, in a Row. Use Section once there are two clear parts, and Tabs when only one part is wanted at a time.", "- Everything has to read well on a phone, so never rely on things being side by side."] },
+  { name: "Words and numbers", components: ["Text", "Stat", "Callout", "Progress", "Table", "BarChart", "PartsChart", "LineChart", "Sparkline", "Badge", "Empty"], notes: ["- One number: Stat. Several to compare: BarChart. Parts of a whole: PartsChart. Change over time: LineChart. Exact figures side by side: Table."] },
   { name: "Records in a list", components: ["Item", "CheckItem", "Steps", "PhotoCard", "People", "FamilyFaces"], notes: ["- Only ticked: CheckItem. Has details or its own buttons: Item. In a fixed order: Steps. Has a photo: PhotoCard.", "- Make one for each record with @Each."] },
-  { name: "Things to press and change", components: ["Button", "TextBox", "Choice", "Slider", "Switch", "Rating", "VoteRow", "Countdown", "RecordVoice", "AddPhoto", "StartCard"], notes: ["- One of a few answers: Choice. On or off: Switch. A number to try out: Slider. A number to record: TextBox with number."] },
-  { name: "Photos, voices and family history", components: ["PhotoAlbum", "FamilyStories", "Recording", "Shelf", "Timeline", "FamilyTree"] },
+  { name: "Things to press and change", components: ["Button", "TextBox", "Choice", "Slider", "Switch", "Rating", "VoteRow", "Countdown", "RecordVoice", "AddPhoto", "StartCard", "DatePicker"], notes: ["- One of a few answers: Choice. On or off: Switch. A number to try out: Slider. A number to record: TextBox with number."] },
+  { name: "Photos, voices and family history", components: ["PhotoAlbum", "FamilyStories", "Recording", "Shelf", "Timeline", "FamilyTree", "Photo"] },
+  { name: "Cards for the family", components: catalogueFamily.map((each) => each.name), notes: ["- Use the card made for a thing before Item. Make one for each record with @Each, and pass a person's name, never their id."] },
+  { name: "Cards for running a home", components: catalogueEveryday.map((each) => each.name), notes: ["- Say who can step in. Write amounts with @Money. Never show a code, a password or what a paper says."] },
+  { name: "One large thing at a time", components: catalogueSenior.map((each) => each.name), notes: ["- For someone who wants it simple: one BigText, one or two BigChoice, nothing small. Never suggest a dose."] },
 ];

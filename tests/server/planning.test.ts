@@ -35,7 +35,7 @@ describe("private planning", () => {
         await featuresFor(home.connection.db, person), await toolsFor(home.connection.db, person, "screen"), await toolsFor(home.connection.db, person, "agent"),
         await toolNamesToOpen(home.connection.db, person), await find(other, { words: "old songs" }),
       ]);
-      expect(seen).not.toMatch(/planning|keepsake|old songs|what_if/i);
+      expect(seen).not.toMatch(/planning|old songs|what_if|KeepKeepsake|KeepRecipe|PlanHome|GapCard/i);
     }
     expect((await seeFeatures(home.mother, {})).find((each) => each.id === "planning")!.people.map((each) => each.name)).toEqual(["Father"]);
     expect(await seePlans(home.father, {})).toMatchObject([{ title: "Play old songs", settled: "Wish" }]);

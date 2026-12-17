@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useThread, useThreadList } from "@openuidev/react-ui";
-import { ArrowUp, ImagePlus, Mic, Square, X } from "lucide-react";
+import { ArrowUp, Ellipsis, ImagePlus, Mic, Square, X } from "lucide-react";
 import { useRecorder } from "@/components/recorder";
 import { CALLS } from "@/shared/chat";
 import { cardOf } from "@/shared/experiences";
@@ -13,8 +13,11 @@ import { useChats } from "./chats";
 import { mark, type Attached } from "./messages";
 import styles from "./chat.module.css";
 
-/** The box at the bottom of a chat: words, a photo or a voice note, and whether they are for WidToday. */
-export function Say() {
+/**
+ * The box at the bottom of a chat: words, a photo or a voice note, and whether they are for WidToday.
+ * `onMore` is there when the chat is one screen, and opens everything that can be done with it.
+ */
+export function Say({ onMore, changes }: { onMore?: () => void; changes?: boolean }) {
   const { home, say, reached, draft, setDraft, send } = useAsk();
   const { threads } = useChats();
   const cancelMessage = useThread((state) => state.cancelMessage);
@@ -24,6 +27,8 @@ export function Say() {
   const [words, setWords] = useState("");
   const [call, setCall] = useState(false);
   const [busy, setBusy] = useState(false);
+  // To WidToday a photo goes with the words about it. To people it is sent as it is.
+  const [photos, setPhotos] = useState<Attached[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const thread = selected ? threads.get(selected) : null;
@@ -56,7 +61,8 @@ export function Say() {
     const text = words.trim();
     const how = draft?.how;
     if ((!text && !how?.story) || running || busy) return;
-    send(text || "Go on", { how, call: call || Boolean(how), text });
+    send(text || "Go on", { how, call: call || Boolean(how), text, things: photos.map((each) => each.id) });
+    setPhotos([]);
     setWords("");
     setCall(false);
     setDraft(null);
@@ -67,6 +73,7 @@ export function Say() {
     setBusy(false);
     if (!kept.ok) return say(kept.message);
     const given: Attached = { kind, id: kept.id, title: kind === "photo" ? "A photo" : "A voice note" };
+    if (always && kind === "photo") return setPhotos((now) => [...now, given]);
     send(words.trim() + mark(given), { text: words.trim(), things: [kept.id], call });
     setWords("");
   };
@@ -89,23 +96,23 @@ export function Say() {
         <div className={styles.kind}>
           <span>{draft.label ?? card?.name}</span>
           <button type="button" aria-label="Never mind" onClick={() => (setDraft(null), setWords(""))}><X aria-hidden /></button>
-          {card && card.styles.length > 1 && (
-            <div role="radiogroup" aria-label="How it looks">
-              {card.styles.map((each) => (
-                <button key={each.name} type="button" role="radio" aria-checked={(draft.how?.style ?? null) === each.id} onClick={() => setDraft({ ...draft, words, how: { ...draft.how, style: each.id } })}>{each.name}</button>
-              ))}
-            </div>
-          )}
+        </div>
+      )}
+      {photos.length > 0 && (
+        <div className={styles.kind}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy. */}
+          {photos.map((each) => <img key={each.id} src={`/api/files/${each.id}`} alt="The photo to send" />)}
+          <button type="button" aria-label="Take the photo out" onClick={() => setPhotos([])}><X aria-hidden /></button>
         </div>
       )}
       {recorder.on && <p className={styles.recording} role="status">Recording. Press the square to stop and send.</p>}
       <form onSubmit={(event) => (event.preventDefault(), submit())}>
         <input ref={picker} type="file" accept="image/*" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void attach("photo", file); }} />
         <button type="button" className={styles.icon} aria-label="Send a photo" disabled={busy || running || !reached} onClick={() => picker.current?.click()}><ImagePlus aria-hidden /></button>
-        <button type="button" className={styles.icon} aria-label={recorder.on ? "Stop recording and send" : "Record a voice note"} aria-pressed={recorder.on} disabled={busy || running || !reached} onClick={() => void recorder.toggle(say)}>{recorder.on ? <Square aria-hidden /> : <Mic aria-hidden />}</button>
+        {!always && <button type="button" className={styles.icon} aria-label={recorder.on ? "Stop recording and send" : "Record a voice note"} aria-pressed={recorder.on} disabled={busy || running || !reached} onClick={() => void recorder.toggle(say)}>{recorder.on ? <Square aria-hidden /> : <Mic aria-hidden />}</button>}
         <textarea
           ref={box} rows={1} value={words} maxLength={always ? 1000 : 4000} aria-label="Message"
-          placeholder={card ? `Such as: ${card.example}` : thread?.kind === "thing" ? "Ask for a change, or say what to add" : always ? "Ask for anything" : "Message"}
+          placeholder={card ? `Such as: ${card.example}` : changes ? (thread && thread.people.length > 1 ? "Ask for a change" : "Change it. Only you see it") : always ? "Ask for anything" : "Message"}
           onChange={(event) => setWords(event.target.value)}
           onKeyDown={(event) => {
             // On a phone, Return starts a new line, the way it does in other messages.
@@ -115,6 +122,7 @@ export function Say() {
           }}
         />
         {!always && mayAsk && <button type="button" className={styles.call} aria-pressed={call || CALLS.test(words)} onClick={() => setCall(!call)}>@WidToday</button>}
+        {onMore && <button type="button" className={styles.icon} aria-label="What you can do here" onClick={onMore}><Ellipsis aria-hidden /></button>}
         {running ? (
           <button type="button" className={styles.send} aria-label="Stop" onClick={stop}><Square aria-hidden /></button>
         ) : (

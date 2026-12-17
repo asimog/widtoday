@@ -1,20 +1,16 @@
 "use client";
 
-import { useContext, useMemo, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { useContext, useRef, useState } from "react";
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
-import { Deck, DeckContext, fadeTransition, Slide, slideTransition } from "spectacle";
 import { motion } from "motion/react";
 import { z } from "zod/v4";
 import { artComponents, artGroup, Scene, SceneStyle } from "@/components/art/scene";
 import { piecesOf, shown, useCalm } from "@/components/kit";
 import { Printing, Sheets } from "./paper-sheets";
 import { Reading } from "./reading";
+import { Turning } from "./turning";
 
-/**
- * A told story as a slideshow. Spectacle takes the whole window and the page's address, so this is
- * only ever shown on a page of its own.
- */
+/** A told story as a slideshow. Motion moves the slides and their words, never the scene. */
 export const StorySlide = defineComponent({
   name: "StorySlide",
   description: "One slide that fills the screen.",
@@ -23,7 +19,7 @@ export const StorySlide = defineComponent({
     const calm = useCalm();
     return (
       <div className="wt-slide">
-        {renderNode(props.scene)}
+        <div className="wt-view">{renderNode(props.scene)}</div>
         <h2>{shown(props.heading)}</h2>
         <p>
           {/* Each word arrives in turn. Motion moves only the words, never the scene. */}
@@ -38,59 +34,42 @@ export const StorySlide = defineComponent({
   },
 });
 
-/** Slides take the shape of the window, so a phone held upright has no empty bars. */
-const themeFor = (shape: number) => ({ size: { width: 1000, height: Math.round(1000 * shape) }, colors: { primary: "#ffffff", secondary: "#ffd45c", tertiary: "#14124a" } });
-const watchShape = (changed: () => void) => {
-  addEventListener("resize", changed);
-  return () => removeEventListener("resize", changed);
-};
-const useShape = () => useSyncExternalStore(watchShape, () => Math.round(Math.min(2.2, Math.max(0.5, innerHeight / innerWidth)) * 100) / 100, () => 1);
-
-/** Pressing is easier to find than swiping, and works for someone using a keyboard or a switch. */
-function Moves({ at, of }: { at: number; of: number }) {
-  const { stepForward, stepBackward } = useContext(DeckContext);
-  // Outside the slide, which Spectacle shrinks to fit the window.
-  return createPortal(
-    <div className="wt-slide-moves">
-      <button type="button" disabled={at <= 1} onClick={stepBackward}>Back</button>
-      <span>{at} of {of}</span>
-      <button type="button" disabled={at >= of} onClick={stepForward}>Next</button>
-    </div>,
-    document.body,
-  );
-}
-
 export const SlideStory = defineComponent({
   name: "SlideStory",
   description: "A whole story as a slideshow.",
   props: z.object({ title: z.string(), slides: z.array(StorySlide.ref) }),
   component: function SlideStoryView({ props, renderNode }) {
-    const { onPage } = useContext(Reading);
+    const { page, onPage } = useContext(Reading);
+    const calm = useCalm();
+    const [at, setAt] = useState(Math.max(0, page - 1));
     const slides = piecesOf(props.slides, "StorySlide");
-    const [seen, setSeen] = useState(-1);
-    const shape = useShape();
-    const theme = useMemo(() => themeFor(shape), [shape]);
     const printing = useContext(Printing);
+    const down = useRef<number | null>(null);
+    const now = Math.min(at, slides.length - 1);
     if (printing) return <SceneStyle value="comic"><Sheets title={shown(props.title)} pages={slides.map((slide) => ({ heading: shown(slide.props.heading), words: shown(slide.props.words), picture: renderNode(slide.props.scene) }))} /></SceneStyle>;
-    if (!slides.length) return <p className="wt-waiting">Setting up the show…</p>;
+    const slide = slides[now];
+    if (!slide) return <p className="wt-waiting">Setting up the show…</p>;
+    const go = (by: 1 | -1) => {
+      const next = now + by;
+      if (next < 0 || next >= slides.length) return;
+      setAt(next);
+      onPage(next + 1, slides.length);
+    };
+    const away = slide.props.arrives === "slide" ? { x: 48, opacity: 0 } : { opacity: 0 };
     return (
       <SceneStyle value="comic">
-        <Deck
-          theme={theme}
-          template={({ slideNumber, numberOfSlides }) => {
-            // Spectacle says where it is only here.
-            if (slideNumber !== seen) queueMicrotask(() => (setSeen(slideNumber), onPage(slideNumber, numberOfSlides)));
-            return (
-              <Moves at={slideNumber} of={numberOfSlides} />
-            );
+        <section
+          className="wt-told wt-show" aria-label={shown(props.title)}
+          onPointerDown={(event) => void (down.current = event.clientX)}
+          onPointerUp={(event) => {
+            const moved = event.clientX - (down.current ?? event.clientX);
+            down.current = null;
+            if (Math.abs(moved) > 48) go(moved < 0 ? 1 : -1);
           }}
         >
-          {slides.map((slide, index) => (
-            <Slide key={slide.componentId ?? index} padding={0} transition={slide.props.arrives === "slide" ? slideTransition : fadeTransition}>
-              {renderNode(slide)}
-            </Slide>
-          ))}
-        </Deck>
+          <motion.div key={now} className="wt-told-page" initial={calm ? false : away} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.35 }}>{renderNode(slide)}</motion.div>
+          <Turning at={now + 1} of={slides.length} what="Slides" go={go} />
+        </section>
       </SceneStyle>
     );
   },

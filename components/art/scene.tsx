@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { defineComponent } from "@openuidev/react-lang";
 import { CritterHead, type CritterCharacter, type CritterExpression } from "critter-heads";
 import { z } from "zod/v4";
@@ -46,6 +46,24 @@ function Painted({ description }: { description: string }) {
   }, [description, make]);
   // eslint-disable-next-line @next/next/no-img-element -- It was made for this story and arrives through our own check.
   return source ? <img className="wt-layer wt-painted" src={source} alt="" draggable={false} /> : null;
+}
+
+/** How much of a wide picture shows in a box this shape. Below it, people would be cut off. */
+const LEAST = 0.58;
+/** Drawings are 4 by 3. A taller box shows the middle of one, so whoever is in it stands closer together. */
+function useShows(ref: RefObject<HTMLElement | null>) {
+  const [part, setPart] = useState(1);
+  useEffect(() => {
+    if (!ref.current) return;
+    const watch = new ResizeObserver(([box]) => {
+      const { width, height } = box!.contentRect;
+      // In steps, so a small change in size doesn't draw it again.
+      if (width && height) setPart(Math.round(Math.min(1, Math.max(LEAST, width / height / (4 / 3))) * 20) / 20);
+    });
+    watch.observe(ref.current);
+    return () => watch.disconnect();
+  }, [ref]);
+  return part;
 }
 
 const SPOTS = { "far left": 0.04, left: 0.27, middle: 0.5, right: 0.73, "far right": 0.96 } as const;
@@ -117,12 +135,13 @@ function Glyph({ name, pixels }: { name: string; pixels: boolean }) {
   return <img src={source} alt="" className="wt-glyph" draggable={false} onError={(event) => void (event.currentTarget.hidden = true)} />;
 }
 
-function Extra({ piece, style }: { piece: Piece; style: Style }): ReactNode {
+function Extra({ piece, style, shows }: { piece: Piece; style: Style; shows: number }): ReactNode {
   const given = piece.props as { kind?: string; emoji?: string; feeling?: (typeof FEELINGS)[number]; spot?: keyof typeof SPOTS; size?: keyof typeof SIZES; where?: string; name?: string };
   const word = shown(given.kind).trim().toLowerCase();
   const face = piece.typeName === "Animal" ? (SAME[word] ?? word) : "";
   const left = 8 + (SPOTS[given.spot ?? "middle"] ?? 0.5) * 84;
-  const wide = SIZES[given.size ?? "medium"] ?? SIZES.medium;
+  // As large beside the people as it is in a wide picture, within reason.
+  const wide = Math.min(52, (SIZES[given.size ?? "medium"] ?? SIZES.medium) / shows);
   const up = given.where === "air" ? 58 : given.where === "table" ? 33 : 5;
   const live = FACES.includes(face) && style !== "ink" && style !== "pixel" && style !== "scratchboard";
   return (
@@ -151,6 +170,7 @@ export const Scene = defineComponent({
     const enter = useContext(Enter);
     const calm = useCalm();
     const ref = useRef<HTMLDivElement>(null);
+    const shows = useShows(ref);
     const place = (PLACES as readonly string[]).includes(props.place) ? (props.place as PlaceName) : "park";
     const time = (TIMES as readonly string[]).includes(props.time) ? (props.time as Time) : "day";
     const pieces = piecesOf(props.cast);
@@ -159,7 +179,7 @@ export const Scene = defineComponent({
       const name = shown(given.name).trim();
       return {
         look: lookIn(looks, name, seeded, given.age),
-        at: SPOTS[given.spot ?? "middle"] ?? 0.5, pose: given.pose, feeling: given.feeling, faces: given.faces,
+        at: 0.5 + ((SPOTS[given.spot ?? "middle"] ?? 0.5) - 0.5) * shows, pose: given.pose, feeling: given.feeling, faces: given.faces,
       };
     });
     const apart = canMove(style) && people.length > 0;
@@ -174,7 +194,7 @@ export const Scene = defineComponent({
             <DrawnPicture className="wt-layer" picture={{ style, place, time, people, layer: "people" }} />
           </span>
         )}
-        {pieces.filter((piece) => piece.typeName !== "Person").map((piece, index) => <Extra key={piece.componentId ?? index} piece={piece} style={style} />)}
+        {pieces.filter((piece) => piece.typeName !== "Person").map((piece, index) => <Extra key={piece.componentId ?? index} piece={piece} style={style} shows={shows} />)}
         <Painted description={shown(props.description)} />
       </div>
     );

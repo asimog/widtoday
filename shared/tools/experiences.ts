@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { addedFromScreen, creationKinds, KINDS, spokenName, type CreationKind } from "@/shared/creations";
+import { addedFromScreen, creationKinds, KINDS, namedBeside, peopleIn, spokenName, type CreationKind } from "@/shared/creations";
 import { FACT_KINDS } from "@/shared/science";
 import { storyShape, THEMES } from "@/shared/stories";
 import { defineTool, saved, shareWith, type Tool } from "./define";
@@ -30,7 +30,9 @@ export const creationTools = Object.fromEntries(
           kind: "read",
           usedBy: "screen",
           input: z.object({}),
-          output: z.object({ rows: z.array(details.partial().extend({ id: z.uuid(), name: z.string() })) }),
+          output: z.object({
+            rows: z.array(details.partial().extend({ id: z.uuid(), name: z.string(), ...Object.fromEntries(peopleIn(kind).map((each) => [namedBeside(each), each.many ? z.array(z.string()).optional() : z.string().optional()])) })),
+          }),
         }),
         add: addedFromScreen(kind)
           ? defineTool({

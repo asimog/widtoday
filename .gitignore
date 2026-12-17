@@ -23,3 +23,6 @@ next-env.d.ts
 .claude/settings.local.json
 .DS_Store
 *.log
+
+# The owner's working plan
+PLAN.md

@@ -6,7 +6,7 @@ import { NotFound, NotValid } from "@/server/permissions/refusals";
 import type { Share } from "@/server/permissions/sharing";
 import { index } from "@/server/search/entries";
 import { canEncrypt, seal, unseal } from "@/server/platform/secrets";
-import { creationKinds, isSealed, KINDS, spokenName, type CreationKind } from "@/shared/creations";
+import { creationKinds, isSealed, KINDS, namedBeside, peopleIn, spokenName, type CreationKind } from "@/shared/creations";
 import { todayIn } from "@/shared/days";
 import { collected, creations, routineDone } from "./tables";
 
@@ -84,9 +84,19 @@ export async function keptOf(context: Context, kind: CreationKind, most = limits
     .where(and(eq(creations.kind, kind), mayUse(creations.id, "see")))
     .orderBy(desc(creations.changedAt))
     .limit(most);
+  const who = peopleIn(kind);
+  const names = who.length ? new Map((await householdPeople(db, context.person.household.id)).map((each) => [each.id, each.name])) : new Map<string, string>();
+  /** Their names beside their ids, so a card can say who without looking anyone up. */
+  const named = (details: Details) =>
+    Object.fromEntries(who.flatMap((each) => {
+      const value = details[each.key];
+      const found = [value].flat().flatMap((id) => names.get(String(id)) ?? []);
+      return value === undefined ? [] : [[namedBeside(each), each.many ? found : (found[0] ?? "")]];
+    }));
   return Promise.all(
     found.map(async ({ id, name, details, version, mine, mayChange }) => ({
       ...((await onlyWhatTheySee(context, opened(kind, details))) as Details),
+      ...named(opened(kind, details)),
       id,
       name,
       version,

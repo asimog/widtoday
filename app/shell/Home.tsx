@@ -28,6 +28,9 @@ const TOPS: Record<string, { place: PlaceName; age: "child" | "adult" | "elder" 
   owner_delegate: { place: "living room", age: "adult" }, adult: { place: "park", age: "adult" },
 };
 
+/** What does something by itself when it is pressed, so it doesn't also open the whole thing. */
+const PRESSED = "button, a, input, select, textarea, label, audio, video, canvas, iframe, summary, [role=button], [role=slider], [role=tab], [contenteditable]";
+
 function timeNow(time: string): Time {
   const hour = Number(time.slice(0, 2));
   return hour < 5 || hour >= 20 ? "night" : hour < 11 ? "morning" : hour < 17 ? "day" : "evening";
@@ -59,7 +62,13 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
     (module: ModuleView) => (
       <article
         className={styles.card}
+        data-opens
         id={`module-${module.id}`}
+        // Anywhere that isn't something to press or type in opens it.
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest(PRESSED) || getSelection()?.toString()) return;
+          openModule(module.id);
+        }}
         // Pressing something in it is using it. Said once, so it isn't offered to be tidied away.
         onClickCapture={() => {
           if (used.current.has(module.id)) return;
@@ -73,11 +82,7 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
           values={typed.get(module.id)} onValues={(values) => void typed.set(module.id, values)}
           onAsk={(words) => ask({ request: words })} onOpenModule={openModule}
         />
-        <div className={styles.under}>
-          <button type="button" onClick={() => openModule(module.id)}>
-            Open its chat <span className={styles.hidden}>{module.title}</span>
-          </button>
-        </div>
+        <button type="button" className={styles.opens} onClick={() => openModule(module.id)}>Open {module.title}</button>
       </article>
     ),
     [ask, home.looks, home.person.currency, openModule, refresh, tools, typed],
@@ -115,7 +120,7 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
       {home.apps.length > 0 && (
         <nav className={styles.apps} aria-label="Apps">
           {home.apps.map((app) => (
-            <Link key={app.id} href={`/app/${app.id}`}>
+            <Link key={app.id} href={`/open/${app.id}`}>
               <span aria-hidden>{app.icon ?? "✨"}</span>
               {app.title}
             </Link>

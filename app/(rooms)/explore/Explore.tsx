@@ -12,7 +12,7 @@ import type { Role } from "@/shared/programs";
 import { offersFor } from "@/shared/suggestions";
 import { AGES, CLOTHES, HAIR, type Look } from "@/shared/looks";
 import { seeded } from "@/shared/seed";
-import type { Theme } from "@/shared/stories";
+import type { Cover, Theme } from "@/shared/stories";
 import { AppSheet } from "@/app/shell/AppSheet";
 import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
@@ -22,7 +22,7 @@ import styles from "@/app/shell/shell.module.css";
 
 type Character = { id: string; name: string; drawn?: Look; version: number };
 type Props = {
-  stories: { id: string; title: string; kind: "told" | "playable"; theme: Theme }[];
+  stories: { id: string; title: string; kind: "told" | "playable"; theme: Theme; cover: Cover }[];
   made: { id: string; title: string; library: LibraryId }[];
   characters: Character[] | null;
   collection: { id: string; kind: string; name: string }[];
@@ -62,8 +62,8 @@ export function Explore({ stories, made, characters, collection }: Props) {
           <ul className={styles.shelf}>
             {stories.map((story) => (
               <li key={story.id}>
-                <Link href={`/story/${story.id}`}>
-                  <DrawnPicture picture={coverOf(story.id, COVER[story.theme])} width={320} />
+                <Link href={`/open/${story.id}`}>
+                  <DrawnPicture picture={coverOf(story.id, COVER[story.theme], story.cover)} width={320} />
                   <strong>{story.title}</strong>
                   <span>{story.kind === "playable" ? "You choose" : "Sit back and read"}</span>
                 </Link>

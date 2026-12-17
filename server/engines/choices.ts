@@ -51,7 +51,7 @@ function move(state: Pick<StoryState, "has" | "feelings">, choice: StoryChoice) 
 export function take(shape: StoryShape, state: StoryState, id: string): StoryState | null {
   const choice = partOf(shape, state.at)?.choices.find((each) => each.id === id);
   if (!choice || (choice.needs ?? []).some((need) => !meets(state, need))) return null;
-  return { ...move(state, choice), path: [...state.path, `${state.at}.${id}`] };
+  return { ...move(state, choice), path: [...state.path, `${state.at}.${id}`], said: { ...state.said, [`${state.at}.${id}`]: choice.label } };
 }
 
 /** Mistakes in how a story is put together, before asking whether it can be finished. */

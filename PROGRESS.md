@@ -4,29 +4,33 @@ Keep this short. Update it at the end of every working session, so the next agen
 
 ## Working now
 
-Everything in the docs that was found missing is built, except the Will Planner, which waits for its design. Entries close on 20 December 2026. Left for the submission: deploy, record the video, and try it on a real phone.
+The combined plan of 17 December. It is in `PLAN.md`, on the owner's computer only (git ignores it). Entries close on 20 December 2026.
+
+**Owner's rules for this work**
+
+- Screens and experiments stream straight from the AI. Nothing is run or judged before someone sees it. A trial run was built and taken out again.
+- Build the component catalogue first, then build everything else from it.
+- No tests with the real AI until all the app code is finished. Don't keep writing made-up family examples.
+- The Will Planner is never a form.
+- Speech, AI pictures and a reading voice are deferred. (The owner said "no reading voice", so the read-aloud button is gone.)
 
 ## Just finished
 
-17 December 2026, later: the app was rebuilt around chats, on OpenUI's Agent Interface. `docs/CHAT.md` says how it works.
+- A chat with WidToday is one screen and the box (`app/shell/chat/Stage.tsx`). What else can be done is in "…". People's messages to each other are still listed. Something about another subject takes the screen's place and the old one can be brought back; in a thing's own chat it moves to a new private chat.
+- All stories are read in the chat and fit a phone. Spectacle is gone; slideshows use Motion.
+- The simulator: `shared/lab` (movement, planets, amounts, wheels, heat, electricity, light, ripples, gas), drawn by `components/experiences/lab*.ts(x)`. Tested against textbook sums in `tests/unit/lab.test.ts`.
+- The catalogue: `components/basic/catalogue.tsx`, about 60 cards, with 16 new kinds of record in `shared/creations.ts` and the `list_duties` tool.
+- Sixteen experience libraries, each with its own root, from one table in `shared/life.ts`.
+- One more try when the AI goes quiet (`agent/patience.ts`); one request can't make the same list twice; a group passes to the grown-up in it longest; live updates on for chats; retelling a changed story keeps its choices.
 
-- A household chat, each person's own chat with WidToday, a chat for every module, app and story, and chats with several people. Answers stream in, and carry on while someone looks at another page.
-- WidToday now does things in the family's records ("add eggs"), not only makes screens. `agent/operate.ts` runs the same tools a screen uses, as the person asking.
-- "What our home knows", and keeping a message as a decision, a fact or a memory.
-- Explore for each kind of person, a wide layout with a toolbar that hides, and Made here.
-- Twelve more components, one list of allowed ones, contract limits and story lengths that are really checked.
-- 3D in Discover: an engine, a heart, a volcano, space, and models the AI builds. A moving picture for every formula. Scenes that move.
-- `npm run test:chat`: 29 steps in real browsers with the real AI, phone and desktop. All passed.
+## Left to do
 
-Earlier the same day:
-
-17 December 2026:
-
-- A new home: one sentence about the family, then the AI writes each person's first modules. "Try asking", "Reset my page" with Undo, and offers to tidy what isn't used.
-- The family tree and timeline, the page two people share, the Family Storybook, and the week as a story. All are OpenUI programs the AI can change.
-- Treasured objects the AI builds from solids, to turn around in 3D.
-- Stories: change one, give it choices, tell an adventure as a story, print any of them. A story made from a memory links back to the voice.
-- New components for the AI: Shelf, StartCard, FamilyFaces, RecordVoice, AddPhoto, Timeline, FamilyTree, and the `treasure` library.
+1. Make the catalogue's components and the whole app look and feel better. The owner asked for this, and gave two references: OpenUI's Material UI design-system example, and the `moi` repository. No catalogue card has been looked at in a browser yet.
+2. The planner: the three kinds of decision, the picture, the Run, "only me", the one-page summary and the private `plan` library. Not started; `shared/planning.ts` and the form in `app/(rooms)/more/planning` are still the old ones.
+3. Remove the old solar system viewer in `public/space`, once the simulator's is judged as good. Old science components are kept only so saved screens open.
+4. Bring five old test scripts up to date: `test:new-home`, `test:browser`, `test:screens`, `test:ai`, `test:ai:screens`.
+5. Update `docs/` (CHAT, EXPERIENCES, COMPONENTS, PAGES, PLANNING, DECISIONS) and the chat rule in `AGENTS.md`. They still describe the app before this work.
+6. Then test with the real AI, try it on a real phone, deploy, and record the video.
 
 ## What exists
 
@@ -39,7 +43,8 @@ Earlier the same day:
 ## Known problems
 
 - `test:new-home`, `test:browser`, `test:screens`, `test:ai` and `test:ai:screens` still press the Ask button, which is gone. They need rewriting for the chats. `test:chat` covers much of the same ground.
-- Two tests in `tests/server/experiences.test.ts` about playable stories fail. They failed before the chats were built too.
+- Since the trial run was removed, an experiment can be well written and still show the wrong thing. Before that the AI once dropped a heart on the grass to show a heartbeat. The prompt now says not to; nothing checks it.
+- Streaming a change into an open screen, the 16 libraries and the catalogue's cards have passed tests but have not been tried with the real AI or looked at.
 - Once in about ten runs the AI service didn't answer a small change within 240 seconds. The person is told, and nothing is lost.
 - Asked for an app with a list, the AI once made two lists with the same name.
 - A `Model` is as right as the AI's idea of the thing. It is called a simplified model on screen, but nothing checks the mechanics.

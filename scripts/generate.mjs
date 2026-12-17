@@ -14,6 +14,8 @@ const libraries = {
   discover: "components/experiences/discover.tsx",
   make: "components/experiences/make.tsx",
   treasure: "components/experiences/treasure.tsx",
+  // One for each side of family life. A new file there is picked up by itself.
+  ...Object.fromEntries(globSync("components/life/*.ts").map((file) => [file.replace(/^.*[\\/]|\.ts$/g, ""), file])),
 };
 const folder = "components/generated";
 mkdirSync(folder, { recursive: true });

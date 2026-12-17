@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useThread } from "@openuidev/react-ui";
 import type { Reply } from "@/shared/chat";
@@ -15,6 +16,11 @@ import styles from "./chat.module.css";
 export function ReplyCard({ id, reply }: { id: string; reply: Reply }) {
   const router = useRouter();
   const { send } = useAsk();
+  // It has a chat of its own now, so that is where they go.
+  const to = reply.type === "moved" ? reply.thread : null;
+  useEffect(() => {
+    if (to) router.replace(`/chat/${to}`);
+  }, [router, to]);
   const messages = useThread((state) => state.messages);
   const running = useThread((state) => state.isRunning);
   const at = messages.findIndex((each) => each.id === id || (each.role === "tool" && typeof each.content === "string" && each.content.includes(`"id":"${id}"`)));
@@ -24,6 +30,7 @@ export function ReplyCard({ id, reply }: { id: string; reply: Reply }) {
     const done = await appAction<{ id: string }>("thread_with", { person });
     if (done.ok) router.push(`/chat/${done.result.id}`);
   };
+  if (reply.type === "moved") return <p className={styles.gone}>Opening it in a chat of its own…</p>;
   return (
     <section className={styles.card} role={reply.type === "failed" ? "alert" : undefined} data-trouble={reply.type === "failed"}>
       <p>{reply.message}</p>

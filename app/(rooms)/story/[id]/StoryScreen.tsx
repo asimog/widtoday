@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ellipsis, Share2, Volume2, VolumeX } from "lucide-react";
 import { ProgramView } from "@/components/ProgramView";
 import { GuidedLook, Open } from "@/components/experiences/guided-context";
 import { MadePicture } from "@/components/art/scene";
 import { Reading } from "@/components/experiences/reading";
 import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
+import { inSheet, useStage } from "@/app/shell/chat/on-stage";
 import { ShareSheet } from "@/app/shell/ShareSheet";
 import styles from "@/app/shell/shell.module.css";
 import { StoryMore } from "./StoryMore";
@@ -28,46 +27,8 @@ async function madeFor(body: { story: string; part: string; kind: "picture" | "n
   return response?.status === 200 ? URL.createObjectURL(await response.blob()) : null;
 }
 
-/** Reads words aloud. With a service turned on it uses that voice, and otherwise the browser's own. */
-function useVoice(better: (() => Promise<string | null>) | null) {
-  const sound = useRef<HTMLAudioElement | null>(null);
-  const turn = useRef(0);
-  const [speaking, setSpeaking] = useState(false);
-  const stop = useCallback(() => {
-    turn.current++;
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-    sound.current?.pause();
-    if (sound.current) URL.revokeObjectURL(sound.current.src);
-    sound.current = null;
-    setSpeaking(false);
-  }, []);
-  useEffect(() => stop, [stop]);
-  const read = async (words: string) => {
-    if (speaking) return stop();
-    const mine = ++turn.current;
-    setSpeaking(true);
-    const made = better && (await better());
-    // Stopped, or on another part, while it was being made.
-    if (mine !== turn.current) return made && URL.revokeObjectURL(made);
-    if (made) {
-      const audio = new Audio(made);
-      sound.current = audio;
-      audio.onended = stop;
-      const plays = await audio.play().then(() => true, () => false);
-      if (plays || mine !== turn.current) return;
-      sound.current = null;
-    }
-    const said = new SpeechSynthesisUtterance(words);
-    said.lang = "en";
-    said.rate = 0.95;
-    said.onend = said.onerror = () => setSpeaking(false);
-    speechSynthesis.cancel();
-    speechSynthesis.speak(said);
-  };
-  return { speaking, read, stop };
-}
-
-export function StoryScreen({ first, together, people, inChat = false }: { first: OpenedStory; together: boolean; people: { id: string; name: string }[]; inChat?: boolean }) {
+/** A story being read. It fills its chat, and what else can be done with it is in the box's "…". */
+export function StoryScreen({ first, together, people, onTogether }: { first: OpenedStory; together: boolean; people: { id: string; name: string }[]; onTogether: (together: boolean) => void }) {
   const router = useRouter();
   const { home, tools, say } = useAsk();
   const [story, setStory] = useState(first);
@@ -75,12 +36,11 @@ export function StoryScreen({ first, together, people, inChat = false }: { first
   const [trouble, setTrouble] = useState<{ message: string; details: string[] } | null>(null);
   const [look, setLook] = useState<"eight_bit" | "console">(first.theme === "console" ? "console" : "eight_bit");
   const [sharing, setSharing] = useState(false);
-  const [doing, setDoing] = useState(false);
+  const stage = useStage();
   const version = useRef(first.placeVersion);
   const library = THEME_LIBRARY[story.theme];
   const { id } = story;
-  const { pictures, narration } = home.studio;
-  const { speaking, read, stop } = useVoice(narration ? () => madeFor({ story: id, part: story.key, kind: "narration" }) : null);
+  const { pictures } = home.studio;
   const picture = useMemo(() => (pictures ? (scene: string) => madeFor({ story: id, part: story.key, kind: "picture" as const, scene }) : null), [id, pictures, story.key]);
 
   /** Makes sure this part and the two after it are written. It answers when this one is ready. */
@@ -115,7 +75,6 @@ export function StoryScreen({ first, together, people, inChat = false }: { first
     if (!choice?.open || busy) return;
     setBusy(true);
     setTrouble(null);
-    stop();
     const done = await appAction<{ placeVersion: number }>("take_choice", { id, together, choice: choice.id, placeVersion: version.current });
     if (!done.ok) say(done.message);
     await load();
@@ -141,35 +100,11 @@ export function StoryScreen({ first, together, people, inChat = false }: { first
     };
   }, [id, startLeaf, together]);
 
-  const Whole = inChat ? "section" : "main";
-  const closeMore = useCallback(() => setDoing(false), []);
   const [one, two] = story.choices;
   const open = useMemo(() => ({ first: one && !one.open ? (one.why ?? "Not yet.") : null, second: two && !two.open ? (two.why ?? "Not yet.") : null, busy }), [busy, one, two]);
 
   return (
-    <Whole className={styles.story} data-library={library} data-in-chat={inChat || undefined}>
-      <div className={styles.story_bar}>
-        {inChat ? <span /> : <Link href={`/open/${id}`}>← Its chat</Link>}
-        <span>
-          {library === "guided" && (
-            <button type="button" className={styles.small} onClick={() => setLook(look === "console" ? "eight_bit" : "console")}>
-              {look === "console" ? "8-bit" : "Console"}
-            </button>
-          )}
-          {story.part && (
-            <button type="button" className={styles.round} aria-label={speaking ? "Stop reading" : "Read it to me"} onClick={() => void read(story.part!.narrative)}>
-              {speaking ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-            </button>
-          )}
-          <button type="button" className={styles.round} aria-label="Share it" onClick={() => setSharing(true)}>
-            <Share2 aria-hidden />
-          </button>
-          <button type="button" className={styles.round} aria-label="More to do with this story" onClick={() => setDoing(true)}>
-            <Ellipsis aria-hidden />
-          </button>
-        </span>
-      </div>
-
+    <section className={styles.story} data-library={library}>
       {story.part?.scene ? (
         <MadePicture value={picture}>
         <Reading value={reading}>
@@ -192,12 +127,9 @@ export function StoryScreen({ first, together, people, inChat = false }: { first
       )}
       {story.has.length > 0 && <p className={styles.has}>You have: {story.has.join(", ")}</p>}
       {story.kind === "playable" && people.length > 0 && (
-        <p className={styles.quiet}>
-          {together ? (
-            <>Everyone this is shared with follows the same story here, and anyone can choose. <Link href={`/story/${id}`}>Read on your own</Link></>
-          ) : (
-            <Link href={`/story/${id}?together`}>Read it together</Link>
-          )}
+        <p className={styles.quiet} data-aside>
+          {together && "Everyone this is shared with follows the same story here, and anyone can choose. "}
+          <button type="button" onClick={() => onTogether(!together)}>{together ? "Read on your own" : "Read it together"}</button>
         </p>
       )}
       {story.ended && (
@@ -216,8 +148,13 @@ export function StoryScreen({ first, together, people, inChat = false }: { first
           <button type="button" className="wt-button" data-style="quiet" onClick={() => router.push("/explore")}>Find another story</button>
         </div>
       )}
-      <StoryMore story={story} opened={doing} onClose={closeMore} />
+      {inSheet(stage, (close) => (
+        <StoryMore story={story} onDone={close}>
+          {people.length > 0 && <button type="button" className="wt-button" data-style="quiet" onClick={() => (close(), setSharing(true))}>Share it</button>}
+          {library === "guided" && <button type="button" className="wt-button" data-style="quiet" onClick={() => (close(), setLook(look === "console" ? "eight_bit" : "console"))}>{look === "console" ? "Show it in 8-bit" : "Show it as a console"}</button>}
+        </StoryMore>
+      ))}
       <ShareSheet id={id} title={story.title} people={people} opened={sharing} onClose={() => setSharing(false)} />
-    </Whole>
+    </section>
   );
 }

@@ -1,6 +1,6 @@
 import { agUIAdapter, type ArtifactStorage, type ChatLLM, type ChatStorage, type Thread as ListedThread } from "@openuidev/react-ui";
 import type { Shown, Thread, ThreadMessage } from "@/shared/chat";
-import type { CardId } from "@/shared/experiences";
+import { isScreen, type CardId } from "@/shared/experiences";
 import { appAction, type Done } from "../app-action";
 import { lostTouch } from "../keep";
 import { toMessages, wordsOf } from "./messages";
@@ -77,7 +77,7 @@ export function chatStorage(chats: Chats): ChatStorage {
 }
 
 /** The kind of artifact a component library makes. Plain screens are one kind; each experience is its own. */
-export const typeOf = (library: string) => (library === "module" ? "screen" : library);
+export const typeOf = (library: string) => (isScreen(library) ? "screen" : library);
 export const SHARED = "shared";
 
 /** What someone made, by kind. What others shared with them is a list of its own. */

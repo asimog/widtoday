@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AgentInterface, useThread, useThreadList, type ConversationStarterProps } from "@openuidev/react-ui";
+import { AgentInterface, useThread, useThreadList } from "@openuidev/react-ui";
 import "@openuidev/react-ui/styles/index.css";
 import { Compass, House, Menu, MessageCircle, PanelLeftClose, Users } from "lucide-react";
 import { KnownLooks } from "@/components/art/scene";
 import type { Thread, ThreadMessage } from "@/shared/chat";
-import { startersFor } from "@/shared/suggestions";
 import { appAction } from "../app-action";
 import { useAsk } from "../AskProvider";
 import { ChatsContext, type ChatsValue } from "./chats";
@@ -17,6 +16,7 @@ import { toMessages } from "./messages";
 import { categories, renderers } from "./renderers";
 import { NoWords, PersonMessage, Working } from "./Said";
 import { Say } from "./Say";
+import { Stage } from "./Stage";
 import { Threads } from "./ThreadList";
 import styles from "./chat.module.css";
 
@@ -127,7 +127,7 @@ const useContextAgent = () => (shared ??= householdAgent());
 export function Frame({ seconds, live, threads, children }: { seconds: number; live: boolean; threads: Thread[]; children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { home, send } = useAsk();
+  const { home } = useAsk();
   const isNarrow = useNarrow();
   const [hidden, setHidden] = useToolbarHidden();
   const agent = useContextAgent();
@@ -151,28 +151,30 @@ export function Frame({ seconds, live, threads, children }: { seconds: number; l
     if (path === "/chat" && isNarrow === false && mine) router.replace(`/chat/${mine}`);
   }, [isNarrow, mine, path, router]);
   const made = path.startsWith("/made/") ? `artifacts/${path.slice(6)}` : null;
-  const at = made ?? (listing ? "chats" : inChat ? undefined : "page");
+  const thread = open ? value.threads.get(open) : undefined;
+  // A chat with WidToday is one screen. Only people's messages to each other are listed.
+  const talking = thread !== undefined && !thread.always;
+  const at = made ?? (listing ? "chats" : talking ? undefined : inChat ? "stage" : "page");
 
   const navigate = useCallback((next: string | undefined) => {
     if (next === undefined) return;
-    if (next.startsWith("artifacts/")) return router.push(`/made/${next.slice(10)}`);
+    const [, category, thing] = /^artifacts\/([^/]*)(?:\/(.+))?$/.exec(next) ?? [];
+    if (thing) return router.push(`/open/${thing}`);
+    if (category !== undefined) return router.push(`/made/${category}`);
     router.push(PAGES.find((each) => each.path === next)?.href ?? "/");
   }, [router]);
-  const starters = useMemo<ConversationStarterProps[]>(() => startersFor({ role: home.person.role, features: new Set(home.features) }).map((each) => ({ displayText: each, prompt: each })), [home.features, home.person.role]);
   const components = useMemo(() => ({ AssistantMessage: NoWords, UserMessage: PersonMessage, ToolCallTimeline: Working }), []);
   const unread = [...value.threads.values()].some((each) => each.isNew);
-  // Someone following a link from a chat's "go to the chat" lands on its address, not only its contents.
-  const thing = open ? value.threads.get(open) : null;
 
   return (
     <KnownLooks value={home.looks}>
       <ChatsContext value={value}>
-        <div className={styles.frame} data-toolbar={hidden ? "hidden" : "shown"} data-at={inChat && !listing ? "chat" : "page"}>
+        <div className={styles.frame} data-toolbar={hidden ? "hidden" : "shown"} data-at={at === "stage" ? "stage" : talking ? "chat" : "page"}>
           <div className={styles.agent}>
             <AgentInterface
               llm={agent} storage={storage} agentName="WidToday" theme={THEME} components={components}
               artifactRenderers={renderers} artifactCategories={categories} artifactAutoOpen={false}
-              starters={starters} starterVariant="short" scrollVariant="user-message-anchor" labels={{ defaultCategory: "Made here" }}
+              scrollVariant="always" labels={{ defaultCategory: "Made here" }}
               path={at} onNavigate={navigate}
             >
               <AgentInterface.Sidebar>
@@ -192,16 +194,11 @@ export function Frame({ seconds, live, threads, children }: { seconds: number; l
               </AgentInterface.Sidebar>
               <AgentInterface.MobileHeader><ChatTop back /></AgentInterface.MobileHeader>
               <AgentInterface.ThreadHeader showChatActions={false} showChatTitle={false} start={<ChatTop />} end={<></>} />
-              <AgentInterface.Welcome>
-                <div className={styles.welcome}>
-                  <h1>{thing && !thing.always ? thing.title : `What would you like, ${home.person.name}?`}</h1>
-                  <p>{thing?.kind === "home" ? "Everyone at home is here. Write @WidToday and it makes something you can all use." : thing && !thing.always ? "Say hello, or write @WidToday to make something together." : "Say it in your own words. What you get back keeps working, and you can change it here."}</p>
-                  {(!thing || thing.always) && home.mayMake && <div>{starters.map((each) => <button key={each.prompt} type="button" onClick={() => send(each.prompt)}>{each.displayText}</button>)}</div>}
-                </div>
-              </AgentInterface.Welcome>
+              <AgentInterface.Welcome><></></AgentInterface.Welcome>
               <AgentInterface.Composer><Say /></AgentInterface.Composer>
               <AgentInterface.Workspace><></></AgentInterface.Workspace>
               <AgentInterface.Route path="chats"><div className={styles.listing}><h1>Chats</h1><Threads open={null} /></div></AgentInterface.Route>
+              <AgentInterface.Route path="stage"><Stage open={open} /></AgentInterface.Route>
               <AgentInterface.Route path="page"><div className={styles.page}>{children}</div></AgentInterface.Route>
               <InStep open={open} seconds={seconds} live={live} />
             </AgentInterface>

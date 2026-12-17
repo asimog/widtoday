@@ -1,9 +1,13 @@
+import { isLife, LIFE_IDS, type LifeId } from "./life";
+
 /**
  * Every experience, and the component library each one uses. The kind of experience decides the
  * library, and the AI is shown only that one. Adding one here gives it a card, a prompt and a check.
  */
-export const LIBRARIES = ["module", "book", "slides", "dream", "guided", "discover", "make", "treasure"] as const;
+export const LIBRARIES = ["module", "book", "slides", "dream", "guided", "discover", "make", "treasure", ...LIFE_IDS] as const;
 export type LibraryId = (typeof LIBRARIES)[number];
+/** A screen that loads and changes the family's records, plain or for one side of family life. */
+export const isScreen = (library: string): library is "module" | LifeId => library === "module" || isLife(library);
 
 export const CARDS = ["story", "guided", "discover", "make", "treasure"] as const;
 export type CardId = (typeof CARDS)[number];

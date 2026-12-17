@@ -5,7 +5,7 @@
 .page :focus-visible, .sheet :focus-visible { outline: 3px solid var(--private); outline-offset: 2px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .quiet { color: var(--quiet); }
-.quiet a, .story_bar a { color: var(--action); font-weight: 600; }
+.quiet a { color: var(--action); font-weight: 600; }
 
 
 .home { display: grid; gap: 1.5rem; max-width: 76rem; margin: 0 auto; padding: 1.25rem 1rem; }
@@ -19,6 +19,11 @@
 .under { display: flex; gap: 1.5rem; }
 .under button { min-height: 2.75rem; color: var(--action); font-weight: 600; }
 .under button:disabled { opacity: 0.6; }
+.card[data-opens] { cursor: pointer; }
+.card[data-opens]:hover { box-shadow: 0 2px 10px rgb(20 18 74 / 20%); }
+/* For a keyboard or a screen reader. Everyone else presses the card itself. */
+.opens { position: absolute; inset: auto 0.75rem 0.75rem auto; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: var(--action); color: #fff; font-weight: 600; }
+.opens:not(:focus-visible) { width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .empty { color: var(--quiet); }
 
@@ -79,12 +84,10 @@
 .list { display: grid; gap: 0.5rem; }
 .list a { display: flex; align-items: center; min-height: 3rem; padding: 0.5rem 1rem; border-radius: 1rem; background: var(--card); font-weight: 600; }
 
-.story { max-width: 62rem; margin: 0 auto; padding: 0.75rem 1rem 1rem; display: grid; gap: 1rem; }
-.story[data-library="slides"] { position: fixed; inset: 0; z-index: 25; max-width: none; padding: 0; background: #14124a; }
-.story[data-library="slides"] .story_bar { position: fixed; inset: 0.5rem 0.75rem auto; z-index: 26; }
-.story[data-library="slides"] .story_bar a { color: #fff; }
-.story_bar { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
-.story_bar span { display: flex; align-items: center; gap: 0.5rem; }
+/* A story fills its chat. What stands under it, such as reading it together, comes after it. */
+.story { display: block; }
+.story > [data-aside], .story > .has, .story > .buttons { max-width: 44rem; margin: 0.75rem auto; padding-inline: 1rem; }
+.quiet button { min-height: 2.75rem; color: var(--action); font-weight: 600; }
 .small { white-space: nowrap; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: var(--soft); font-weight: 600; }
 .has { text-align: center; color: var(--quiet); }
 
@@ -186,7 +189,4 @@
   .shelf { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); overflow: visible; }
   .list { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
   .posts { grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); align-items: start; }
-  .story[data-library="slides"] { inset: 0; }
 }
-.story[data-in-chat] { max-width: none; padding: 0; }
-.story[data-library="slides"] { z-index: 1050; }

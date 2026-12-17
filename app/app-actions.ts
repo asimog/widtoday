@@ -102,6 +102,7 @@ const actions: Record<string, AppAction> = {
   thread_with: on(z.object({ person: z.uuid() }), family.threadWith),
   show_thing: on(id, family.showThing),
   read_thread: on(inThread, family.readThread),
+  show_again: on(inThread.extend({ thing: z.uuid() }), family.showAgain),
   rename_thread: on(inThread.extend({ title: z.string().min(1).max(80) }), family.renameThread),
   close_thread: on(inThread, family.closeThread),
   add_to_thread: on(inThread.extend({ people: z.array(z.uuid()).min(1).max(50) }), family.addToThread),

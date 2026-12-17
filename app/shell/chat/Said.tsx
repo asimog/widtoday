@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useThread, useThreadList, type ToolActivity, type UserMessage } from "@openuidev/react-ui";
+import { useThread, useThreadList, type Message, type ToolActivity, type UserMessage } from "@openuidev/react-ui";
 import { BookmarkPlus } from "lucide-react";
 import { Face } from "@/components/basic/face";
 import type { KeepAs, ThreadMessage } from "@/shared/chat";
@@ -50,7 +50,7 @@ export function PersonMessage({ message }: { message: UserMessage }) {
           ) : each.kind === "voice" ? (
             <audio key={index} controls preload="none" src={`/api/files/${each.id}`} />
           ) : each.id ? (
-            <Link key={index} href={each.kind === "app" ? `/app/${each.id}` : `/open/${each.id}`}>{each.title}</Link>
+            <Link key={index} href={`/open/${each.id}`}>{each.title}</Link>
           ) : (
             <span key={index}>{each.title}</span>
           ),
@@ -71,20 +71,26 @@ export function PersonMessage({ message }: { message: UserMessage }) {
   );
 }
 
-/** One line while WidToday works, and what it had to put right on the way. Nothing once the answer is there. */
-export function Working({ activities, isLast }: { activities: ToolActivity[]; isLast: boolean }) {
-  const running = useThread((state) => state.isRunning);
-  const working = activities.find((each) => each.toolCall.function.name === "working");
-  const lines = (working?.toolCall.function.arguments ?? "").split("\n").flatMap((line) => {
+const saysIn = (lines = "") =>
+  lines.split("\n").flatMap((line) => {
     try {
-      return line ? [JSON.parse(line) as { says?: string; note?: string }] : [];
+      return line ? [JSON.parse(line) as { says?: string }] : [];
     } catch {
       return [];
     }
-  });
+  }).findLast((each) => each.says)?.says ?? "Thinking about it";
+
+/** One line while WidToday works. Nothing once the answer is there. */
+export function Working({ activities, isLast }: { activities: ToolActivity[]; isLast: boolean }) {
+  const running = useThread((state) => state.isRunning);
+  const working = activities.find((each) => each.toolCall.function.name === "working");
   if (!working || !isLast || !running) return null;
-  const says = lines.findLast((each) => each.says)?.says ?? "Thinking about it";
-  return <p className={styles.working} role="status"><span>{says}</span></p>;
+  return <p className={styles.working} role="status"><span>{saysIn(working.toolCall.function.arguments)}</span></p>;
+}
+/** The same line, for a chat that shows one screen instead of its messages. */
+export function workingOn(messages: readonly Message[]) {
+  const last = messages.at(-1)?.role === "user" ? undefined : messages.findLast((each) => each.role === "assistant" && each.toolCalls?.some((one) => one.function.name === "working"));
+  return saysIn(last?.role === "assistant" ? last.toolCalls?.find((one) => one.function.name === "working")?.function.arguments : "");
 }
 /** An answer is always a screen or a card, which Agent Interface shows by itself. There are no words to draw. */
 export const NoWords = () => null;

@@ -147,3 +147,13 @@ export const householdKnowsTool = defineTool({
   input: z.object({}),
   output: z.object({ rows: z.array(z.object({ section: z.string(), id: z.string(), name: z.string(), detail: z.string(), person: z.string(), gap: z.string() })) }),
 });
+
+export const listDutiesTool = defineTool({
+  name: "list_duties",
+  description: "Everything someone does for the home: care, pets, chores, jobs and bills, with who does it and who could step in, all by name. `next` is when it is next due, in words. `stand_in` is empty when nobody could.",
+  feature: "information",
+  kind: "read",
+  usedBy: "screen",
+  input: z.object({}),
+  output: z.object({ rows: z.array(z.object({ id: z.string(), kind: z.string(), what: z.string(), for_whom: z.string(), done_by: z.string(), stand_in: z.string(), how_often: z.string(), next: z.string() })) }),
+});

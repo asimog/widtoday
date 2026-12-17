@@ -18,6 +18,11 @@ const special = () => {
 export function libraryFor<Spec extends LibrarySpec>(library: Spec, wanted: ReadonlySet<string>, inUse: ReadonlySet<string> = new Set()): Spec {
   const leaveOut = [...special()].filter(([, ids]) => ![...ids].some((id) => wanted.has(id))).map(([name]) => name);
   const gone = new Set(leaveOut.filter((name) => name in library.components && name !== library.root && !inUse.has(name)));
+  return without(library, gone);
+}
+
+/** The library as if some of its components weren't there. */
+export function without<Spec extends LibrarySpec>(library: Spec, gone: ReadonlySet<string>): Spec {
   if (!gone.size) return library;
   const withoutThem = (signature: string) =>
     // A slot such as (Text | Planet | Stat)[] loses the ones that were left out.

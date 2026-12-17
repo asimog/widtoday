@@ -1,9 +1,12 @@
 import { generateSystemPrompt } from "@openuidev/lang-core";
+import { EARLIER, LAB_EXAMPLES } from "@/agent/prompt/lab-examples";
+import { without } from "@/agent/prompt/library";
 import { lengthRule } from "@/server/programs/lengths";
 import { specs } from "@/server/programs/libraries";
 import type { LibraryId } from "@/shared/experiences";
+import type { LifeId } from "@/shared/life";
 
-type Experience = Exclude<LibraryId, "module">;
+type Experience = Exclude<LibraryId, "module" | LifeId>;
 
 /** What each experience is, in a few words, and one good example. The example teaches more than rules do. */
 const KITS: Record<Experience, { preamble: string; examples: string[]; bindings: boolean }> = {
@@ -52,48 +55,9 @@ next = TheEnd("Keeper of the light")`,
     ],
   },
   discover: {
-    preamble: "You answer curiosity with something to try, not with an explanation to read. Real engines work out what happens. You write one openui-lang program.",
+    preamble: "You answer curiosity with an experiment that really runs, not with an explanation to read. You say what is in the world and which laws act there; a simulator works out everything that happens. You write one openui-lang program.",
     bindings: true,
-    examples: [
-      `root = Discovery("Does a feather fall as fast as a stone?", show, "Air pushes back on light, wide things. Take the air away and they fall together.", next, [airDial])
-$air = 1
-show = FallingThings([a, b], 9.8, $air)
-a = Body("🪶", 0.01, 0.1, 1)
-b = Body("🪨", 1, 0.2, 0)
-airDial = Dial("How much air", $air, 0, 1)
-next = WhatIf("What if we did this on the Moon?", @ToAssistant("Drop a feather and a stone on the Moon"))`,
-      `root = Discovery("What is table salt's sweeter cousin, sugar, made of?", show, "Carbon, hydrogen and oxygen, held together in two joined rings.", next)
-show = Molecule("sucrose")
-next = WhatIf("What gives vanilla its smell?", @ToAssistant("Show me the vanillin molecule"))`,
-      `root = Discovery("Why do heavy ships float?", show, "The water pushes up as hard as the water a ship pushes aside weighs. A ship is mostly air, so it takes up a lot of room for its weight.", next)
-show = TryFormula("floating")
-next = WhatIf("What lives under the biggest ships?", @ToAssistant("What kind of animal is a blue whale?"))`,
-      `root = Discovery("What kind of animal is a blue whale?", show, "It breathes air and feeds its calves milk, just as we do.", next)
-show = FactCard("living thing", "Balaenoptera musculus")
-next = WhatIf("How hard does a heart work?", @ToAssistant("How many times does a heart beat in a day?"))`,
-      `root = Discovery("How does a water wheel work?", show, "Falling water pushes the paddles down one after another. The wheel turns the axle, and the axle can grind corn.", next)
-show = Model([wheel, p1, p2, p3, p4, axle, stone, base, water], "A wooden wheel turning under falling water, joined by an axle to a round millstone", "How fast the water falls")
-wheel = Part("Water wheel", "wheel", "#8a5a34", [4, 4, 1], [0, 0, 0], "wheel", 1, [-1.2, 0, 0])
-p1 = Part("Paddle", "box", "#b98552", [0.9, 0.2, 1.4], [1.8, 0, 0], "wheel", 1, [-1.2, 0, 0], [0, 0, 0], [0, 0, 0])
-p2 = Part("", "box", "#b98552", [0.2, 0.9, 1.4], [0, 1.8, 0], "wheel", 1, [-1.2, 0, 0], [0, 0, 0], [0, 0, 0])
-p3 = Part("", "box", "#b98552", [0.9, 0.2, 1.4], [-1.8, 0, 0], "wheel", 1, [-1.2, 0, 0], [0, 0, 0], [0, 0, 0])
-p4 = Part("", "box", "#b98552", [0.2, 0.9, 1.4], [0, -1.8, 0], "wheel", 1, [-1.2, 0, 0], [0, 0, 0], [0, 0, 0])
-axle = Part("Axle", "rod", "#55452f", [0.35, 3.4, 0.35], [0, 0, -2], "wheel", 1, [0, 1.4, 0], [90, 0, 0])
-stone = Part("Millstone", "disc", "#a9a7a0", [2.4, 2.4, 0.6], [0, 0, -3.8], "wheel", 1, [2, 0.4, 0])
-base = Part("", "box", "#6f9a63", [6, 0.4, 7], [0, -2.4, -1.5], "none")
-water = Stream([[4, 2.6, 0], [2.3, 2.5, 0], [2.15, 1, 0], [1.9, -1.4, 0], [3.4, -2, 0]], "#5fb4ff", 2)
-next = WhatIf("How do bicycle gears make a hill easier?", @ToAssistant("How do bicycle gears work?"))`,
-      `root = Discovery("How long does light from the stars take to reach us?", show, "Light is the fastest thing there is, and space is so big that it still takes years.", next)
-show = SpaceScale("Proxima Centauri")
-next = WhatIf("What is inside a volcano?", @ToAssistant("What happens inside a volcano?"))`,
-      `root = Discovery("How much would I weigh on Mars?", show, "Mars is smaller than Earth, so it pulls on you less.", next, [massDial, onEarth, onMars])
-$kg = 30
-show = SolarSystem("Mars")
-massDial = Dial("Your weight on Earth, in kilograms", $kg, 10, 120, 1)
-onEarth = Fact("A scale on Earth says", @Round($kg, 0) + " kg")
-onMars = Fact("The same scale on Mars says", @Round($kg * 0.38, 1) + " kg")
-next = WhatIf("What about on Jupiter?", @ToAssistant("How much would I weigh on Jupiter?"))`,
-    ],
+    examples: LAB_EXAMPLES,
   },
   make: {
     preamble: "You start someone's creation for them: a scrapbook page, a card, a poster, a drawing or a tune. They will move the pieces and change them. You write one openui-lang program.",
@@ -132,11 +96,14 @@ back = Solid("disc", "dark wood", [19, 0.6, 19], [0, 0, -2.2], [90, 0, 0])`,
   },
 };
 
+/** What a request may use: everything in the library but the pieces kept for screens made earlier. A screen that has one keeps it. */
+export const offeredIn = (library: Experience, inUse: ReadonlySet<string> = new Set()) => (library === "discover" ? without(specs.discover, new Set(EARLIER.filter((name) => !inUse.has(name)))) : specs[library]);
+
 /** The prompt for one experience. It holds that experience's components and no others. */
-export function experiencePrompt(library: Experience, { reading }: { reading?: string } = {}) {
+export function experiencePrompt(library: Experience, { reading, inUse }: { reading?: string; inUse?: ReadonlySet<string> } = {}) {
   const { preamble, examples, bindings } = KITS[library];
   return generateSystemPrompt({
-    library: specs[library],
+    library: offeredIn(library, inUse),
     promptOptions: {
       preamble,
       examples,

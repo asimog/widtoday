@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { limits } from "@/config/limits";
 import { featuresFor, guarded, hasAccess, letSee, whoMaySee, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
@@ -10,7 +10,7 @@ import { creationActions } from "@/server/records/creations";
 import { myStories } from "@/server/records/stories";
 import { titlesOf } from "@/server/search/entries";
 import { withoutCall, type KeepAs, type Reply, type Shown, type Thread, type ThreadMessage } from "@/shared/chat";
-import { chatFor, inChat } from "./chats";
+import { chatFor, handOn, inChat } from "./chats";
 import { conversations, members, messages } from "./tables";
 
 /** The assistant is always there, so its chats don't depend on messages between people being on. */
@@ -139,7 +139,7 @@ async function shownIn(context: Context, ids: string[]): Promise<Map<string, Sho
     const screen = modules.get(id);
     const story = stories.get(id);
     if (screen) shown.set(id, { kind: "screen", module: screen });
-    else if (story) shown.set(id, { kind: "story", id, title: story.title, theme: story.theme, playable: story.kind === "playable" });
+    else if (story) shown.set(id, { kind: "story", id, title: story.title, theme: story.theme, playable: story.kind === "playable", cover: story.cover });
     else if (each?.kind === "app") {
       const app = await openApp.inside(context, { id });
       shown.set(id, { kind: "app", id, title: app.title, icon: app.icon, version: app.version });
@@ -228,7 +228,7 @@ export const saidBefore = guarded({ name: "see_said_before", feature, kind: "rea
   const { db } = context;
   const { chat, member } = await open(context, thread);
   const about = await threadOf(context, chat, false);
-  if (!about?.always) return { about, said: [] };
+  if (!about?.always) return { about, said: [], stage: null };
   const rows = await db
     .select()
     .from(messages)
@@ -237,14 +237,52 @@ export const saidBefore = guarded({ name: "see_said_before", feature, kind: "rea
     .limit(limits().messagesRemembered);
   const titles = await titlesOf(context, rows.flatMap((each) => each.thingId ?? []));
   const names = await namesOf(db, [...new Set(rows.map((each) => each.by))]);
+  // A chat with WidToday shows one thing. What someone writes is about that, until it clearly isn't.
+  const [last] = chat.aboutId ? [] : await db
+    .select({ thing: messages.thingId })
+    .from(messages)
+    .where(and(eq(messages.conversationId, thread), eq(messages.fromWidToday, true), isNull(messages.removedAt), isNotNull(messages.thingId), sql`${messages.at} >= ${member.joinedAt.toISOString()}::timestamptz`))
+    .orderBy(desc(messages.at))
+    .limit(1);
+  const showing = about.about ?? (last?.thing ? (await titlesOf(context, [last.thing])).get(last.thing) : null);
+  const stage = showing && ["module", "app", "story"].includes(showing.kind) ? { id: showing.id, kind: showing.kind, title: "title" in showing ? String(showing.title) : about.title } : null;
   return {
     about,
+    stage,
     said: rows.reverse().map((each) => ({
       by: each.fromWidToday ? "WidToday" : (names.get(each.by) ?? ""),
       ...(each.text ? { text: each.text.slice(0, 300) } : {}),
       ...(each.thingId && titles.has(each.thingId) ? { showed: titles.get(each.thingId)! } : {}),
     })),
   };
+});
+
+/** Puts something this chat showed before back in front. What replaced it is kept the same way. */
+export const showAgain = guarded({ name: "show_again", feature, kind: "save", touches: async (input: { id: string; thing: string }) => ({ id: input.thing, access: "see" }) }, async (context, { id, thing }) => {
+  const { db, person } = context;
+  const { chat } = await open(context, id);
+  const [was] = await db.select({ id: messages.id }).from(messages).where(and(eq(messages.conversationId, id), eq(messages.thingId, thing), eq(messages.fromWidToday, true), isNull(messages.removedAt))).limit(1);
+  if (!was || chat.aboutId) throw new NotFound();
+  await db.insert(messages).values({ conversationId: id, by: person.id, fromWidToday: true, thingId: thing });
+  return { id };
+});
+
+/**
+ * Something asked in a thing's chat that wasn't about that thing. It gets a chat of its own, and the
+ * words leave the first one, because everyone who may use the thing can open that chat.
+ */
+export const moveToOwnChat = guarded({ name: "move_to_own_chat", feature, kind: "save" }, async (context, { said, text, thing, line, reply }: { said: string | null; text: string; thing: string | null; line: string | null; reply: Reply | null }) => {
+  const { db, person } = context;
+  if (thing && !(await hasAccess(db, person, thing, "see"))) throw new NotFound();
+  const [chat] = await db.insert(conversations).values({ householdId: person.household.id, kind: "chat", name: withoutCall(text).slice(0, 80) || "New chat", madeBy: person.id }).returning();
+  await db.insert(members).values({ conversationId: chat!.id, personId: person.id });
+  const at = new Date();
+  await db.insert(messages).values([
+    { conversationId: chat!.id, by: person.id, text, at },
+    { conversationId: chat!.id, by: person.id, fromWidToday: true, text: line, thingId: thing, reply, at: new Date(at.getTime() + 1) },
+  ]);
+  if (said) await db.update(messages).set({ removedAt: at }).where(and(eq(messages.id, said), eq(messages.by, person.id)));
+  return { id: chat!.id };
 });
 
 export const readThread = guarded({ name: "read_thread", feature, kind: "save" }, async (context, { id }: { id: string }) => {
@@ -265,6 +303,7 @@ export const closeThread = guarded({ name: "close_thread", feature, kind: "save"
   const { chat } = await open(context, id);
   if (!(await threadOf(context, chat, false))?.mayClose) throw new NotValid("This chat is always here.");
   await context.db.update(members).set({ leftAt: new Date() }).where(and(eq(members.conversationId, id), eq(members.personId, context.person.id)));
+  await handOn(context, chat);
   return { id };
 });
 

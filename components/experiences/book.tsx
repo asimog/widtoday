@@ -61,9 +61,12 @@ export const SketchbookStory = defineComponent({
     return (
       <SceneStyle value="storybook">
         <Enter value={riseIn}>
-          <div className="wt-book">
+          <div className="wt-told wt-book">
+            <div className="wt-told-page">
             <Sketchbook
               ref={book}
+              fit="contain"
+              className="wt-sketchbook"
               pages={pages}
               defaultPage={start > 0 ? Math.min(start - 1, pages.length - 1) : undefined}
               cover={
@@ -79,6 +82,7 @@ export const SketchbookStory = defineComponent({
                 onPage(next.closed === "back" ? pages.length : at === undefined ? 0 : at + 1, pages.length);
               }}
             />
+            </div>
             <nav className="wt-turn" aria-label="Pages">
               <button type="button" className="wt-button" data-style="quiet" disabled={state ? !state.canPrev : true} onClick={() => void book.current?.prev()}>
                 Back

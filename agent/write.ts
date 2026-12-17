@@ -1,11 +1,13 @@
 import { APICallError, RetryError, streamText, type LanguageModelUsage } from "ai";
 import { Stopped } from "@/agent/failures";
-import { programIn } from "@/agent/edit";
+import { closed, programIn } from "@/agent/edit";
+import { patiently } from "@/agent/patience";
 import { promptVersion } from "@/agent/prompt";
 import { limits } from "@/config/limits";
 import { reserve } from "@/server/jobs";
 import { costOf, mostItCanCost, type ChosenModel } from "@/server/platform/models";
 import { checkProgram, mendWords, type CheckedProgram, type CheckWith, type Problem } from "@/server/programs/check";
+import { mergeStatements } from "@openuidev/lang-core";
 import type { LibraryId } from "@/shared/experiences";
 
 /** One asking of the model for an experience: the program, checked, with one more try if it isn't right. */
@@ -19,6 +21,10 @@ export type Writing = {
   checks: Pick<CheckWith, "mayUse" | "hiddenWords" | "blocked"> & Partial<CheckWith>;
   /** Anything else that has to be true of this one. Returns what is wrong. */
   also?: (program: string) => string[];
+  /** The program being changed. Then only the lines that change are asked for, and they are joined to it. */
+  onto?: string;
+  /** Puts right small slips in what was written, before it is checked. */
+  mend?: (source: string) => string;
   signal: AbortSignal;
   note: (words: string) => void;
   /** Shows what has been written so far, as it is written. */
@@ -54,32 +60,40 @@ export async function spending<T>(
   }
 }
 
-export async function writeExperience({ householdId, jobId, model, library, system, prompt, checks, also, signal, note, show }: Writing): Promise<CheckedProgram> {
+export async function writeExperience({ householdId, jobId, model, library, system, prompt, checks, also, mend, onto, signal, note, show }: Writing): Promise<CheckedProgram> {
   return spending({ householdId, jobId, model, prompt: system + prompt, calls: 2 }, async (spend) => {
     const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: prompt }];
     let wrong: string[] = [];
     for (const attempt of [1, 2]) {
-      const result = streamText({
-        onError: () => {},
-        model: model.model, instructions: system, messages, maxOutputTokens: limits().aiAnswerTokens, reasoning: model.reasoning ?? "none",
-        temperature: library === "discover" || library === "module" ? 0.2 : library === "treasure" ? 0.4 : 0.8, maxRetries: 2, abortSignal: signal,
+      const { text, usage, ended } = await patiently(signal, async (signal, heard) => {
+        const result = streamText({
+          onError: () => {},
+          model: model.model, instructions: system, messages, maxOutputTokens: limits().aiAnswerTokens, reasoning: model.reasoning ?? "none",
+          temperature: library === "discover" || library === "module" ? 0.2 : library === "treasure" ? 0.4 : 0.8, maxRetries: 2, abortSignal: signal,
+        });
+        let text = "";
+        for await (const part of result.stream) {
+          heard();
+          if (part.type === "text-delta") {
+            text += part.text;
+            if (show && part.text.includes("\n")) show(onto ? `${onto}\n${programIn(text) || text}` : programIn(text));
+          } else if (part.type === "error") throw part.error;
+          else if (part.type === "abort") throw new DOMException("Stopped", "AbortError");
+        }
+        return { text, usage: await result.usage, ended: (await result.finishReason) !== "length" };
       });
-      let text = "";
-      for await (const part of result.stream) {
-        if (part.type === "text-delta") {
-          text += part.text;
-          if (show && part.text.includes("\n")) show(programIn(text));
-        } else if (part.type === "error") throw part.error;
-        else if (part.type === "abort") throw new DOMException("Stopped", "AbortError");
-      }
-      spend(await result.usage);
-      const source = mendWords(programIn(text) || text.replace(/^```[\w-]*\n?|```\s*$/g, "").trim(), library);
-      const { program, problems } = await checkProgram(source, { tools: [], trackerFields: new Map(), ...checks }, library);
+      spend(usage);
+      // When it changed its mind half way, the last program is the one it meant.
+      const said = programIn(text) || text.replace(/^```[\w-]*\n?|```\s*$/g, "").trim();
+      const whole = ended ? closed(said) : said;
+      const plain = mendWords(onto ? whole : whole.slice(Math.max(0, whole.search(/^root = (?![\s\S]*^root = )/m))), library);
+      const joined = onto ? mergeStatements(onto, plain) || plain : plain;
+      const { program, problems } = await checkProgram(mend?.(joined) ?? joined, { tools: [], trackerFields: new Map(), ...checks }, library);
       wrong = program ? (also?.(program) ?? []) : reasonsIn(problems);
       if (program && !wrong.length) return program;
       if (attempt === 1) {
         note(`The first try didn't pass the checks: ${wrong.join(" ")}`);
-        messages.push({ role: "assistant", content: text }, { role: "user", content: `That can't be used, for these reasons:\n${wrong.join("\n")}\n\nWrite the whole program again with only these things put right.` });
+        messages.push({ role: "assistant", content: text }, { role: "user", content: `That can't be used, for these reasons:\n${wrong.join("\n")}\n\n${onto ? "Write the lines that change again" : "Write the whole program again"} with only these things put right.` });
       }
     }
     throw new Stopped("We couldn't make that. Nothing you already had has changed. Try again?", [`The second try didn't pass either: ${wrong.join(" ")}`]);

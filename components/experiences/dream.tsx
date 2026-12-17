@@ -8,6 +8,7 @@ import { piecesOf, shown } from "@/components/kit";
 import { Canvas } from "@/vendor/canvas-ui/Canvas";
 import { Printing, Sheets } from "./paper-sheets";
 import { Reading } from "./reading";
+import { Turning } from "./turning";
 
 // It brings a 3D engine with it, so it loads only when a moment needs it.
 const ParticleObject = lazy(() => import("@/vendor/canvas-ui/ParticleObject"));
@@ -44,7 +45,7 @@ export const Moment = defineComponent({
   props: z.object({ words: z.string(), scene: Scene.ref }),
   component: ({ props, renderNode }) => (
     <div className="wt-moment">
-      {renderNode(props.scene)}
+      <div className="wt-view">{renderNode(props.scene)}</div>
       <p>{shown(props.words)}</p>
     </div>
   ),
@@ -101,23 +102,11 @@ export const DreamStory = defineComponent({
     };
     const moment = moments[now]!;
     const inside = (
-      <>
-          <h1>{shown(props.title)}</h1>
-          <div key={moment.componentId ?? now} className="wt-fade">
-            {renderNode(moment)}
-          </div>
-          <nav className="wt-turn" aria-label="Moments">
-            <button type="button" className="wt-button" data-style="quiet" disabled={now === 0} onClick={() => go(now - 1)}>
-              Back
-            </button>
-            <span aria-live="polite">
-              {now + 1} of {moments.length}
-            </span>
-            <button type="button" className="wt-button" disabled={now === moments.length - 1} onClick={() => go(now + 1)}>
-              Next
-            </button>
-          </nav>
-      </>
+      <div className="wt-told">
+        <h1>{shown(props.title)}</h1>
+        <div key={moment.componentId ?? now} className="wt-told-page wt-fade">{renderNode(moment)}</div>
+        <Turning at={now + 1} of={moments.length} what="Moments" go={(by) => now + by >= 0 && now + by < moments.length && go(now + by)} />
+      </div>
     );
     return <SceneStyle value="ink">{slow ? <div className="wt-dream">{inside}</div> : <Canvas preset="paper" layer="background" className="wt-dream">{inside}</Canvas>}</SceneStyle>;
   },

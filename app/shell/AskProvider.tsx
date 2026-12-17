@@ -43,7 +43,7 @@ type Ask = {
   /** What is typed and chosen on each screen, kept while moving between pages. */
   typed: Map<string, Record<string, unknown>>;
   /** Says something at the bottom of the screen, with one thing to do about it if there is one. */
-  say: (message: string, then?: Then) => void;
+  say: (message: string, then?: Then, brief?: boolean) => void;
 };
 type Then = { label: string; do: () => void };
 const AskContext = createContext<Ask | null>(null);
@@ -52,13 +52,21 @@ export const useAsk = () => {
   if (!found) throw new Error("useAsk is for screens inside the shell.");
   return found;
 };
+/** Long enough to read it and press what it offers. */
+const NOTICE_FOR = 9000;
 const STORY_ASKS = { change: "Change this story", choices: "Let someone choose what happens", tell: "Tell your way through" };
 
 export function AskProvider({ home: first, keepCopies, children }: { home: HomeView; keepCopies: boolean; children: ReactNode }) {
   const router = useRouter();
   const path = usePathname();
   const [notice, showNotice] = useState<{ words: string; then?: Then } | null>(null);
-  const say = useCallback((words: string, then?: Then) => showNotice({ words, then }), []);
+  const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Trouble stays until it is read. What went well goes away by itself.
+  const say = useCallback((words: string, then?: Then, brief = false) => {
+    clearTimeout(leaving.current);
+    showNotice({ words, then });
+    if (brief) leaving.current = setTimeout(() => showNotice(null), NOTICE_FOR);
+  }, []);
   const [refresh, setRefresh] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [typed] = useState(() => new Map<string, Record<string, unknown>>());
@@ -121,7 +129,7 @@ export function AskProvider({ home: first, keepCopies, children }: { home: HomeV
   const doing = useMemo<Does>(
     () => ({
       me: first.person.id,
-      open: (kind, id) => router.push(kind === "story" ? `/story/${id}` : kind === "app" ? `/app/${id}` : `/open/${id}`),
+      open: (_, id) => router.push(`/open/${id}`),
       talkTo: (person) => void appAction<{ id: string }>("thread_with", { person }).then((done) => (done.ok ? router.push(`/chat/${done.result.id}`) : say(done.message))),
       start: (card, idea) => openAsk({ card, words: idea }),
       keep: async (kind, file, seconds) => {

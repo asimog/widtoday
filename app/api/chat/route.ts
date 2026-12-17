@@ -3,8 +3,9 @@ import { z } from "zod/v4";
 import { failureFrom } from "@/agent/failures";
 import { ask } from "@/agent/run";
 import { answer, jsonBody } from "@/app/session";
-import { answerIn, saidBefore, sayIn, showThing } from "@/server/family";
+import { answerIn, moveToOwnChat, saidBefore, sayIn, showThing } from "@/server/family";
 import { keepRun } from "@/server/jobs/runs";
+import { openApp } from "@/server/programs";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { CALLS, REPLY_TOOLS, withoutCall, type Reply, type Shown } from "@/shared/chat";
 import { CARDS } from "@/shared/experiences";
@@ -41,14 +42,15 @@ export async function POST(request: Request) {
     if (!given.success) throw new NotValid("Write something first.");
     const { thread, text, things, call, again, how } = given.data;
 
-    const { about, said } = await saidBefore(session, { thread });
+    const { about, said, stage } = await saidBefore(session, { thread });
+    let written: string | null = null;
     if (!again) {
       const [first = null, ...rest] = things;
-      if (text.trim() || first) await sayIn(session, { thread, text, thing: first });
+      if (text.trim() || first) written = (await sayIn(session, { thread, text, thing: first })).id;
       for (const thing of rest) await sayIn(session, { thread, thing });
     }
     const wanted = withoutCall(text);
-    const answers = (wanted || how.story) && (about!.always || call || CALLS.test(text));
+    const answers = (wanted || how.story || (things.length > 0 && about!.always)) && (about!.always || call || CALLS.test(text));
 
     const encoder = new TextEncoder();
     let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -92,7 +94,24 @@ export async function POST(request: Request) {
       last = event;
     };
 
-    const show = async (thing: string | null, line: string | null, card: Reply | null) => {
+    /** What an app holds is the app's own, so changing a part of it still shows the app. */
+    const ownerOf = async (thing: string) => {
+      const here = about!.about;
+      if (here?.kind !== "app" || thing === here.id) return thing;
+      const { modules, stories } = await openApp(session, { id: here.id });
+      return [...modules, ...stories].some((each) => each.id === thing) ? here.id : thing;
+    };
+    const show = async (given: string | null, line: string | null, card: Reply | null) => {
+      const thing = given && (await ownerOf(given));
+      // A thing's chat always shows that thing. Anything else that was asked for there goes to a chat of its own.
+      if (thing && about!.about && thing !== about!.about.id) {
+        const own = await moveToOwnChat(session, { said: written, text: wanted, thing, line, reply: null });
+        const id = crypto.randomUUID();
+        emit({ type: "TOOL_CALL_START", toolCallId: id, toolCallName: REPLY_TOOLS.card });
+        emit({ type: "TOOL_CALL_END", toolCallId: id });
+        emit({ type: "TOOL_CALL_RESULT", messageId: crypto.randomUUID(), toolCallId: id, role: "tool", content: JSON.stringify({ id, line: null, shown: null, reply: { type: "moved", thread: own.id } satisfies Reply }) });
+        return;
+      }
       const kept = await answerIn(session, { thread, text: line, thing, reply: card });
       const shown: Shown | null = thing ? await showThing(session, { id: thing }) : null;
       const tool = shown?.kind === "screen" ? REPLY_TOOLS.screen : shown?.kind === "story" ? REPLY_TOOLS.story : shown?.kind === "app" ? REPLY_TOOLS.app : REPLY_TOOLS.card;
@@ -103,15 +122,17 @@ export async function POST(request: Request) {
       emit({ type: "TOOL_CALL_RESULT", messageId: kept.id, toolCallId: id, role: "tool", content: JSON.stringify({ id: kept.id, line, shown, reply: card }) });
     };
 
-    const focus = about!.about;
+    // What is on the screen now. A message is about that, until it clearly isn't.
+    const focus = stage;
     const together = about!.people.length > 1;
     const work = ask(
       session,
       {
-        request: wanted, makeNew: how.makeNew, card: how.card, style: how.style, newApp: how.newApp, story: how.story, moduleId: how.moduleId,
+        // A photo sent with the words is named beside them, so it is the one that is used.
+        request: things.length ? `${wanted}\n\nUse the photos sent with this, whose ids are: ${things.join(", ")}` : wanted, makeNew: how.makeNew, card: how.card, style: how.style, newApp: how.newApp, story: how.story, moduleId: how.moduleId,
         chat: together ? { thread } : undefined,
-        appId: focus?.kind === "app" && !how.alone ? focus.id : undefined,
-        focus: focus ? { ...focus, title: about!.title } : null, said, forEveryone: about!.kind === "home",
+        appId: focus?.kind === "app" && !how.alone && !how.makeNew ? focus.id : undefined,
+        focus: how.makeNew ? null : focus, said, forEveryone: about!.kind === "home",
       },
       { send, onTrace: keepRun },
     )
@@ -121,6 +142,8 @@ export async function POST(request: Request) {
         if (event.type === "saved") await show(event.module.id, null, null);
         else if (event.type === "story" || event.type === "app") await show(event.id, null, null);
         else if (event.type === "open") await show(event.moduleId, null, null);
+        // Something done in the records leaves a thing's own chat where it is.
+        else if (event.type === "did" && about!.about) await show(about!.about.id, event.message, null);
         else if (event.type === "did") await show(event.moduleId, event.message, event.moduleId ? null : { type: "shared", message: event.message });
         else if (["choose", "worried", "asked", "shared", "failed"].includes(event.type)) await show(null, null, event as Reply);
       })

@@ -56,8 +56,17 @@ export const storyState = z.object({
   feelings: z.record(key, z.number()),
   /** Choice ids in the order they were taken, as "part.choice". */
   path: z.array(z.string()),
+  /** The words of each choice as they were when it was taken, so changing the story later never changes what someone did. */
+  said: z.record(z.string(), z.string()).optional(),
 });
 export type StoryState = z.infer<typeof storyState>;
 
 export const THEMES = ["storybook", "cinematic", "dream", "retro", "console"] as const;
 export type Theme = (typeof THEMES)[number];
+
+/** Where a story begins, so its cover shows that and not just any place. Null until its first picture is there. */
+export type Cover = { place: string; time: string } | null;
+export function coverIn(scene: string | null | undefined): Cover {
+  const found = /\bScene\("([^"]+)", "([^"]+)"/.exec(scene ?? "");
+  return found ? { place: found[1]!, time: found[2]! } : null;
+}

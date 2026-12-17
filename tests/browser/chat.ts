@@ -82,7 +82,8 @@ try {
     await emma.goto(`${address}/chat`);
     await emma.waitForURL(/\/chat\/[0-9a-f-]{36}/);
     await emma.getByRole("link", { name: /Our household/ }).waitFor();
-    await emma.getByRole("heading", { name: "What would you like, Emma?" }).waitFor();
+    await emma.getByRole("textbox", { name: "Message" }).waitFor();
+    if (await emma.locator("[class*='shown'] :is(h1, h2, button)").count()) throw new Error("An empty chat isn't empty");
   });
   await step(emma, "02-make-a-list", async () => {
     let early = false;
@@ -97,12 +98,30 @@ try {
     await say(emma, "Add milk and eggs to it");
     await answered(emma);
     await until("Milk isn't on the list", async () => /milk/i.test(await emma.locator("article .wt-panel").last().innerText()));
-    return `${await emma.locator("article .wt-panel").count()} live`;
+    if ((await emma.locator("article .wt-panel").count()) !== 1) throw new Error("There is more than one screen");
+    if (await emma.getByText("Add milk and eggs to it").count()) throw new Error("What was said is shown");
   });
   await step(emma, "04-change-it", async () => {
     await say(emma, "Show how many are left, at the top");
     await answered(emma);
     await until("No count", async () => /\b2\b/.test(await emma.locator("article .wt-panel").last().innerText()));
+  });
+  await step(emma, "04b-undo-a-change", async () => {
+    await emma.getByRole("button", { name: "Undo" }).click();
+    await until("The change is still there", async () => !/left/i.test(await emma.locator("article .wt-panel").innerText()));
+  });
+  await step(emma, "04c-something-else", async () => {
+    await say(emma, "Why does a heavy ball fall as fast as a light one?");
+    await answered(emma);
+    await emma.locator(".wt-world").first().waitFor();
+    if (await emma.getByRole("textbox", { name: /add|item|need/i }).count()) throw new Error("The list is still on the screen");
+    await emma.waitForTimeout(2500);
+  });
+  await step(emma, "04d-bring-it-back", async () => {
+    await emma.getByRole("button", { name: "What you can do here" }).click();
+    await emma.getByRole("heading", { name: "Earlier in this chat" }).waitFor();
+    await emma.getByRole("button", { name: /grocer/i }).first().click();
+    await until("The list didn't come back", async () => /milk/i.test((await emma.locator("article .wt-panel").innerText().catch(() => "")) ?? ""));
   });
   await step(emma, "05-after-opening-again", async () => {
     await emma.reload();
@@ -167,15 +186,37 @@ try {
     await aarav.goto(`${address}/chat/new`);
     await say(aarav, "A short dream story about the moon");
     await answered(aarav);
-    await until("No story", async () => (await aarav.locator(".wt-dream, .wt-scene, a[href^='/story/']").count()) > 0);
+    await until("No story", async () => (await aarav.locator(".wt-told .wt-scene").count()) > 0);
+    const low = await aarav.getByRole("button", { name: "Next", exact: true }).boundingBox();
+    if (!low || low.y + low.height > 725) throw new Error("Next is under the box");
+  });
+  await step(aarav, "17b-a-slideshow-twice", async () => {
+    await aarav.goto(`${address}/chat/new`);
+    await say(aarav, "A slideshow story about a dragon who can't fly");
+    await answered(aarav);
+    for (const time of ["first", "second"]) {
+      await aarav.locator(".wt-told .wt-scene").waitFor();
+      await aarav.getByRole("button", { name: "Next", exact: true }).click();
+      if (/slideIndex/.test(aarav.url())) throw new Error(`The address changed the ${time} time`);
+      const here = aarav.url();
+      await aarav.getByRole("button", { name: "Home" }).last().click();
+      await aarav.waitForURL(`${address}/`);
+      await aarav.goto(here);
+    }
   });
   await step(aarav, "18-child-engine", async () => {
     await aarav.goto(`${address}/chat/new`);
     await say(aarav, "How does a car engine work?");
     await answered(aarav);
-    await aarav.locator(".wt-stage canvas").last().waitFor();
-    await aarav.getByText("Take it apart").waitFor();
+    await aarav.locator(".wt-world").first().waitFor();
     await aarav.waitForTimeout(2500);
+  });
+  await step(aarav, "18b-child-steers-it", async () => {
+    const slider = aarav.locator(".wt-field input[type=range]").first();
+    const before = await aarav.locator(".wt-world").first().screenshot();
+    await slider.fill(await slider.evaluate((each) => (each as HTMLInputElement).max));
+    await aarav.waitForTimeout(1200);
+    if (before.equals(await aarav.locator(".wt-world").first().screenshot())) throw new Error("Nothing moves");
   });
   await step(aarav, "19-child-andromeda", async () => {
     await say(aarav, "How far away is the Andromeda galaxy?");
@@ -186,21 +227,15 @@ try {
   await step(aarav, "20-child-model", async () => {
     await say(aarav, "How do bicycle gears work?");
     await answered(aarav);
-    await aarav.locator(".wt-stage canvas").last().waitFor();
-    await aarav.waitForTimeout(2500);
-    const live = await aarav.locator(".wt-stage canvas").count();
-    if (live < 2) throw new Error("It wasn't built in 3D");
-    // A view that drew nothing is one flat colour, which makes a very small picture.
-    const drawn = (await aarav.locator(".wt-stage").last().screenshot()).length;
-    if (drawn < 6000) throw new Error(`The model is blank (${drawn} bytes)`);
-    return `${live} live in 3D`;
+    await aarav.locator(".wt-world").first().waitFor();
+    if (await aarav.getByText(/million light-years/).count()) throw new Error("The galaxy is still there");
   });
   await step(aarav, "21-child-volcano-wide", async () => {
     await aarav.setViewportSize({ width: 1280, height: 900 });
     await aarav.goto(`${address}/chat/new`);
     await say(aarav, "What happens inside a volcano?");
     await answered(aarav);
-    await aarav.getByLabel("Pressure below").fill("90");
+    await aarav.locator(".wt-world").first().waitFor();
     await aarav.waitForTimeout(2500);
   });
   await step(emma, "22-app", async () => {
@@ -217,16 +252,20 @@ try {
     await answered(emma);
     await until("Tomatoes aren't there", async () => /tomato/i.test(await emma.locator("article").last().innerText()), 20_000);
   });
-  await step(emma, "24-full-page", async () => {
-    await emma.getByRole("link", { name: "Fill the page" }).first().click();
-    await emma.waitForURL(/\/made\//);
-    await emma.locator("article").first().waitFor();
+  await step(emma, "24-something-else-in-an-app", async () => {
+    const before = emma.url();
+    await say(emma, "How does a light bulb work?");
+    await answered(emma).catch(() => {});
+    await emma.waitForURL((url) => url.href !== before, { timeout: 30_000 });
+    await emma.locator(".wt-world, .wt-engine").first().waitFor();
+    await emma.goto(before);
+    await emma.getByRole("heading", { name: /garden/i }).first().waitFor();
   });
   await step(emma, "25-add-a-person", async () => {
     await emma.goto(`${address}/chat/new`);
     await say(emma, "A packing list for the beach");
     await answered(emma);
-    await emma.getByRole("button", { name: "Who is here, and more" }).click();
+    await emma.getByRole("button", { name: "What you can do here" }).click();
     await emma.getByRole("checkbox", { name: "Raj" }).check();
     await emma.getByRole("button", { name: "Add them" }).click();
     await emma.getByRole("button", { name: "@WidToday" }).waitFor();
@@ -245,7 +284,7 @@ try {
     await aarav.setViewportSize({ width: 390, height: 844 });
     await aarav.goto(`${address}/explore`);
     await aarav.getByRole("button", { name: /^Story with choices/ }).click();
-    await aarav.getByText("8-bit").waitFor();
+    if (await aarav.getByText("8-bit").count()) throw new Error("The look is asked for");
     await say(aarav, "A treasure hunt under the sea");
     await answered(aarav);
     await aarav.getByRole("group", { name: "What happens next?" }).waitFor({ timeout: 60_000 });
@@ -258,7 +297,8 @@ try {
   await step(emma, "29-home", async () => {
     await emma.goto(address);
     await emma.getByText("Building your home").waitFor({ state: "detached", timeout: 120_000 });
-    await emma.getByRole("button", { name: /^Open its chat/ }).first().click();
+    if (await emma.getByText(/Open its chat/).count()) throw new Error("It still says Open its chat");
+    await emma.locator("[data-opens] h2").first().click();
     await emma.waitForURL(/\/chat\//);
     await emma.locator("article").first().waitFor();
   });

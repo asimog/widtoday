@@ -18,6 +18,7 @@ export function ChatTop({ back }: { back?: boolean }) {
   const { path } = useNav();
   const { threads } = useChats();
   const selected = useThreadList((state) => state.selectedThreadId);
+  const { home } = useAsk();
   const [open, setOpen] = useState(false);
   const thread = path === undefined && selected ? threads.get(selected) : null;
   const inList = path?.startsWith("artifacts/");
@@ -36,31 +37,35 @@ export function ChatTop({ back }: { back?: boolean }) {
           {thread.people.slice(0, 4).map((each) => <Face key={each.id} name={each.name} />)}
         </button>
       )}
-      {thread && open && <AboutChat key={thread.id} thread={thread} onClose={() => setOpen(false)} />}
+      {thread && (
+        <AppSheet opened={open} onClose={() => setOpen(false)} label="About this chat">
+          <AboutChat key={thread.id} thread={thread} onDone={() => setOpen(false)} others={home.others} />
+        </AppSheet>
+      )}
     </header>
   );
 }
 
-function AboutChat({ thread, onClose }: { thread: Thread; onClose: () => void }) {
+/** Who is in a chat, its name, and bringing someone in. */
+export function AboutChat({ thread, onDone, others }: { thread: Thread; onDone: () => void; others: { id: string; name: string }[] }) {
   const router = useRouter();
   const { home, say } = useAsk();
   const load = useThreadList((state) => state.loadThreads);
   const [name, setName] = useState(thread.title);
   const [adding, setAdding] = useState<string[]>([]);
-  const missing = home.others.filter((each) => !thread.people.some((one) => one.id === each.id));
+  const missing = others.filter((each) => !thread.people.some((one) => one.id === each.id));
   const act = async (action: string, input: object, then?: () => void) => {
     const done = await appAction(action, input);
     if (!done.ok) return say(done.message);
     load();
-    onClose();
+    onDone();
     then?.();
   };
   return (
-    <AppSheet opened onClose={onClose} label="About this chat">
       <div className={styles.menu}>
-        <h2>{thread.title}</h2>
+        <h2>{thread.kind === "thing" ? "Who has opened it" : "This chat"}</h2>
         <ul className={styles.who}>{thread.people.map((each) => <li key={each.id}><Face name={each.name} /> {each.name}{each.id === home.person.id && " (you)"}</li>)}</ul>
-        <p>{thread.always ? "WidToday answers everything here." : "WidToday answers here when someone writes @WidToday."}</p>
+        {thread.kind !== "thing" && <p>{!thread.always ? "WidToday answers here when someone writes @WidToday." : "Only you can open this chat."}</p>}
         {thread.mayRename && (
           <form onSubmit={(event) => (event.preventDefault(), void act("rename_thread", { id: thread.id, title: name }))}>
             <label>Its name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
@@ -81,6 +86,5 @@ function AboutChat({ thread, onClose }: { thread: Thread; onClose: () => void })
         )}
         {thread.mayClose && <button type="button" className="wt-button" data-style="quiet" onClick={() => void act("close_thread", { id: thread.id }, () => router.push("/chat"))}>{thread.people.length > 1 && thread.kind === "group" ? "Leave this chat" : "Take it off my list"}</button>}
       </div>
-    </AppSheet>
   );
 }

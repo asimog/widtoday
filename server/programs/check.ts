@@ -1,5 +1,5 @@
 import { ACTION_STEPS, createParser, parseExpression, split, tokenize, type ASTNode } from "@openuidev/lang-core";
-import type { LibraryId } from "@/shared/experiences";
+import { isScreen, type LibraryId } from "@/shared/experiences";
 import type { Tool } from "@/shared/tools";
 import { specs, versionOf } from "./libraries";
 
@@ -196,7 +196,7 @@ const ALIKE: Record<string, string> = {
   sit: "crouch", sitting: "crouch", kneel: "crouch", run: "walk", running: "walk", point: "reach", hold: "reach", hug: "reach", jump: "cheer", dance: "cheer", celebrate: "cheer", look: "stand", sleep: "crouch",
   grandparent: "elder", old: "elder", baby: "child", kid: "child", teenager: "teen", noon: "day", afternoon: "day", midnight: "night", dusk: "evening", sunset: "evening", dawn: "morning", sunrise: "morning",
   house: "living room", home: "living room", attic: "bedroom", hallway: "living room", hall: "living room", bathroom: "bedroom", office: "library", school: "classroom", town: "street", city: "street", village: "street",
-  jungle: "forest", woods: "forest", meadow: "park", field: "farm", lake: "river", ocean: "sea", island: "beach", planet: "space", moon: "space", sky: "sky", shed: "farm", station: "train", tunnel: "cave", big: "large", tiny: "small", floor: "ground", center: "middle", centre: "middle",
+  jungle: "forest", woods: "forest", meadow: "park", field: "farm", lake: "river", ocean: "sea", island: "beach", planet: "space", moon: "space", sky: "sky", shed: "farm", station: "train", tunnel: "cave", big: "large", tiny: "small", floor: "ground", steel: "metal", iron: "metal", hair: "wool", cloth: "wool", cotton: "wool", leather: "rubber", rock: "stone", concrete: "stone", cardboard: "paper", cork: "wood", cushion: "foam", hay: "grass", marble: "stone", gold: "metal", aluminum: "aluminium", steam: "water", milk: "water", blood: "water", tea: "water", lava: "stone", magma: "stone", fabric: "wool", curtain: "wool", center: "middle", centre: "middle",
 };
 const QUIET: Record<string, string> = { feeling: "calm", pose: "stand", faces: "us", size: "medium", where: "ground", time: "day", spot: "middle", arrives: "fade" };
 
@@ -354,8 +354,8 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
   };
 
   // Every experience has pages to turn or something to try. Only a module could be nothing but words.
-  let hasSomethingToUse = id !== "module";
-  const WORDS_ONLY = new Set(["Text", "Callout", "Section", "Row", "Tabs", "Tab", ROOT]);
+  let hasSomethingToUse = !isScreen(id);
+  const WORDS_ONLY = new Set(["Text", "Callout", "Section", "Row", "Tabs", "Tab", "Stack", "Divider", "Badge", "BigText", ROOT]);
   for (const { name, node } of statements) {
     checkFields(node, name, new Map());
     if (name.startsWith("$")) hasSomethingToUse = true;
