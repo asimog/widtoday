@@ -312,7 +312,9 @@ Give the parser the root name as well: `createParser(spec.schema, spec.root)`.
 
 If it fails: the everyday screen path sends it once to Autofix, with the same library, through `server/platform/repair`. It returns the whole program, not a patch, so join a change first and compare every untouched line afterwards. The AI is then asked once more with the reasons. If it still fails, the last working version stays and the person is told.
 
-Autofix is not wired into experiences, stories or the private planner yet. Those keep their one rewrite, and the planner has no rewrite at all. The owner has approved adding it to all three; that work is not done.
+Autofix is now wired into all three. An experience or a story scene is checked after its stream ends; if the language is broken, the joined program goes to Autofix once, is checked again, and only then is the AI asked to write once more. A playable story's plan is a tool call, not OpenUI Lang, so it keeps its three attempts.
+
+The private planner has no second AI rewrite. After its stream ends, its program is checked against the planner's own spec; if the language is broken, it is mended once and the mended program follows a marker. The planner throws away everything it streamed before the marker, so the screen never shows both. Only the program goes to the repair service: never the person's words, and neither is logged or saved.
 
 ## Changing a screen
 

@@ -110,7 +110,7 @@ There is one household agent. It has one identity, saved memory, and no process 
 5. Call the model with the right components, recipe and tools.
 6. If the model asks for a tool, check permission, run it, return the result, and call again. Stop after a set number of steps.
 7. Send lines to the browser as they arrive.
-8. Check the program. On the everyday screen path, Autofix mends mistakes in the language once. If it still doesn't pass, ask the AI once more with the reasons. Then save it as a version. An experience gets its one rewrite without Autofix; the planner gets no rewrite yet.
+8. Check the program. Autofix mends mistakes in the language once. If it still doesn't pass, ask the AI once more with the reasons. Then save it as a version. An experience or a story scene does the same. The planner mends once and has no second AI rewrite. If repair isn't set up, fails or is stopped, the answer already streamed stays; nothing goes blank.
 
 Each request starts from the saved screen and records, not from a replayed conversation.
 
@@ -153,7 +153,7 @@ Each request starts from the saved screen and records, not from a replayed conve
 - Members are never charged.
 - Thesys's free models allow about 100 calls a day and may use requests for training, so they are only for trying things out, never for a real family's data.
 
-Repair uses Thesys Autofix. Its price is a setting, `REPAIR_PRICE`, and costs nothing if the program was already fine. Repair is wired into the everyday screen path only; experiences, stories and the private planner do not use it yet.
+Repair uses Thesys Autofix. Its price is a setting, `REPAIR_PRICE`, and costs nothing if the program was already fine. It is wired into the everyday screen path, experiences, story scenes and the private planner. Only the program is sent, never the person's request. The price is held back before the request and included in what is settled.
 
 Prices are settings. Before each request the most it could cost is held back, then replaced by the real cost. With no price or no spending limit set, the AI doesn't run. `AI_TEST_SPEND_LIMIT` covers every test on one computer, and its total is kept in `.data/ai-test-spend.json`.
 

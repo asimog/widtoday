@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { generateSystemPrompt, type LibrarySpec } from "@openuidev/lang-core";
+import { createParser, generateSystemPrompt, type LibrarySpec } from "@openuidev/lang-core";
 import { streamText } from "ai";
 import planSpec from "@/components/generated/plan.spec.json";
 import { failureFrom } from "@/agent/failures";
@@ -11,8 +11,10 @@ import { personOf, type Session } from "@/server/people";
 import { database } from "@/server/platform/database";
 import { NotValid, SignedOut } from "@/server/permissions/refusals";
 import { chooseModel } from "@/server/platform/models";
+import { repairProgram } from "@/server/platform/repair";
 import { seePlan } from "@/server/records/planning";
-import { THING_SORTS, type PlanView, type ThingSort } from "@/shared/planning";
+import type { Spec } from "@/server/programs/libraries";
+import { PLAN_MENDED, THING_SORTS, type PlanView, type ThingSort } from "@/shared/planning";
 
 const PREAMBLE = `You help two people put their family's plans in order. They say something in their own words, and you turn it into dotted lines they can keep or push away. You decide nothing, and you record nothing.`;
 const RULES = [
@@ -37,6 +39,17 @@ root = PlanHome([PaperReach()])`,
 ];
 let system: string | null = null;
 const instructions = () => (system ??= `${generateSystemPrompt({ library: planSpec as unknown as LibrarySpec, promptOptions: { preamble: PREAMBLE, additionalRules: RULES } })}\n\n## Examples\n\n${EXAMPLES.join("\n\n")}`);
+
+const spec = planSpec as unknown as Spec;
+const parser = createParser(spec.schema, "PlanHome");
+/** The program as far as it was written, without the words around it. */
+const programOf = (text: string) => text.slice(Math.max(0, text.search(/^root\s*=/m))).replace(/```[\s\S]*$/, "").trim();
+/** Whether the planner couldn't read what arrived. */
+function broken(source: string) {
+  if (!source) return true;
+  const parsed = parser.parse(source);
+  return !parsed.root || parsed.meta.errors.length > 0 || parsed.meta.incomplete || parsed.meta.unresolved.length > 0 || parsed.meta.orphaned.length > 0;
+}
 
 /** Only names, so the AI can tell who and what is meant. Never an amount, a place or what was decided. */
 function listed(view: PlanView) {
@@ -64,20 +77,40 @@ export async function understandPlan(session: Session, { words, about }: { words
   const model = chooseModel("fast");
   const prompt = `${listed(view)}\n\n${about ? `They are looking at: ${about}\n` : ""}They say: ${JSON.stringify(said)}`;
   const letters = new TextEncoder();
+  const signal = AbortSignal.any([stop, AbortSignal.timeout(limits().aiRequestSeconds * 1000)]);
   return new ReadableStream({
     async start(controller) {
       try {
-        await spending({ householdId: person.household.id, jobId, model, prompt: instructions() + prompt, calls: 1 }, async (spend) => {
+        await spending({ householdId: person.household.id, jobId, model, prompt: instructions() + prompt, calls: 1, repairs: 1 }, async (spend, didRepair) => {
           const result = streamText({
             onError: () => {}, model: model.model, instructions: instructions(), prompt, temperature: 0, reasoning: model.reasoning ?? "none", maxOutputTokens: limits().aiAnswerTokens, maxRetries: 2,
-            abortSignal: AbortSignal.any([stop, AbortSignal.timeout(limits().aiRequestSeconds * 1000)]),
+            abortSignal: signal,
           });
+          let written = "";
           for await (const part of result.stream) {
-            if (part.type === "text-delta") controller.enqueue(letters.encode(part.text));
-            else if (part.type === "error") throw part.error;
+            if (part.type === "text-delta") {
+              written += part.text;
+              controller.enqueue(letters.encode(part.text));
+            } else if (part.type === "error") throw part.error;
             else if (part.type === "abort") throw new DOMException("Stopped", "AbortError");
           }
           spend(await result.usage);
+
+          // Only the program goes to the repair service. If it can be mended, the mended program
+          // follows the marker and the planner replaces everything it streamed before it.
+          const source = programOf(written);
+          if (broken(source)) {
+            try {
+              const fixed = await repairProgram(spec, source, signal);
+              if (fixed?.content) {
+                didRepair();
+                controller.enqueue(letters.encode(`\n\n${PLAN_MENDED}\n\n${fixed.content}\n`));
+              }
+            } catch (error) {
+              if (signal.aborted) throw error;
+              // Not set up, failing or stopped: what was written stays, and nothing goes blank.
+            }
+          }
         });
         controller.close();
       } catch (error) {

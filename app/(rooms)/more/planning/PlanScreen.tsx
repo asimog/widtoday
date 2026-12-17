@@ -8,11 +8,21 @@ import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
 import { PlanContext, VIEWS, type Heard, type Looking, type PlanValue, type ViewName } from "@/components/plan/context";
 import { library } from "@/components/plan/library";
-import { PLAN_LABEL, type Decision, type PlanLook, type PlanView, type Situation, type Stage } from "@/shared/planning";
+import { PLAN_LABEL, PLAN_MENDED, type Decision, type PlanLook, type PlanView, type Situation, type Stage } from "@/shared/planning";
 import "./plan.css";
 
 const showing = (name: ViewName) => `root = PlanHome([${name}()])`;
 type Settled = { id: string; was?: Decision; said?: string };
+/** The program as far as it has been written. A mended one replaces everything before the marker. */
+const planProgram = (text: string) => {
+  // A mended program replaces everything before it. A marker that has only half arrived is not
+  // part of the program either.
+  const marker = text.lastIndexOf(PLAN_MENDED);
+  const starting = text.lastIndexOf("<!--widtoday-m");
+  const start = marker >= 0 ? marker + PLAN_MENDED.length : starting;
+  const part = start >= 0 ? text.slice(start) : text;
+  return part.slice(Math.max(0, part.search(/^root\s*=/m))).replace(/```[\s\S]*$/, "");
+};
 
 /**
  * The private planner: one living picture and one box. Nothing has to be finished, and everything is
@@ -93,11 +103,12 @@ export function PlanScreen({ first }: { first: PlanView }) {
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       for (let part = await reader.read(); !part.done; part = await reader.read()) {
         whole += part.value;
-        // Whatever is shown stays until there is a whole line to show instead.
-        const source = whole.slice(Math.max(0, whole.search(/^root\s*=/m)));
-        if (/^root\s*=.*\n/.test(source)) setProgram(source.replace(/```[\s\S]*$/, ""));
+        // Whatever is shown stays until there is a whole line to show instead. A mended program has
+        // a marker before it, so it replaces the broken one instead of being joined to it.
+        const source = planProgram(whole);
+        if (/^root\s*=.*\n/.test(source)) setProgram(source);
       }
-      const source = whole.slice(Math.max(0, whole.search(/^root\s*=/m))).replace(/```[\s\S]*$/, "");
+      const source = planProgram(whole);
       if (!/^root\s*=/.test(source)) throw new Error();
       setProgram(source);
     } catch (error) {

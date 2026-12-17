@@ -74,6 +74,8 @@ export function levelInWords(level: PlanLevel, by?: string | null, on?: string |
   return `Reviewed by ${by || "someone"}${on ? `, ${on}` : ""} — recorded by the member`;
 }
 export const PLAN_LABEL = "Planning information — not a will, and not legal advice.";
+/** Between what was streamed and a mended program. The planner throws away everything before it. */
+export const PLAN_MENDED = "\n\n<!--widtoday-mended-->\n\n";
 
 export type Kept = Decision & {
   id: string;

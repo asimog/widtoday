@@ -66,7 +66,7 @@ It follows what is written down. It isn't a prediction, and it never acts out a 
 
 ## What is not built or not proven
 
-- **A real AI has not been tried.** The planner was pressed through with a made-up AI answer. The repair service is not wired into it yet, so a broken answer is shown as far as it can be and no rewrite is asked for
+- **A real AI has not been tried.** The planner was pressed through with a made-up AI answer. Repair is now wired in: after the stream ends, the program is checked against the planner's own spec, and a broken one is mended once. Only the program goes to the repair service, never the person's words. The tests use a stand-in for the service
 - **Dragging has not been retested** since the drop-finding code in `components/plan/picture.tsx` changed. The last browser check was before that change
 - **The printed page has not been printed**, and the page has not been looked at on desktop or as the OwnerDelegate in this build
 - **What the two write about their plans in an ordinary chat is still saved as plain text.** That path is the normal chat, not the planner page. It needs a decision before it changes
