@@ -55,6 +55,13 @@ describe("settings", () => {
     expect(() => parseEnv({ MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "k" })).toThrow(/MODEL_BASE_URL/);
   });
 
+  it("gives each job its own reasoning level, falling back to the one for all", () => {
+    const given = { MODEL_STRONG: "big", MODEL_API_KEY: "k", MODEL_REASONING: "low", MODEL_REASONING_SCREEN: "high" };
+    expect(parseEnv(given).models?.reasoning).toMatchObject({ screen: "high", change: "low", sort: "low", planner: "low" });
+    expect(parseEnv({ MODEL_STRONG: "big", MODEL_API_KEY: "k" }).models?.reasoning.screen).toBeUndefined();
+    expect(() => parseEnv({ ...given, MODEL_REASONING_DO: "lots" })).toThrow(/MODEL_REASONING_DO/);
+  });
+
   it("names a wrong setting without showing its value", () => {
     const read = () => parseEnv({ MODEL_BASE_URL: "secret-pasted-in-the-wrong-place" });
     expect(read).toThrow(/MODEL_BASE_URL/);

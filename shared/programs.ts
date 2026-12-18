@@ -47,7 +47,8 @@ export type HomeView = {
   started: boolean;
   alone: boolean;
   /** One thing to try asking for, a new one each day. */
-  tryAsking: string | null;
+  /** Up to three things to try asking for today. */
+  tryAsking: string[];
   /** A module this person hasn't used for a long while. */
   unused: { id: string; title: string } | null;
   /** This person's own things that someone would like in the Family Storybook. */

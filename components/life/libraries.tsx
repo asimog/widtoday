@@ -2,13 +2,20 @@
 
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { DrawnPicture } from "@/components/art/picture";
-import type { PlaceName } from "@/components/art/doodle/places";
+import { EmojiArt } from "@/components/art/emoji";
 import { allParts, basicGroups } from "@/components/basic/components";
 import { arranging } from "@/components/basic/layout";
 import { keyed, shown } from "@/components/kit";
 import { screenExtras } from "@/components/library";
 import { LIVES, partsOf, type Life, type LifeId } from "@/shared/life";
+
+/** What each side of family life shows at its top, so it is known at a glance. */
+const LOOK: Record<LifeId, string[]> = {
+  house: ["🏠", "🔑", "🔧"], rota: ["🧹", "🤝", "📅"], money: ["💰", "🧾", "🐷"], shelf: ["💎", "🗝️", "📜"],
+  longstory: ["📖", "🕰️", "✍️"], recipes: ["🍲", "👩‍🍳", "🌶️"], year: ["🎉", "🪔", "🎂"], digital: ["💻", "🔐", "📱"],
+  letters: ["✉️", "💌", "🖋️"], familytree: ["🌳", "👪", "🧬"], school: ["🎒", "🚌", "📚"], pet: ["🐶", "🦴", "🐾"],
+  council: ["🗳️", "💬", "🤝"], skills: ["🧑‍🏫", "🔨", "🎸"], borrow: ["📦", "🔁", "🤲"], gifts: ["🎁", "🎀", "🤫"],
+};
 
 /** Builds one side of family life: its own root, picture and colour, the core, its capabilities, and what its saved screens were made with. */
 function build(id: LifeId, currency?: string) {
@@ -26,7 +33,7 @@ function build(id: LifeId, currency?: string) {
     component: ({ props, renderNode }) => (
       <section className="wt-panel wt-life" data-life={id} style={{ "--life": life.colour } as React.CSSProperties}>
         <header>
-          <DrawnPicture picture={{ style: "storybook", place: life.picture.place as PlaceName, time: life.picture.time, people: [], layer: "both" }} width={700} />
+          <EmojiArt emoji={LOOK[id]} colour={life.colour} className="wt-banner" />
           <h2>{shown(props.title)}</h2>
         </header>
         {keyed(props.children, renderNode)}

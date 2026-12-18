@@ -6,7 +6,7 @@ import { runTool } from "@/agent/tools";
 import { limits } from "@/config/limits";
 import type { Session } from "@/server/people";
 import { AskFirst, NotFound, NotValid } from "@/server/permissions/refusals";
-import type { ChosenModel } from "@/server/platform/models";
+import { type ChosenModel, reasoningFor } from "@/server/platform/models";
 import { screensShowing } from "@/server/programs";
 import { blockedIn } from "@/server/safety";
 import type { UndoCall } from "@/shared/programs";
@@ -110,7 +110,7 @@ export async function operate({ session, jobId, request, said, all, tools, model
       stopWhen: isStepCount(limits().aiToolSteps),
       maxOutputTokens: 2000,
       temperature: 0,
-      reasoning: model.reasoning,
+      reasoning: reasoningFor("do"),
       maxRetries: 2,
       abortSignal,
     }),

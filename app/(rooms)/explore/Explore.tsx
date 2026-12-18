@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { DrawnPicture } from "@/components/art/picture";
 import { lookFrom } from "@/components/art/doodle/people";
 import type { Style } from "@/components/art/doodle/draw";
-import type { PlaceName } from "@/components/art/doodle/places";
 import type { LibraryId } from "@/shared/experiences";
 import type { Role } from "@/shared/programs";
 import { offersFor } from "@/shared/suggestions";
@@ -17,7 +16,8 @@ import { AppSheet } from "@/app/shell/AppSheet";
 import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
 import { CATEGORIES } from "@/app/shell/chat/connect";
-import { CARD_PICTURES, coverOf } from "@/components/art/covers";
+import { coverOf } from "@/components/art/covers";
+import { EmojiArt } from "@/components/art/emoji";
 import styles from "@/app/shell/shell.module.css";
 
 type Character = { id: string; name: string; drawn?: Look; version: number };
@@ -40,8 +40,8 @@ export function Explore({ stories, made, characters, collection }: Props) {
       <h1>{HEADINGS[home.person.role]}</h1>
       <div className={styles.cards}>
         {mine.map((card) => (
-          <button key={card.name} type="button" onClick={() => openAsk("card" in card ? { card: card.card } : { words: card.words })}>
-            <DrawnPicture picture={"card" in card ? CARD_PICTURES[card.card] : { style: "storybook", place: card.picture.place as PlaceName, time: card.picture.time, people: [], layer: "both" }} width={500} />
+          <button key={card.name} type="button" onClick={() => openAsk({ card: card.card })}>
+            <EmojiArt emoji={card.emoji} colour={card.colour} />
             <strong>{card.name}</strong>
             <span>{card.about}</span>
           </button>

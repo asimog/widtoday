@@ -36,7 +36,7 @@ function modelOf(texts: string[]): ChosenModel {
       };
     },
   });
-  return { id: "fake", model: fake, price: { input: 1, cached: 1, output: 1 }, reasoning: "none" };
+  return { id: "fake", model: fake, price: { input: 1, cached: 1, output: 1 } };
 }
 
 const broken = 'root = Panel("A", [x])\nx = FancyBox("hi")';

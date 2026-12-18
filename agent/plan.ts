@@ -10,7 +10,7 @@ import { startPrivateJob } from "@/server/jobs";
 import { personOf, type Session } from "@/server/people";
 import { database } from "@/server/platform/database";
 import { NotValid, SignedOut } from "@/server/permissions/refusals";
-import { chooseModel } from "@/server/platform/models";
+import { chooseModel, reasoningFor } from "@/server/platform/models";
 import { repairProgram } from "@/server/platform/repair";
 import { seePlan } from "@/server/records/planning";
 import type { Spec } from "@/server/programs/libraries";
@@ -84,7 +84,7 @@ export async function understandPlan(session: Session, { words, about }: { words
       try {
         await spending({ householdId: person.household.id, jobId, model, prompt: instructions() + prompt, calls: 1, repairs: 1 }, async (spend, didRepair) => {
           const result = streamText({
-            onError: () => {}, model: model.model, instructions: instructions(), prompt, temperature: 0, reasoning: model.reasoning ?? "none", maxOutputTokens: limits().aiAnswerTokens, maxRetries: 2,
+            onError: () => {}, model: model.model, instructions: instructions(), prompt, temperature: 0, reasoning: reasoningFor("planner"), maxOutputTokens: limits().aiAnswerTokens, maxRetries: 2,
             abortSignal: signal,
           });
           let written = "";

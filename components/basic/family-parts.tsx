@@ -3,7 +3,9 @@
 import { lazy, Suspense, useContext, useRef, useState } from "react";
 import { defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { CARD_PICTURES, coverFor } from "@/components/art/covers";
+import { coverFor } from "@/components/art/covers";
+import { EmojiArt } from "@/components/art/emoji";
+import { lookOf } from "@/shared/suggestions";
 import { DrawnPicture } from "@/components/art/picture";
 import { Doing } from "@/components/doing";
 import { listOf, shown, useUnchecked } from "@/components/kit";
@@ -58,7 +60,7 @@ export const StartCard = defineComponent({
     if (!card) return null;
     return (
       <button type="button" className="wt-start" disabled={unchecked} onClick={() => !unchecked && start(card.id, shown(props.idea))}>
-        <DrawnPicture picture={CARD_PICTURES[card.id as CardId]} width={360} />
+        <EmojiArt emoji={lookOf(card.id as CardId).emoji} colour={lookOf(card.id as CardId).colour} />
         <span><strong>{shown(props.label) || card.name}</strong>{card.about}</span>
       </button>
     );

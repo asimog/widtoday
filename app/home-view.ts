@@ -4,7 +4,7 @@ import { householdPeople, personOf, type Session } from "@/server/people";
 import { storybookToAnswer } from "@/server/family";
 import { homeIsReady, toTidy } from "@/server/programs/starts";
 import { todayIn } from "@/shared/days";
-import { ideaFor } from "@/shared/suggestions";
+import { ideasFor } from "@/shared/suggestions";
 import { database } from "@/server/platform/database";
 import { newDevices } from "@/server/people/manage";
 import { myAsks, waitingForYes } from "@/server/permissions/approvals";
@@ -44,7 +44,7 @@ export async function homeView(session: Session): Promise<HomeView> {
   return {
     started: await homeIsReady(session, {}),
     alone: person.role === "owner" && here.length === 1,
-    tryAsking: on.has("modules") ? ideaFor({ role: person.role, features: on, day: todayIn(person.household.timeZone), person: person.id, memories: memories.map((each) => each.name) }) : null,
+    tryAsking: on.has("modules") ? ideasFor({ role: person.role, features: on, day: todayIn(person.household.timeZone), person: person.id, memories: memories.map((each) => each.name) }) : [],
     unused: await toTidy(session, {}),
     forStorybook: await storybookToAnswer(session, {}),
     ...(await myHome(session, {})),

@@ -10,7 +10,7 @@ import { personOf, type Person, type Session } from "@/server/people";
 import { database } from "@/server/platform/database";
 import { hasAccess } from "@/server/permissions/guard";
 import { NotFound, NotValid, SignedOut } from "@/server/permissions/refusals";
-import { chooseModel, type ChosenModel } from "@/server/platform/models";
+import { chooseModel, type ChosenModel, reasoningFor } from "@/server/platform/models";
 import { programStrings, statementsOf, titleOf, type CheckedProgram } from "@/server/programs/check";
 import { wrongLength } from "@/server/programs/lengths";
 import type { Share } from "@/server/permissions/sharing";
@@ -136,7 +136,7 @@ async function planStory({ person, jobId, request, family, safety, model, signal
         model: model.model, instructions: system,
         prompt: wrong.length ? `${prompt}\n\nYour last plan couldn't be used:\n${wrong.join("\n")}\n\nPlan it again with these put right.` : prompt,
         tools: { plan: tool({ description: "Give the whole plan of the story.", inputSchema: planShape }) },
-        toolChoice: "required", maxOutputTokens: limits().aiAnswerTokens, temperature: 0.7, reasoning: model.reasoning ?? "none", maxRetries: 2, abortSignal: signal,
+        toolChoice: "required", maxOutputTokens: limits().aiAnswerTokens, temperature: 0.7, reasoning: reasoningFor("story"), maxRetries: 2, abortSignal: signal,
       });
       spend(usage);
       const given = planShape.safeParse(toolCalls[0]?.input);

@@ -1,16 +1,19 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel, LanguageModelUsage } from "ai";
-import { env, PUBLIC_MODEL_OWNER } from "@/config/env";
+import { env, PUBLIC_MODEL_OWNER, type Effort } from "@/config/env";
 
 export type Price = { input: number; cached: number; output: number };
 export type ChosenModel = {
   id: string;
   model: LanguageModel;
   price: Price;
-  reasoning?: "none" | "minimal" | "low" | "medium" | "high";
-  /** For a quick sort. Some models refuse "none", so it is a setting. */
-  quickReasoning?: "none" | "minimal" | "low" | "medium" | "high";
 };
+
+/** The jobs the AI does. Each can think a different amount: see MODEL_REASONING_* in .env.example. */
+export type Job = "sort" | "screen" | "change" | "do" | "experience" | "story" | "planner";
+
+/** How much the model thinks for one job. Undefined leaves it to the provider. */
+export const reasoningFor = (job: Job): Effort | undefined => env().models?.reasoning[job];
 
 export class ModelsOff extends Error {}
 
@@ -56,7 +59,7 @@ export function chooseModel(kind: "strong" | "fast"): ChosenModel {
     includeUsage: true,
     fetch: publicOnly,
   });
-  return { id, price, model: provider.chatModel(id), reasoning: models.reasoning, quickReasoning: models.quickReasoning };
+  return { id, price, model: provider.chatModel(id) };
 }
 
 const MILLION = 1_000_000;

@@ -38,6 +38,11 @@ const price = z
 
 const httpAddress = z.url({ protocol: /^https?$/ });
 
+/** How much a model thinks before it answers. */
+export const EFFORTS = ["none", "minimal", "low", "medium", "high"] as const;
+export type Effort = (typeof EFFORTS)[number];
+const effort = z.enum(EFFORTS);
+
 /**
  * The AI runs only on Nebius Token Factory's public endpoint, with models from its public catalogue.
  * Never a dedicated endpoint: no other address is accepted, and `server/platform/models` refuses any
@@ -65,10 +70,22 @@ const schema = z.object({
   MODEL_FAST: z.string().optional(),
   MODEL_STRONG_PRICE: price.optional(),
   MODEL_FAST_PRICE: price.optional(),
-  /** How much the model thinks first. Left out, the provider decides. */
-  MODEL_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).optional(),
-  /** For quick sorts, such as what a request means. Some models refuse "none"; then set the lowest they accept. */
-  MODEL_QUICK_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).optional(),
+  /** How much the model thinks first, for every job without its own level below. Left out, the provider decides. */
+  MODEL_REASONING: effort.optional(),
+  /** Sorting what a request means, and reading a description of the family. */
+  MODEL_REASONING_SORT: effort.optional(),
+  /** Making a new screen. */
+  MODEL_REASONING_SCREEN: effort.optional(),
+  /** Changing a screen someone already has. */
+  MODEL_REASONING_CHANGE: effort.optional(),
+  /** Doing something in the records, such as adding bread to the shopping list. */
+  MODEL_REASONING_DO: effort.optional(),
+  /** Writing a story, discovery, make or treasure screen. */
+  MODEL_REASONING_EXPERIENCE: effort.optional(),
+  /** Planning a story with choices. */
+  MODEL_REASONING_STORY: effort.optional(),
+  /** The private Will Planner. */
+  MODEL_REASONING_PLANNER: effort.optional(),
   REPAIR_BASE_URL: httpAddress.optional(),
   REPAIR_API_KEY: z.string().optional(),
   /** US dollars for one repair. */
@@ -147,8 +164,16 @@ export function parseEnv(source: Source) {
             fast: s.MODEL_FAST
               ? { id: s.MODEL_FAST, price: s.MODEL_FAST_PRICE }
               : { id: s.MODEL_STRONG, price: s.MODEL_STRONG_PRICE },
-            reasoning: s.MODEL_REASONING,
-            quickReasoning: s.MODEL_QUICK_REASONING ?? s.MODEL_REASONING ?? "none",
+            // Each job's own level, or the default for all of them, or the provider's own choice.
+            reasoning: {
+              sort: s.MODEL_REASONING_SORT ?? s.MODEL_REASONING,
+              screen: s.MODEL_REASONING_SCREEN ?? s.MODEL_REASONING,
+              change: s.MODEL_REASONING_CHANGE ?? s.MODEL_REASONING,
+              do: s.MODEL_REASONING_DO ?? s.MODEL_REASONING,
+              experience: s.MODEL_REASONING_EXPERIENCE ?? s.MODEL_REASONING,
+              story: s.MODEL_REASONING_STORY ?? s.MODEL_REASONING,
+              planner: s.MODEL_REASONING_PLANNER ?? s.MODEL_REASONING,
+            },
           }
         : null,
     repair:

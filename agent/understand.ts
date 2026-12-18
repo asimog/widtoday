@@ -2,7 +2,7 @@ import { generateText, tool, type LanguageModelUsage } from "ai";
 import { z } from "zod/v4";
 import type { gather } from "@/agent/context";
 import { patiently } from "@/agent/patience";
-import type { ChosenModel } from "@/server/platform/models";
+import { type ChosenModel, reasoningFor } from "@/server/platform/models";
 import { CARDS, cardOf, cards } from "@/shared/experiences";
 import { LIFE_IDS, LIVES } from "@/shared/life";
 
@@ -88,7 +88,7 @@ export async function understand(
     maxOutputTokens: 1500,
     temperature: 0,
     // A quick sort, not a puzzle. Left to think, the model can use up its whole answer without giving one.
-    reasoning: model.quickReasoning ?? "none",
+    reasoning: reasoningFor("sort"),
     maxRetries: 2,
     abortSignal,
   }));

@@ -5,7 +5,7 @@ import { patiently } from "@/agent/patience";
 import { promptVersion } from "@/agent/prompt";
 import { limits } from "@/config/limits";
 import { reserve } from "@/server/jobs";
-import { costOf, mostItCanCost, type ChosenModel } from "@/server/platform/models";
+import { type ChosenModel, costOf, mostItCanCost, reasoningFor } from "@/server/platform/models";
 import { repairPrice, repairProgram } from "@/server/platform/repair";
 import { specs } from "@/server/programs/libraries";
 import { checkProgram, mendWords, type CheckedProgram, type CheckWith, type Problem } from "@/server/programs/check";
@@ -77,7 +77,7 @@ export async function writeExperience({ householdId, jobId, model, library, syst
       const { text, usage, ended } = await patiently(signal, async (signal, heard) => {
         const result = streamText({
           onError: () => {},
-          model: model.model, instructions: system, messages, maxOutputTokens: limits().aiAnswerTokens, reasoning: model.reasoning ?? "none",
+          model: model.model, instructions: system, messages, maxOutputTokens: limits().aiAnswerTokens, reasoning: reasoningFor("experience"),
           temperature: library === "discover" || library === "module" ? 0.2 : library === "treasure" ? 0.4 : 0.8, maxRetries: 2, abortSignal: signal,
         });
         let text = "";

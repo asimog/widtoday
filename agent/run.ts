@@ -32,7 +32,7 @@ import { discard } from "@/server/permissions/guard";
 import { giveBackYes } from "@/server/permissions/approvals";
 import { AskFirst, NotFound, NotValid } from "@/server/permissions/refusals";
 import { sharingOf, type Share } from "@/server/permissions/sharing";
-import { chooseModel, costOf, mostItCanCost, type ChosenModel } from "@/server/platform/models";
+import { chooseModel, type ChosenModel, costOf, mostItCanCost, reasoningFor } from "@/server/platform/models";
 import { repairPrice, repairProgram } from "@/server/platform/repair";
 import { addToApp, makeApp, openApp, openModule, saveModuleChange, saveNewModule, shareThing } from "@/server/programs";
 import { checkProgram, componentsIn, type CheckedProgram, type CheckWith, type Problem } from "@/server/programs/check";
@@ -436,7 +436,7 @@ async function work(
         tools,
         stopWhen: isStepCount(aiToolSteps),
         maxOutputTokens: aiAnswerTokens,
-        reasoning: chosen.reasoning,
+        reasoning: reasoningFor(before ? "change" : "screen"),
         temperature: 0.2,
         maxRetries: 2,
         abortSignal: signal,
@@ -553,7 +553,7 @@ async function work(
             ? { toolChoice: "auto" as const, stopWhen: [isStepCount(aiToolSteps), () => Boolean(askFirst)] }
             : { toolChoice: "none" as const }),
         maxOutputTokens: aiAnswerTokens,
-        reasoning: chosen.reasoning,
+        reasoning: reasoningFor(before ? "change" : "screen"),
         temperature: 0.2,
         maxRetries: 2,
         abortSignal: signal,

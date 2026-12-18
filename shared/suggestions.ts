@@ -2,8 +2,8 @@ import type { Role } from "./programs";
 import { seeded } from "./seed";
 
 /**
- * One thing to try asking for, on each home. It changes every day, fits what the person can use, and
- * sometimes starts from something the family really has. Adding a line here is enough.
+ * Things to try asking for, on each home. They change every day, fit what the person can use, and
+ * sometimes start from something the family really has. Adding a line here is enough.
  */
 type Idea = { words: string; feature: string; roles?: Role[] };
 const GROWN: Role[] = ["owner", "owner_delegate", "adult"];
@@ -25,12 +25,26 @@ const IDEAS: Idea[] = [
   { words: "A shelf of all my stories on my home", feature: "stories" },
   { words: "A page of our beach photos", feature: "memories", roles: [...GROWN, "grandparent"] },
   { words: "My old radio, as something I can turn around", feature: "memories", roles: ["grandparent"] },
+  // What Explore used to offer as tiles. Here they are one press away from the box to ask in.
+  { words: "Who does what at home, and who could step in", feature: "information", roles: ["owner", "owner_delegate"] },
+  { words: "A plan for Sunday lunch, with what to buy and who brings what", feature: "lists", roles: GROWN },
+  { words: "Track how much water I drink each day", feature: "trackers" },
+  { words: "A project for painting the children's room, with steps and costs", feature: "projects", roles: GROWN },
+  { words: "A career track for learning to cook, step by step", feature: "careers", roles: GROWN },
+  { words: "Where our important papers are, and who knows", feature: "documents", roles: GROWN },
+  { words: "Help me record a memory", feature: "memories", roles: ["grandparent"] },
+  { words: "An album of our family photos", feature: "memories", roles: ["grandparent"] },
+  { words: "My medicines and visits for today", feature: "medicines", roles: ["grandparent"] },
 ];
 
-export function ideaFor({ role, features, day, person, memories }: { role: Role; features: Set<string>; day: string; person: string; memories: string[] }): string | null {
+/** Up to `count` different ideas for today. The same person sees the same ones all day. */
+export function ideasFor({ role, features, day, person, memories, count = 3 }: { role: Role; features: Set<string>; day: string; person: string; memories: string[]; count?: number }): string[] {
   const own = features.has("stories") ? memories.slice(0, 5).map((name) => `Turn the memory “${name}” into a bedtime story`) : [];
-  const ideas = [...IDEAS.filter((each) => features.has(each.feature) && (!each.roles || each.roles.includes(role))).map((each) => each.words), ...own];
-  return ideas.length ? seeded(`${day} ${person}`).pick(ideas) : null;
+  const left = [...IDEAS.filter((each) => features.has(each.feature) && (!each.roles || each.roles.includes(role))).map((each) => each.words), ...own];
+  const random = seeded(`${day} ${person}`);
+  const chosen: string[] = [];
+  while (chosen.length < count && left.length) chosen.push(left.splice(left.indexOf(random.pick(left)), 1)[0]!);
+  return chosen;
 }
 
 /** A few ways to begin an empty chat, for this person. Only what is turned on for them is offered. */
@@ -52,41 +66,18 @@ const STARTS: Idea[] = [
 export const startersFor = ({ role, features }: { role: Role; features: Set<string> }) =>
   STARTS.filter((each) => features.has(each.feature) && (!each.roles || each.roles.includes(role))).slice(0, 4).map((each) => each.words);
 
-/** What Explore offers each person. A card opens its own box; the rest put the words in a new chat. */
-export type Offer = { name: string; about: string; feature: string; picture: { place: string; time: "day" | "morning" | "evening" | "night" } } & ({ card: "story" | "guided" | "discover" | "make" | "treasure" } | { words: string });
-const at = (place: string, time: Offer["picture"]["time"] = "day") => ({ place, time });
-const CARD = {
-  story: { name: "Story", about: "Sit back and turn the pages", feature: "stories", card: "story", picture: at("forest", "morning") },
-  guided: { name: "Story with choices", about: "You decide what happens next", feature: "stories", card: "guided", picture: at("castle") },
-  discover: { name: "Discover", about: "Take things apart and see why", feature: "science", card: "discover", picture: at("space", "night") },
-  make: { name: "Make something", about: "Scrapbooks, cards, drawings and tunes", feature: "studio", card: "make", picture: at("garden") },
-  treasure: { name: "Treasured object", about: "Keep something precious, and turn it around", feature: "memories", card: "treasure", picture: at("living room", "evening") },
-} satisfies Record<string, Offer>;
-const ADULT: Offer[] = [
-  { name: "Plan something", about: "A trip, a meal, a birthday", feature: "lists", words: "A plan for ", picture: at("train") },
-  { name: "Keep track", about: "Anything, over time", feature: "trackers", words: "Track ", picture: at("farm") },
-  { name: "Projects", about: "Steps, costs and notes", feature: "projects", words: "A project for ", picture: at("library") },
-  { name: "Work and learning", about: "Where you're going, step by step", feature: "careers", words: "A career track for ", picture: at("street", "morning") },
-  { name: "Hopes and savings", about: "What you'd love, and how far along you are", feature: "dreams", words: "Saving for ", picture: at("beach") },
-  { name: "Family papers", about: "Where they are, and who knows", feature: "documents", words: "Where our important papers are and who knows", picture: at("living room") },
+/**
+ * What Explore offers: the experiences that have their own kind of screen. Each opens its own box,
+ * and the AI writes it with that experience's own components. Everything else is asked for on Home.
+ */
+export type Offer = { name: string; about: string; feature: string; card: "story" | "guided" | "discover" | "make" | "treasure"; emoji: string[]; colour: string };
+const OFFERS: Offer[] = [
+  { name: "Story", about: "Sit back and turn the pages", feature: "stories", card: "story", emoji: ["📖", "🌙", "🦉"], colour: "#6d4df2" },
+  { name: "Story with choices", about: "You decide what happens next", feature: "stories", card: "guided", emoji: ["🗺️", "🧭", "🐉"], colour: "#c2410c" },
+  { name: "Discover", about: "Try it, and see why", feature: "science", card: "discover", emoji: ["🔭", "🪐", "⚙️"], colour: "#0b7285" },
+  { name: "Make something", about: "Scrapbooks, cards, drawings and tunes", feature: "studio", card: "make", emoji: ["🎨", "🎵", "✂️"], colour: "#be185d" },
+  { name: "Treasured object", about: "Keep something precious, and its story", feature: "memories", card: "treasure", emoji: ["💎", "🗝️", "📜"], colour: "#a16207" },
 ];
-const OFFERS: Record<Role, Offer[]> = {
-  child: [CARD.story, CARD.guided, CARD.discover, CARD.make, CARD.treasure],
-  adult: [...ADULT, CARD.discover, CARD.make, CARD.story],
-  owner: [
-    { name: "What if?", about: "Try a change before you make it", feature: "expenses", words: "What if ", picture: at("street") },
-    { name: "Who does what", about: "Every job at home, and who could step in", feature: "information", words: "Who does what at home, and who could step in", picture: at("kitchen", "morning") },
-    ...ADULT, CARD.discover, CARD.make, CARD.story,
-  ],
-  owner_delegate: [],
-  grandparent: [
-    { name: "Tell a memory", about: "In your own voice", feature: "memories", words: "Help me record a memory", picture: at("garden", "evening") },
-    { name: "Family photos", about: "Everyone, through the years", feature: "memories", words: "An album of our family photos", picture: at("beach") },
-    { name: "Our family tree", about: "Who came before, and who came after", feature: "memories", words: "Our family tree", picture: at("park") },
-    CARD.treasure,
-    { name: "My day", about: "Medicines, visits and a gentle routine", feature: "medicines", words: "My medicines and visits for today", picture: at("bedroom", "morning") },
-    CARD.story, CARD.discover,
-  ],
-};
-OFFERS.owner_delegate = OFFERS.owner;
-export const offersFor = ({ role, features }: { role: Role; features: Set<string> }) => OFFERS[role].filter((each) => features.has(each.feature));
+/** How each experience looks wherever it is offered: Explore, and the StartCard in a screen. */
+export const lookOf = (card: Offer["card"]) => OFFERS.find((each) => each.card === card)!;
+export const offersFor = ({ features }: { role: Role; features: Set<string> }) => OFFERS.filter((each) => features.has(each.feature));
