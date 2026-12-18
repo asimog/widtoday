@@ -2,7 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {"name":"widtoday","runtimeExecutable":"npm","runtimeArgs":["run","dev"],"port":3000},
-    {"name":"widtoday-check","runtimeExecutable":"npm","runtimeArgs":["run","dev"],"port":3000,"env":{"DATABASE_URL":".data/check","FILES_URL":".data/check-files"}},
     {"name":"family-home","runtimeExecutable":"node","runtimeArgs":["node_modules/next/dist/bin/next","start","-p","3113"],"port":3113,"env":{"APP_ADDRESS":"http://localhost:3113"}}
   ]
 }

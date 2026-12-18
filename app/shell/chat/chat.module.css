@@ -93,6 +93,10 @@
 /* A chat with WidToday: one screen from the top down to the box, with nothing over it. */
 .stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .shown { flex: 1; min-height: 0; overflow: auto; container-type: size; }
+/* A chat that has nothing in it yet still shows where they are: a room, drawn as Home is. */
+.first { display: grid; gap: 1rem; justify-items: center; inline-size: min(34rem, 100%); margin: 0 auto; padding: 1.5rem 1rem 2rem; text-align: center; }
+.first_room { inline-size: 100%; block-size: auto; aspect-ratio: 16 / 9; border-radius: 1.25rem; }
+.first p { margin: 0; color: var(--quiet); text-wrap: balance; }
 .alone { min-height: 100cqb; container-type: inline-size; overflow-wrap: anywhere; background: var(--card); }
 .alone :global(.wt-panel) { max-width: 52rem; margin-inline: auto; padding: 1.25rem 1.125rem 2rem; }
 .alone .live :global(.wt-panel) { padding: 0; }

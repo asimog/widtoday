@@ -7,6 +7,7 @@ import { GuidedLook, Open } from "@/components/experiences/guided-context";
 import { MadePicture } from "@/components/art/scene";
 import { Reading } from "@/components/experiences/reading";
 import { MadeVoice } from "@/components/experiences/voice";
+import { throwConfetti } from "@/components/basic/cheer";
 import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
 import { inSheet, useStage } from "@/app/shell/chat/on-stage";
@@ -92,6 +93,19 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
 
   const leaf = useRef(first.leaf);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Milestones are celebrated in paper, from the story itself.
+  const where = useRef<HTMLElement>(null);
+  const partied = useRef(false);
+  const celebrate = useCallback(() => {
+    if (partied.current || !where.current) return;
+    partied.current = true;
+    throwConfetti(where.current);
+  }, []);
+  const wasEnded = useRef(story.ended);
+  useEffect(() => {
+    if (story.ended && !wasEnded.current) celebrate();
+    wasEnded.current = story.ended;
+  }, [story.ended, celebrate]);
   // A told story's next pages are written while the reader is near the end of those already there.
   const written = story.kind === "told" ? pagesOf(story.part?.scene) : 0;
   const more = story.kind === "told" && (story.length ?? 0) > written;
@@ -115,6 +129,8 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
       onPage: (at: number, of: number) => {
         if (more && at >= of - 1) void writeMore();
         if (at === leaf.current) return;
+        // Reaching the last page of a told story is a milestone, but only when no more are coming.
+        if (!more && at >= of && of > 1) celebrate();
         leaf.current = at;
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
@@ -124,13 +140,13 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
         }, 800);
       },
     };
-  }, [id, more, together, writeMore]);
+  }, [id, more, together, writeMore, celebrate]);
 
   const [one, two] = story.choices;
   const open = useMemo(() => ({ first: one && !one.open ? (one.why ?? "Not yet.") : null, second: two && !two.open ? (two.why ?? "Not yet.") : null, busy }), [busy, one, two]);
 
   return (
-    <section className={styles.story} data-library={library}>
+    <section className={styles.story} data-library={library} ref={where}>
       {story.part?.scene ? (
         <MadePicture value={picture}>
         <MadeVoice value={voice}>

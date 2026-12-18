@@ -4,6 +4,7 @@ import { useSyncExternalStore, type CSSProperties } from "react";
 import { action, defineComponent } from "@openuidev/react-lang";
 import { BookOpen, Check, Clock, FileText, Phone, Repeat, Users, UtensilsCrossed } from "lucide-react";
 import { z } from "zod/v4";
+import { ART } from "@/components/art/surfaces";
 import { listOf, shown, usePress } from "@/components/kit";
 import { Face } from "./face";
 import { sayWhen } from "./pieces";
@@ -135,7 +136,7 @@ export const DateTile = defineComponent({
     const real = REAL_DAY.test(date);
     const when = real ? new Date(`${date}T12:00:00`) : null;
     return (
-      <div className="wt-date-tile">
+      <div className="wt-date-tile" data-art={ART.calendar}>
         <span className="wt-date-leaf" aria-hidden>
           <small>{when ? MONTH.format(when) : ""}</small>
           <b>{when ? when.getDate() : "?"}</b>

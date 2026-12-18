@@ -5,6 +5,7 @@ import { action, defineComponent, reactive, useStateField } from "@openuidev/rea
 import { Check, CircleAlert, CircleCheck, Info, Pause, Play, RotateCcw, Star } from "lucide-react";
 import { z } from "zod/v4";
 import { TONES } from "@/components/tokens";
+import { ART } from "@/components/art/surfaces";
 import { keyed, listOf, piecesOf, shown, usePress, useUnchecked } from "@/components/kit";
 import { DirectionAwareTabs } from "@/vendor/cult-ui/direction-aware-tabs";
 import { Face } from "./face";
@@ -163,7 +164,7 @@ export const Countdown = defineComponent({
       return () => clearInterval(timer);
     }, [end]);
     return (
-      <div className="wt-countdown" data-finished={!left}>
+      <div className="wt-countdown" data-art={ART.countdown} data-finished={!left}>
         <span>{shown(props.label)}</span>
         <strong role="timer" aria-live={left ? "off" : "assertive"}>{left ? clock(left) : "Time's up"}</strong>
         <button type="button" aria-label={running ? "Pause" : "Start"} disabled={!left} onClick={() => setEnd(running ? null : Date.now() + left * 1000)}>{running ? <Pause aria-hidden /> : <Play aria-hidden />}</button>

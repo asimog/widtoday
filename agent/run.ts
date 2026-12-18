@@ -22,10 +22,12 @@ import { operate } from "@/agent/operate";
 import { makeFromCard } from "@/agent/experiences";
 import { remakeStory, type Remake } from "@/agent/stories";
 import { limits } from "@/config/limits";
+import { features as featureSettings } from "@/config/features";
 import { peopleInChat, sendMessage, type ChatWith } from "@/server/family";
 import { blockedIn, soundsWorried } from "@/server/safety";
 import { cardOf, isScreen, type CardId, type LibraryId } from "@/shared/experiences";
 import { LIVES, type LifeId } from "@/shared/life";
+import { domains } from "@/shared/domains";
 import { isCancelled, reserve, saveDraft, setJob, startJob } from "@/server/jobs";
 import type { Session } from "@/server/people";
 import { discard } from "@/server/permissions/guard";
@@ -64,6 +66,13 @@ export type AskInput = {
 
 /** The app something is made for: one that is there, or one to make around it. */
 type ForApp = { id: string; title: string; subject: string } | { name: string; subject: string; icon: string };
+
+/** The words a part of home is asked about by, so a request can be recognised without the sorter. */
+const wordsAbout = (feature: { id: string; name: string }) =>
+  `${feature.name} ${domains[feature.id]?.about ?? ""}`
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((word) => word.length >= 4);
 
 /** What happened inside one request, for tests and for studying failures. Never sent to a browser. */
 export type Trace = {
@@ -339,6 +348,32 @@ async function work(
     }
 
     // 2. Give the AI only what this request needs.
+    // A new screen can't be about a part of home this person doesn't have, even in their own words.
+    const allowed = new Set([
+      "household",
+      ...all.features.map((feature) => feature.id),
+      ...all.screenTools.map((tool) => tool.feature),
+      ...all.agentTools.map((tool) => tool.feature),
+    ]);
+    const missing = (before || app.for) ? [] : needed.filter((feature) => !allowed.has(feature));
+    if (missing.length) {
+      // Something private to others must not even be hinted at.
+      if (missing.some((id) => featureSettings.find((each) => each.id === id)?.onlyFor)) throw new NotFound();
+      throw new NotValid("That isn't turned on for you. Ask the person who runs your home.");
+    }
+    // Asking for a part of home they don't have, by its own words. This is checked on the request,
+    // because the sorter can miss it, and a screen must never be made about a thing that is off.
+    if (!before && !app.for) {
+      const asked = request.toLowerCase();
+      const off = featureSettings.filter((feature) => feature.group !== "core" && !allowed.has(feature.id));
+      const named = off.find((feature) =>
+        wordsAbout(feature).some((word) => new RegExp(`\\b${word}s?\\b`).test(asked)),
+      );
+      if (named) {
+        if (named.onlyFor) throw new NotFound();
+        throw new NotValid("That isn't turned on for you. Ask the person who runs your home.");
+      }
+    }
     const uses = (feature: string) =>
       !needed.length || feature === "household" || needed.includes(feature) || usedBefore(before, feature, all.screenTools);
     const screenTools = all.screenTools.filter((tool) => uses(tool.feature));

@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { setLoginWith, setNameWith, setPhotoWith } from "@/app/actions";
 import { upload } from "@/app/shell/upload";
 import { Face } from "@/components/basic/face";
+import { DrawnPicture } from "@/components/art/picture";
+import { PLACES } from "@/components/art/doodle/places";
+import { seeded } from "@/shared/seed";
 import { ThemeToggle } from "@/app/shell/ThemeMode";
 import { Screen } from "../parts";
 import styles from "../more.module.css";
@@ -28,6 +31,12 @@ export function Profile({ name, photo, username, role }: { name: string; photo: 
 
   return (
     <Screen title="Profile" back={{ href: "/more", name: "More" }}>
+      {/* The room this person's home is seen from, drawn the same way as Home. */}
+      <DrawnPicture
+        className={styles.room}
+        width={960}
+        picture={{ style: "storybook", place: seeded(name).pick(PLACES), time: "day", layer: "both", people: [] }}
+      />
       <ThemeToggle className={styles.look} />
       <section className={styles.form} aria-label="Your picture">
         <div className={styles.portrait}>

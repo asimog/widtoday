@@ -9,7 +9,7 @@ import "react-grid-layout/css/styles.css";
 import { Renderer } from "@openuidev/react-lang";
 import { DrawnPicture } from "@/components/art/picture";
 import { lookFrom } from "@/components/art/doodle/people";
-import type { PlaceName, Time } from "@/components/art/doodle/places";
+import { PLACES, type PlaceName, type Time } from "@/components/art/doodle/places";
 import { ProgramView } from "@/components/ProgramView";
 import { ShowModule, ShowTitle } from "@/components/page/components";
 import { library as pageLibrary } from "@/components/page-library";
@@ -152,6 +152,11 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
       )}
       {!home.modules.length && home.started && (
         <section className={styles.empty}>
+          <DrawnPicture
+            className={styles.empty_room}
+            width={720}
+            picture={{ style: "storybook", place: seeded(home.id ?? home.person.name).pick(PLACES), time, layer: "both", people: [] }}
+          />
           <p>Nothing here yet.{home.mayMake && " Ask for something, and it stays here for you."}</p>
           {home.mayMake && (
             <div className={styles.buttons}>

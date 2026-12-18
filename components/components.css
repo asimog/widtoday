@@ -6,8 +6,9 @@
 @media (min-width: 48rem) { .wt-modules { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* One thing to type and its button stand beside each other. Everything else takes the whole width. */
 :is(.wt-panel, .wt-section-in) > * { grid-column: 1 / -1; }
-:is(.wt-panel, .wt-section-in) > .wt-field:has(> input:not([type="range"])):has(+ .wt-button):not(.wt-field + .wt-field) { grid-column: 1; }
-:is(.wt-panel, .wt-section-in) > .wt-field:has(> input:not([type="range"])):not(.wt-field + .wt-field) + .wt-button { grid-column: 2; align-self: end; min-inline-size: 0; }
+/* A day picker keeps its input one level down, so it counts as a field too. */
+:is(.wt-panel, .wt-section-in) > .wt-field:is(:has(> input:not([type="range"])), .wt-day-picker):has(+ .wt-button):not(.wt-field + .wt-field) { grid-column: 1; }
+:is(.wt-panel, .wt-section-in) > .wt-field:is(:has(> input:not([type="range"])), .wt-day-picker):not(.wt-field + .wt-field) + .wt-button { grid-column: 2; align-self: end; min-inline-size: 0; }
 .wt-panel, .wt-section-in, .wt-stack, .wt-row, .wt-card { container-type: inline-size; }
 .wt-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; min-width: 0; }
 .wt-panel h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
@@ -61,7 +62,7 @@
 .wt-amount { text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; }
 :is(.wt-button, .wt-field input, .wt-check input):focus-visible { outline: 3px solid var(--private); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .wt-bar > span { transition: none; } }
-.wt-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0; padding: 0.75rem 1rem; border-radius: 0.75rem; background: var(--bad-bg); color: var(--bad-text); }
+.wt-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.75rem 0; padding: 0.75rem 1rem; border-radius: 0.25rem 0.75rem 0.75rem 0.25rem; border-inline-start: 4px solid var(--problem); background: var(--paper); color: var(--paper-ink); box-shadow: inset 0 0 0 1px var(--paper-edge); }
 .wt-choice { display: flex; flex-wrap: wrap; gap: 0.5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .wt-choice legend { margin-bottom: 0.25rem; padding: 0; font-weight: 600; }
 .wt-choice label { position: relative; cursor: pointer; }
@@ -214,10 +215,10 @@
 .wt-steps [data-done="true"] span { color: var(--quiet); text-decoration: line-through; }
 .wt-steps [aria-current="step"] span { font-weight: 700; }
 .wt-steps svg { width: 1.125rem; height: 1.125rem; }
-.wt-countdown { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0 0.5rem; padding: 0.75rem 1rem; border-radius: 1rem; background: var(--soft); }
-.wt-countdown > span { grid-column: 1 / -1; color: var(--quiet); }
+.wt-countdown { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0 0.5rem; padding: 0.75rem 1rem; border-radius: 0.5rem 1rem 0.5rem 1rem; background: var(--paper); color: var(--paper-ink); box-shadow: inset 0 0 0 1px var(--paper-edge); }
+.wt-countdown > span { grid-column: 1 / -1; color: color-mix(in srgb, var(--paper-ink) 62%, transparent); }
 .wt-countdown strong { font-size: 2.25rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.wt-countdown[data-finished="true"] { background: var(--note-bg); }
+.wt-countdown[data-finished="true"] { background: var(--note-bg); color: var(--note-text); }
 .wt-countdown button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--card); color: var(--action); }
 .wt-countdown button:disabled { opacity: 0.4; }
 .wt-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); align-items: center; gap: 0.75rem 1.25rem; margin: 0; }
@@ -365,9 +366,8 @@ ol.wt-lines { list-style: decimal; }
 .wt-pair [data-nobody="true"] b { color: var(--warm); }
 .wt-divider { inline-size: 100%; margin: 0.25rem 0; border: 0; border-block-start: 1px solid var(--line); }
 .wt-empty { display: grid; justify-items: center; gap: 0.75rem; padding: 1.5rem 1.25rem; border-radius: 1.25rem; background: color-mix(in srgb, var(--action) 5%, var(--card)); color: var(--quiet); text-align: center; }
-.wt-empty > svg { inline-size: 2rem; block-size: 2rem; color: var(--action); }
+.wt-empty .wt-emoji-art { inline-size: min(100%, 11rem); }
 .wt-empty p { margin: 0; text-wrap: balance; }
-.wt-empty-picture { display: block; inline-size: min(100%, 14rem); block-size: auto; aspect-ratio: 4 / 3; border-radius: 1rem; }
 .wt-photo { display: grid; gap: 0.5rem; margin: 0; }
 .wt-photo figcaption { color: var(--quiet); text-align: center; }
 .wt-spark { display: flex; align-items: center; gap: 0.75rem; }
@@ -396,8 +396,7 @@ ol.wt-lines { list-style: decimal; }
 .wt-week { display: grid; margin: 0; padding: 0; list-style: none; }
 .wt-week > li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.5rem; padding: 0.375rem 0.5rem; }
 .wt-week > li + li:not([aria-current], [aria-current] + li) { border-block-start: 1px solid var(--line); }
-.wt-week > li[aria-current] { border-radius: 0.875rem; }
-.wt-week > li[aria-current] { background: color-mix(in srgb, var(--action) 10%, var(--card)); }
+.wt-week > li[aria-current] { border-radius: 0.5rem 0.5rem 0.375rem 0.375rem; background: var(--paper); color: var(--paper-ink); box-shadow: inset 0 0 0 1px var(--paper-edge); }
 .wt-week button { min-block-size: 2.75rem; padding-inline: 0.5rem; font-weight: 700; text-align: start; }
 .wt-week > li[aria-current] button { color: var(--action); }
 .wt-week ul { display: grid; align-content: center; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
@@ -447,10 +446,11 @@ ol.wt-lines { list-style: decimal; }
 /* Two weeks to press, and any other day at the end. */
 .wt-day-picker > div { display: flex; gap: 0.5rem; padding-block: 0.25rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
 .wt-day-picker [role="radiogroup"] { display: flex; gap: 0.5rem; }
-.wt-day-picker button { flex: none; display: grid; align-content: center; justify-items: center; inline-size: 3.5rem; block-size: 4rem; border-radius: 1rem; background: var(--soft); line-height: 1.2; scroll-snap-align: start; }
-.wt-day-picker button small { color: var(--quiet); font-size: 0.8125rem; }
+.wt-day-picker button { flex: none; display: grid; align-content: center; justify-items: center; inline-size: 3.5rem; block-size: 4rem; border-radius: 0.5rem 0.5rem 0.375rem 0.375rem; background: var(--paper); color: var(--paper-ink); box-shadow: inset 0 0 0 1px var(--paper-edge); line-height: 1.2; scroll-snap-align: start; }
+.wt-day-picker button small { color: color-mix(in srgb, var(--paper-ink) 62%, transparent); font-size: 0.8125rem; }
 .wt-day-picker button b { font-size: 1.25rem; }
-.wt-day-picker [aria-checked="true"], .wt-day-picker [aria-checked="true"] small { background: var(--action); color: var(--on-action); }
+.wt-day-picker [aria-checked="true"] { background: var(--action); color: var(--on-action); box-shadow: none; }
+.wt-day-picker [aria-checked="true"] small { background: transparent; color: inherit; }
 .wt-any-day { position: relative; flex: none; display: grid; align-content: center; justify-items: center; gap: 0.125rem; inline-size: 5.5rem; block-size: 4rem; border-radius: 1rem; box-shadow: inset 0 0 0 1.5px var(--edge); font-size: 0.8125rem; font-weight: 600; }
 .wt-any-day:focus-within { outline: 3px solid var(--private); outline-offset: 2px; }
 .wt-any-day svg { inline-size: 1.25rem; block-size: 1.25rem; color: var(--action); }
@@ -461,6 +461,8 @@ ol.wt-lines { list-style: decimal; }
   :is(.wt-panel, .wt-section-in, .wt-stack) > * { grid-column: 1 / -1; }
   :is(.wt-panel, .wt-section-in, .wt-stack) > .wt-card:not(.wt-piece-card):is(.wt-card + .wt-card, :has(+ .wt-card)) { grid-column: span 1; }
   :is(.wt-panel, .wt-section-in) > .wt-button { justify-self: start; min-inline-size: 12rem; }
+  /* A button in a form is as wide as its words. The 12rem is for a panel that is only a button. */
+  :is(.wt-panel, .wt-section-in):has(.wt-field) > .wt-button { min-inline-size: 0; }
   .wt-card:only-child > img { aspect-ratio: 21 / 9; }
   .wt-field { max-inline-size: 32rem; }
   .wt-day-picker { max-inline-size: none; }
@@ -483,7 +485,7 @@ ol.wt-lines { list-style: decimal; }
 .wt-check input:checked { animation: wt-tick-lands 220ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .wt-check input:checked { animation: none; } }
 /* Fluent emoji on a soft colour: Explore, starting cards and the headers of the sides of family life. */
-.wt-emoji-art { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border-radius: 1.125rem; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--art) 10%, var(--card)), color-mix(in srgb, var(--art) 24%, var(--card))); overflow: hidden; }
+.wt-emoji-art { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border-radius: 1.125rem; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--art, var(--action)) 10%, var(--card)), color-mix(in srgb, var(--art, var(--action)) 24%, var(--card))); overflow: hidden; }
 .wt-emoji-art img { position: absolute; width: 46%; height: auto; filter: drop-shadow(0 6px 8px rgb(var(--shade) / 18%)); }
 .wt-emoji-art[data-count="2"] img:nth-child(1) { width: 44%; left: 12%; top: 18%; }
 .wt-emoji-art[data-count="2"] img:nth-child(2) { width: 32%; right: 12%; bottom: 14%; }
@@ -521,7 +523,7 @@ ol.wt-lines { list-style: decimal; }
 .wt-dose > time { min-inline-size: 3.5rem; padding: 0.375rem 0.5rem; border-radius: 0.75rem; background: var(--card); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .wt-dose[data-state="due"], .wt-dose[data-state="late"] { box-shadow: inset 3px 0 0 var(--warm); }
 .wt-dose .wt-button { min-height: 2.25rem; padding: 0.25rem 1rem; }
-.wt-date-leaf { display: grid; justify-items: center; inline-size: 3.25rem; overflow: hidden; border-radius: 0.875rem; background: var(--card); box-shadow: 0 1px 2px rgb(var(--shade) / 20%); }
+.wt-date-leaf { display: grid; justify-items: center; inline-size: 3.25rem; overflow: hidden; border-radius: 0.5rem 0.5rem 0.25rem 0.25rem; background: var(--paper); color: var(--paper-ink); box-shadow: 0 1px 2px rgb(var(--shade) / 20%), inset 0 0 0 1px var(--paper-edge); }
 .wt-date-leaf small { inline-size: 100%; padding: 0.125rem 0; background: var(--accent-family); color: #fff !important; font-size: 0.75rem !important; font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; }
 .wt-date-leaf b { padding: 0.125rem 0 0.25rem; font-size: 1.375rem; line-height: 1.2; }
 .wt-faces-small { display: flex; align-items: center; --face: 1.875rem; }

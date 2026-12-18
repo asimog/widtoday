@@ -264,7 +264,8 @@ export function joinStages({ parts, items, characters }: Pick<Planned, "parts" |
       });
       // Two choices that lead to the same place aren't much of a choice.
       const [first, second] = choices;
-      if (first && second && first.to === second.to && ahead.length > 1) second.to = ahead.find((each) => each.key !== first.to)!.key;
+      const other = first && ahead.find((each) => each.key !== first.to);
+      if (first && second && first.to === second.to && other) second.to = other.key;
       return { ...part, choices };
     }),
   );

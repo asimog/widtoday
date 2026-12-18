@@ -3,12 +3,13 @@
 import { useContext, useState } from "react";
 import { action, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import {
-  Clock, Sprout, Users, Vote,
+  Clock, Users, Vote,
 } from "lucide-react";
 import { z } from "zod/v4";
 import { TONES } from "@/components/tokens";
-import { DrawnPicture } from "@/components/art/picture";
 import { PLACES } from "@/components/art/doodle/places";
+import { EmojiArt } from "@/components/art/emoji";
+import { ART, EMPTY_PLACES, NOTHING_YET } from "@/components/art/surfaces";
 import { Doing } from "@/components/doing";
 import { listOf, shown, usePress, useUnchecked } from "@/components/kit";
 import { Card, isFile, money, Picture } from "./card";
@@ -31,12 +32,12 @@ const act = action().optional();
 export const Divider = defineComponent({ name: "Divider", description: "A quiet line between two parts.", props: z.object({}), component: () => <hr className="wt-divider" /> });
 export const Badge = defineComponent({ name: "Badge", description: "A small word about how something stands, such as Due today.", props: z.object({ text, tone }), component: ({ props }) => <span className="wt-badge" data-tone={props.tone ?? "normal"}>{shown(props.text)}</span> });
 export const Empty = defineComponent({
-  name: "Empty", description: "What belongs here when nothing does yet, and one way to begin.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.enum(PLACES).optional().describe("a drawn place to show above the words, such as kitchen, shop, garden, park or street (never \"home\" or \"money\"); leave out for a small sprout") }),
+  name: "Empty", description: "What belongs here when nothing does yet, and one way to begin.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.enum(PLACES).optional().describe("a place to recognise above the words, such as kitchen, shop, garden, park or street (never \"home\" or \"money\"); leave out for a sprout with a sparkle") }),
   component: function EmptyView({ props }) {
     const { press, busy } = usePress(props.label ?? "Begin", props.action);
     return (
-      <div className="wt-empty" data-picture={props.picture ? true : undefined}>
-        {props.picture ? <DrawnPicture className="wt-empty-picture" picture={{ style: "storybook", place: props.picture, time: "morning", people: [], layer: "both" }} width={480} /> : <Sprout aria-hidden />}
+      <div className="wt-empty" data-art={ART.empty} data-picture={props.picture ? true : undefined}>
+        <EmojiArt className="wt-empty-art" emoji={(props.picture ? EMPTY_PLACES[props.picture] : undefined) ?? NOTHING_YET} />
         <p>{shown(props.text)}</p>
         {props.action && <button type="button" className="wt-button" aria-busy={busy} onClick={() => void press()}>{shown(props.label) || "Begin"}</button>}
       </div>
@@ -122,7 +123,7 @@ export const Week = defineComponent({
     const field = useStateField<string>("selected", props.selected as unknown as string);
     const days = [...new Set(listOf(props.days).map(shown))];
     return (
-      <ol className="wt-week">
+      <ol className="wt-week" data-art={ART.calendar}>
         {days.map((day) => (
           <li key={day} aria-current={field.value === day ? "true" : undefined}>
             <button type="button" aria-pressed={field.value === day} onClick={() => field.setValue(day)}>{day}</button>

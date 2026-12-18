@@ -97,6 +97,16 @@ describe("the choice engine", () => {
     expect(shape.parts.map((each) => each.key)).toEqual(["start", "left", "right", "good", "strange"]);
   });
 
+  it("joins a plan whose next stage repeats a key, without crashing", () => {
+    const part = (stage: number, key: string, one: string, two: string) => ({ stage, key, outline: key, choices: [{ id: "a", label: "A", to: one }, { id: "b", label: "B", to: two }] });
+    expect(() =>
+      joinStages({
+        items: {}, characters: {},
+        parts: [part(1, "start", "same", "same"), part(2, "same", "end", "end"), part(2, "same", "end", "end"), part(3, "end", "end", "end")],
+      }),
+    ).not.toThrow();
+  });
+
   it("accepts a story that can always be finished", () => expect(checkStory(planet)).toEqual([]));
 
   it.each([

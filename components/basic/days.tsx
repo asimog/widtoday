@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { ART } from "@/components/art/surfaces";
 
 const SOON = 14;
 const REAL = /^\d{4}-\d\d-\d\d$/;
@@ -22,7 +23,7 @@ export function DayPicker({ label, day, set }: { label: string; day: string; set
   }, []);
   const chosen = REAL.test(day);
   return (
-    <div className="wt-field wt-day-picker">
+    <div className="wt-field wt-day-picker" data-art={ART.calendar}>
       <span className="wt-slider-top"><label htmlFor={id}>{label}</label><output>{chosen ? say(dateOf(day), { weekday: "long", day: "numeric", month: "long" }) : ""}</output></span>
       <div>
         <div role="radiogroup" aria-label={label}>

@@ -7,6 +7,7 @@ import type { Tools } from "@/components/ProgramView";
 import { Doing, type Does } from "@/components/doing";
 import type { CardId } from "@/shared/experiences";
 import type { HomeView, ModuleView } from "@/shared/programs";
+import { ART } from "@/components/art/surfaces";
 import { appAction } from "./app-action";
 import type { How, Sending } from "./chat/connect";
 import { useKeeping, useReached } from "./keep";
@@ -162,7 +163,7 @@ export function AskProvider({ home: first, keepCopies, children }: { home: HomeV
       )}
       <Doing value={doing}>{children}</Doing>
       {notice && (
-        <div className={styles.toast} role="alert">
+        <div className={styles.toast} data-art={ART.toast} role="alert">
           <span>{notice.words}</span>
           {notice.then && <button type="button" className={styles.toast_do} onClick={() => (notice.then!.do(), showNotice(null))}>{notice.then.label}</button>}
           <button type="button" className={styles.round} aria-label="OK" onClick={() => showNotice(null)}><X aria-hidden /></button>

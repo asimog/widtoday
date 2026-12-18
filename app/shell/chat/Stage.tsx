@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useThread, useThreadList, type Message } from "@openuidev/react-ui";
 import { LIBRARIES, type LibraryId } from "@/shared/experiences";
 import { REPLY_TOOLS, type ThreadMessage } from "@/shared/chat";
+import { DrawnPicture } from "@/components/art/picture";
 import { appAction } from "../app-action";
 import { AppSheet } from "../AppSheet";
 import { useAsk } from "../AskProvider";
@@ -112,7 +113,12 @@ export function Stage({ open }: { open: string | null }) {
           <StageContext value={value}>
             {/* Something new arrives line by line in an empty chat. With a screen already there, the
                 old screen stays until the new one is ready, so nothing jumps or blanks. */}
-            {writing && !draft && !on ? <Writing {...writing} /> : on ? <Showing answer={on} draft={draft} /> : null}
+            {writing && !draft && !on ? <Writing {...writing} /> : on ? <Showing answer={on} draft={draft} /> : !waiting && !writing && !running ? (
+              <div className={styles.first}>
+                <DrawnPicture className={styles.first_room} width={720} picture={{ style: "storybook", place: "living room", time: "day", layer: "both", people: [] }} />
+                <p>Ask for anything, and it comes back as something you can use.</p>
+              </div>
+            ) : null}
           </StageContext>
         )}
       </div>

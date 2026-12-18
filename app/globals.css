@@ -38,6 +38,8 @@
   --shade: 0 0 0;
   --on-action: #0b0c1a;
   --note-bg: #3a2f14; --note-text: #ffe2a8;
+  /* Paper: notes, days, celebration and what was made. Kept warm against the cool dark. */
+  --paper: #2c2721; --paper-ink: #f4ead5; --paper-edge: #574d3f;
   --good-bg: #14321f; --good-text: #9ff0bc;
   --bad-bg: #3d1916; --bad-text: #ffc2bb;
   /* What a card is about. A domain or a person's home recolours through these, never through new components. */
@@ -68,6 +70,7 @@
   --shade: 20 18 74;
   --on-action: #ffffff;
   --note-bg: #fff3d6; --note-text: #4a3200;
+  --paper: #f6edd9; --paper-ink: #2d2440; --paper-edge: #ddcead;
   --good-bg: #e3f5e8; --good-text: #0f4d21;
   --bad-bg: #fde7e4; --bad-text: #7a1712;
   --accent-money: #0b7285;

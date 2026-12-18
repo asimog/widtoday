@@ -11,7 +11,8 @@
 .rows a:hover { background: var(--soft); }
 .rows a > svg { flex: none; margin-inline-start: auto; width: 1.125rem; color: var(--edge); }
 .rows i { --sign: var(--action); flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.875rem; background: color-mix(in srgb, var(--sign) 13%, var(--card)); color: var(--sign); }
-.rows i svg { width: 1.25rem; }
+.rows i .wt-emoji-art { width: 1.6rem; aspect-ratio: 1 / 1; background: none; border-radius: 0; }
+.rows i .wt-emoji-art img { position: static; width: 100%; height: auto; filter: drop-shadow(0 1px 1px rgb(var(--shade) / 30%)); }
 .rows [data-colour="red"] { --sign: var(--problem); }
 .rows [data-colour="green"] { --sign: var(--done); }
 .rows [data-colour="orange"] { --sign: var(--warm); }
@@ -35,6 +36,8 @@
 .choice legend { margin-bottom: 0.5rem; font-weight: 600; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .screen h3 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+/* A drawn room, the same art as Home. It keeps the person in their home rather than on a settings page. */
+.room { inline-size: 100%; block-size: auto; aspect-ratio: 21 / 9; border-radius: 1.25rem; }
 .card .call { display: flex; align-items: center; gap: 1rem; min-height: 4rem; }
 .call svg { flex: none; box-sizing: border-box; width: 3.25rem; height: 3.25rem; padding: 0.875rem; border-radius: 50%; background: var(--done); color: var(--on-action); }
 .call span { display: grid; }

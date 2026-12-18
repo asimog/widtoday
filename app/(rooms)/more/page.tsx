@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { Activity, Archive, Baby, BookOpenCheck, ChevronRight, CircleUserRound, HeartHandshake, MonitorSmartphone, PhoneCall, Pill, Search, SlidersHorizontal, Sparkles, Users, Wallet } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { EmojiArt } from "@/components/art/emoji";
+import { ART } from "@/components/art/surfaces";
 import { signedInPerson } from "@/app/session";
 import { database } from "@/server/platform/database";
 import { featuresFor } from "@/server/permissions/guard";
@@ -15,27 +17,27 @@ export default async function MorePage() {
     {
       name: "For you",
       places: [
-        { href: "/more/profile", name: "Profile", Icon: CircleUserRound, colour: "blue" },
-        { href: "/find", name: "Find something", Icon: Search, colour: "blue" },
-        ...(has.has("information") || (await anythingToKnow(session)) ? [{ href: "/more/emergency", name: "Who to call, and what to know", Icon: PhoneCall, colour: "red" }] : []),
-        ...(has.has("medicines") || has.has("checkins") ? [{ href: "/more/care", name: "Medicines and check-ins", Icon: Pill, colour: "green" }] : []),
-        ...(has.has("information") ? [{ href: "/family/knows", name: "What our home knows", Icon: BookOpenCheck, colour: "blue" }] : []),
+        { href: "/more/profile", name: "Profile", emoji: "🧑", colour: "blue" },
+        { href: "/find", name: "Find something", emoji: "🔎", colour: "blue" },
+        ...(has.has("information") || (await anythingToKnow(session)) ? [{ href: "/more/emergency", name: "Who to call, and what to know", emoji: "📞", colour: "red" }] : []),
+        ...(has.has("medicines") || has.has("checkins") ? [{ href: "/more/care", name: "Medicines and check-ins", emoji: "💊", colour: "green" }] : []),
+        ...(has.has("information") ? [{ href: "/family/knows", name: "What our home knows", emoji: "📖", colour: "blue" }] : []),
         // Absent, not marked as refused, for everyone who can't have it.
-        ...(has.has("planning") ? [{ href: "/more/planning", name: "What if I died today?", Icon: HeartHandshake, colour: "purple" }] : []),
-        { href: "/more/you", name: "Made for you", Icon: Sparkles, colour: "purple" },
-        { href: "/more/away", name: "Put away", Icon: Archive, colour: "grey" },
-        { href: "/more/devices", name: "Where you're signed in", Icon: MonitorSmartphone, colour: "grey" },
+        ...(has.has("planning") ? [{ href: "/more/planning", name: "What if I died today?", emoji: "🕊️", colour: "purple" }] : []),
+        { href: "/more/you", name: "Made for you", emoji: "✨", colour: "purple" },
+        { href: "/more/away", name: "Put away", emoji: "📦", colour: "grey" },
+        { href: "/more/devices", name: "Where you're signed in", emoji: "📱", colour: "grey" },
       ],
     },
     ...(runsHousehold
       ? [{
           name: "Running the home",
           places: [
-            { href: "/more/people", name: "People", Icon: Users, colour: "blue" },
-            { href: "/more/features", name: "What everyone can use", Icon: SlidersHorizontal, colour: "blue" },
-            { href: "/more/children", name: "Children", Icon: Baby, colour: "orange" },
-            { href: "/more/activity", name: "What has happened", Icon: Activity, colour: "green" },
-            { href: "/more/house", name: "Spending and backup", Icon: Wallet, colour: "grey" },
+            { href: "/more/people", name: "People", emoji: "👥", colour: "blue" },
+            { href: "/more/features", name: "What everyone can use", emoji: "🎛️", colour: "blue" },
+            { href: "/more/children", name: "Children", emoji: "🧒", colour: "orange" },
+            { href: "/more/activity", name: "What has happened", emoji: "📜", colour: "green" },
+            { href: "/more/house", name: "Spending and backup", emoji: "💰", colour: "grey" },
           ],
         }]
       : []),
@@ -47,9 +49,9 @@ export default async function MorePage() {
       {groups.map((group) => (
         <section key={group.name} aria-label={group.name} className={styles.group}>
           <h2>{group.name}</h2>
-          <ul className={styles.rows}>
-            {group.places.map(({ href, name, Icon, colour }) => (
-              <li key={href}><Link href={href}><i aria-hidden data-colour={colour}><Icon /></i>{name}<ChevronRight aria-hidden /></Link></li>
+          <ul className={styles.rows} data-art={ART.rows}>
+            {group.places.map(({ href, name, emoji, colour }) => (
+              <li key={href}><Link href={href}><i aria-hidden data-colour={colour}><EmojiArt emoji={[emoji]} /></i>{name}<ChevronRight aria-hidden /></Link></li>
             ))}
           </ul>
         </section>
