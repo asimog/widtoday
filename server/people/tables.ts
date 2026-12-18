@@ -9,8 +9,6 @@ export const households = pgTable("households", {
   currency: text().notNull(),
   /** Such as Asia/Kolkata. */
   timeZone: text("time_zone").notNull(),
-  /** Only in an install that shows a made-up family: the one every copy starts from, or a visitor's copy. */
-  sample: text({ enum: ["start", "copy"] }),
   createdAt: when("created_at").notNull().defaultNow(),
 }).enableRLS();
 
@@ -21,6 +19,12 @@ export const people = pgTable(
     householdId: uuid("household_id").notNull().references(() => households.id),
     name: text().notNull(),
     role: text({ enum: ["owner", "owner_delegate", "adult", "child", "grandparent"] }).notNull(),
+    /** What they type to sign in, in small letters. Empty until they choose one. */
+    username: text().unique(),
+    /** scrypt, with its own salt. Never the password itself. */
+    passwordHash: text("password_hash"),
+    /** A picture they uploaded of themselves: a file id. Empty means their drawn face. */
+    photo: uuid(),
     pausedAt: when("paused_at"),
     /** No longer part of the household. What they made is kept. */
     removedAt: when("removed_at"),

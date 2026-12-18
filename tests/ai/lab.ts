@@ -24,8 +24,8 @@ const connection = await connect("memory://");
 await connection.migrate();
 setConnection(connection);
 const before = testSpent();
-const home = await createHousehold(connection.db, { name: "Labs", currency: "USD", timeZone: "Asia/Kolkata", people: [{ name: "Emma", role: "owner" }] });
-const emma = (await openSession(connection.db, (await signIn(connection.db, home.people[0]!.id, "Test")).secret))!;
+const home = await createHousehold(connection.db, { name: "Labs", currency: "USD", timeZone: "Asia/Kolkata", people: [{ name: "Nora", role: "owner" }] });
+const nora = (await openSession(connection.db, (await signIn(connection.db, home.people[0]!.id, "Test")).secret))!;
 mkdirSync(".data/labs", { recursive: true });
 
 let wrong = 0;
@@ -38,7 +38,7 @@ await Promise.all(
       const [index, request] = next;
       const events: AskEvent[] = [];
       const began = Date.now();
-      const made = await ask(emma, { request, card: "discover" }, { send: (event) => events.push(event) });
+      const made = await ask(nora, { request, card: "discover" }, { send: (event) => events.push(event) });
       const seconds = ((Date.now() - began) / 1000).toFixed(0);
       const notes = events.flatMap((event) => (event.type === "note" ? [event.message] : [])).join(" / ");
       if (notes) second++;

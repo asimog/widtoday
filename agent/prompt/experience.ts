@@ -1,8 +1,6 @@
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import { LAB_EXAMPLES } from "@/agent/prompt/lab-examples";
 import { cleanPrompt } from "@/agent/prompt/clean";
-import { EARLIER_DISCOVER } from "@/components/registry";
-import { without } from "@/agent/prompt/library";
 import { lengthRule } from "@/server/programs/lengths";
 import { specs } from "@/server/programs/libraries";
 import type { LibraryId } from "@/shared/experiences";
@@ -19,8 +17,8 @@ const KITS: Record<Experience, { preamble: string; examples: string[]; bindings:
       `root = SketchbookStory("Pip and the leaky canoe", [p1, p2])
 p1 = BookPage("Pip found a canoe by the river. It had a hole the size of an acorn.", s1)
 s1 = Scene("river", "morning", [Animal("otter", "surprised", "left", "Pip"), Thing("🛶", "right", "large")], "Pip the otter finds a canoe on the river bank")
-p2 = BookPage("Grandpa Joe looked at the hole, and then at his sandwich. \\"I have an idea,\\" he said.", s2)
-s2 = Scene("river", "day", [Person("Grandpa Joe", "elder", "right", "think", "calm", "left"), Animal("otter", "happy", "left", "Pip"), Thing("🥪", "middle", "small", "table")], "Grandpa Joe thinks about a sandwich while Pip waits")`,
+p2 = BookPage("Grandad Joe looked at the hole, and then at his sandwich. \\"I have an idea,\\" he said.", s2)
+s2 = Scene("river", "day", [Person("Grandad Joe", "elder", "right", "think", "calm", "left"), Animal("otter", "happy", "left", "Pip"), Thing("🥪", "middle", "small", "table")], "Grandad Joe thinks about a sandwich while Pip waits")`,
       `root = SketchbookStory("The snow day", [p1, p2, p3])
 p1 = BookPage("Nobody went to school. The snow came up to the door handle.", s1)
 s1 = Scene("snow", "morning", [Person("Nora", "child", "left", "cheer", "happy", "right"), Thing("⛄", "right", "large")], "Nora cheering beside a snowman in deep snow")
@@ -126,14 +124,14 @@ back = Solid("disc", "dark wood", [19, 0.6, 19], [0, 0, -2.2], [90, 0, 0])`,
 export const experienceExamples = (library: Experience) => KITS[library].examples;
 export const EXPERIENCES = Object.keys(KITS) as Experience[];
 
-/** What a request may use: everything in the library but the pieces kept for screens made earlier. A screen that has one keeps it. */
-export const offeredIn = (library: Experience, inUse: ReadonlySet<string> = new Set()) => (library === "discover" ? without(specs.discover, new Set(EARLIER_DISCOVER.filter((name) => !inUse.has(name)))) : specs[library]);
+/** What a request may use: the whole library. */
+export const offeredIn = (library: Experience) => specs[library];
 
 /** The prompt for one experience. It holds that experience's components and no others. */
-export function experiencePrompt(library: Experience, { reading, inUse }: { reading?: string; inUse?: ReadonlySet<string> } = {}) {
+export function experiencePrompt(library: Experience, { reading }: { reading?: string; inUse?: ReadonlySet<string> } = {}) {
   const { preamble, examples, bindings } = KITS[library];
   return cleanPrompt(generateSystemPrompt({
-    library: offeredIn(library, inUse),
+    library: offeredIn(library),
     promptOptions: {
       preamble,
       examples,

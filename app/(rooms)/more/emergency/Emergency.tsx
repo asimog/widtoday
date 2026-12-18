@@ -124,7 +124,7 @@ function ContactForm({ contact, next, onClose, onDone, onAway }: { contact: Cont
         <h2>{contact ? contact.name : "Add someone to call"}</h2>
         <label>Name<input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label>Phone number<input required type="tel" maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-        <label>What for, if you like<input maxLength={120} placeholder="Such as: Grandpa's doctor" value={what} onChange={(event) => setWhat(event.target.value)} /></label>
+        <label>What for, if you like<input maxLength={120} placeholder="Such as: Grandad's doctor" value={what} onChange={(event) => setWhat(event.target.value)} /></label>
         <label className={styles.tick}><input type="checkbox" checked={urgent} onChange={(event) => setUrgent(event.target.checked)} /> Call in an emergency</label>
         {urgent && <label>Their place in the order<input required type="number" min={1} max={20} value={order} onChange={(event) => setOrder(Number(event.target.value))} /></label>}
         {!contact && <p className={styles.quiet}>Everyone at home will see this.</p>}

@@ -1,7 +1,3 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createQueryManager, ToolNotFoundError } from "@openuidev/lang-core";
 import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
@@ -14,7 +10,6 @@ import { starters } from "@/agent/starters";
 import { mayBeKept, readableByAI, readableFor, runAIRead, runTool, toolWork } from "@/agent/tools";
 import { mcpClientFor, mcpToolList } from "@/agent/tools/mcp";
 import { sendMessage, startGroup, makePost } from "@/server/family";
-import { households } from "@/server/people/tables";
 import { setConnection } from "@/server/platform/database";
 import type { ChosenModel } from "@/server/platform/models";
 import { allowedSite, pagesFrom } from "@/server/platform/search";
@@ -24,7 +19,6 @@ import { programVersions } from "@/server/programs/tables";
 import { creationActions } from "@/server/records/creations";
 import { createList, itemsOfList } from "@/server/records/lists";
 import { setChoice } from "@/server/safety";
-import { refuseSampleBesideReal, SAMPLE_BESIDE_REAL } from "@/server/sample/apart";
 import type { AskEvent } from "@/shared/programs";
 import { freshHome, type TestHome } from "./home";
 
@@ -92,13 +86,6 @@ describe("1. prose is never the answer", () => {
   });
 });
 
-describe("3. legacy is never accepted in a new program", () => {
-  it("refuses a ready-made topic card unless the screen being changed already had it", async () => {
-    const source = 'root = Panel("Rent", [bill, more])\nbill = BillCard("Rent", 22000, "1st", "Sam", null)\nmore = Button("More", @ToAssistant("More"))';
-    expect(await codes(source)).toContain("legacy");
-    expect(await codes(source, { kept: new Set(["BillCard"]) })).not.toContain("legacy");
-  });
-});
 
 describe("4. invalid nesting is refused", () => {
   it.each([
@@ -150,32 +137,6 @@ describe("6 and 10. a missing tool or a failed load never shows made-up rows", (
     expect(snapshot.items).toEqual({ rows: [] });
     expect(snapshot.__openui_errors.map((error) => error.code)).toContain("tool-not-found");
     manager.dispose();
-  });
-});
-
-describe("8. production can't reach the sample family", () => {
-  it("refuses to start with the sample family from a database with a real home in it", async () => {
-    const [first] = await home.connection.db.select().from(households);
-    // The test home made into the sample's start: nothing real is left, so it may start.
-    await home.connection.db.update(households).set({ sample: "start" }).where(eq(households.id, first!.id));
-    await expect(refuseSampleBesideReal(home.connection.db, true)).resolves.toBeUndefined();
-    // A real home beside it: refused.
-    await home.connection.db.update(households).set({ sample: null });
-    await expect(refuseSampleBesideReal(home.connection.db, true)).rejects.toThrow(SAMPLE_BESIDE_REAL);
-    // With the setting off, nothing is checked.
-    await expect(refuseSampleBesideReal(home.connection.db, false)).resolves.toBeUndefined();
-  });
-
-  it("never empties a folder the sample loader didn't make", () => {
-    const folder = mkdtempSync(join(tmpdir(), "widtoday-real-"));
-    const kept = join(folder, "my-home");
-    mkdirSync(kept);
-    writeFileSync(join(kept, "precious.txt"), "a real family");
-    const run = spawnSync(process.execPath, ["--import", "tsx", "mock/family.ts", kept], { encoding: "utf8", timeout: 60_000 });
-    expect(run.status).not.toBe(0);
-    expect(`${run.stderr}${run.stdout}`).toMatch(/was not made by this loader/);
-    expect(readdirSync(kept)).toEqual(["precious.txt"]);
-    rmSync(folder, { recursive: true, force: true });
   });
 });
 
@@ -263,7 +224,7 @@ describe("the checker's other new rules", () => {
     ["a code", card('Text("The alarm code is 4512")'), "unsafe-words"],
     ["a code inside Facts", card('Facts(["Alarm code"], ["4512"])'), "unsafe-words"],
     ["a PIN inside Table", card('Table(["Account", "PIN"], [["Bank"], ["1234"]])'), "unsafe-words"],
-    ["an inheritance phrase without KeepsakeCard", card('Text("Grandpa watch will be left to Kiran")'), "unsafe-words"],
+    ["an inheritance phrase without KeepsakeCard", card('Text("Grandad watch will be left to Kiran")'), "unsafe-words"],
   ])("refuses %s", async (_, source, code) => {
     expect(await codes(source)).toContain(code);
   });
@@ -322,8 +283,8 @@ describe("Option 2: safe AI reads for documents metadata and messages with stric
 
     // messages_with is offered only when chat === null and the request asks about messages (or changing one that uses it).
     expect(readableFor(toolByName("messages_with"), { chat: null, request: "Show our grocery list" })).toBe(false);
-    expect(readableFor(toolByName("messages_with"), { chat: null, request: "Show my messages with Grandpa" })).toBe(true);
-    expect(readableFor(toolByName("messages_with"), { chat: { group: crypto.randomUUID() }, request: "Show my messages with Grandpa" })).toBe(false);
+    expect(readableFor(toolByName("messages_with"), { chat: null, request: "Show my messages with Grandad" })).toBe(true);
+    expect(readableFor(toolByName("messages_with"), { chat: { group: crypto.randomUUID() }, request: "Show my messages with Grandad" })).toBe(false);
   });
 
   it("enforces 1:1 privacy, group-chat intersection, child safety, and hidden words at execution", async () => {

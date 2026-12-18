@@ -10,7 +10,7 @@ export type Person = {
   id: string;
   name: string;
   role: Role;
-  household: { id: string; currency: string; timeZone: string; sample: "start" | "copy" | null };
+  household: { id: string; currency: string; timeZone: string };
   /** The device is in children's mode. */
   childMode: boolean;
 };
@@ -48,7 +48,7 @@ export async function personOf(db: Database, session: Session): Promise<Person |
       id: people.id,
       name: people.name,
       role: people.role,
-      household: { id: households.id, currency: households.currency, timeZone: households.timeZone, sample: households.sample },
+      household: { id: households.id, currency: households.currency, timeZone: households.timeZone },
       childMode: signIns.childMode,
     })
     .from(signIns)
@@ -61,7 +61,7 @@ export async function personOf(db: Database, session: Session): Promise<Person |
 /** Everyone who can be shared with in one household. */
 export function householdPeople(db: Database, householdId: string) {
   return db
-    .select({ id: people.id, name: people.name, role: people.role })
+    .select({ id: people.id, name: people.name, role: people.role, photo: people.photo })
     .from(people)
     .where(and(eq(people.householdId, householdId), isNull(people.pausedAt), isNull(people.removedAt)))
     .orderBy(asc(people.createdAt));

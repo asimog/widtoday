@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { env } from "@/config/env";
 import { limits } from "@/config/limits";
 import { logFailure } from "@/server/log";
 import { lockHousehold, type Person } from "@/server/people";
@@ -28,7 +27,7 @@ async function spent(db: Database, householdId: string, kind: Kind) {
   const [sum] = await db
     .select({ dollars: sql<number>`coalesce(sum(${madeFiles.dollars}), 0)::float8` })
     .from(madeFiles)
-    .where(and(env().sampleFamily ? undefined : eq(madeFiles.householdId, householdId), eq(madeFiles.kind, kind), gte(madeFiles.at, sql`date_trunc('month', now())`)));
+    .where(and(eq(madeFiles.householdId, householdId), eq(madeFiles.kind, kind), gte(madeFiles.at, sql`date_trunc('month', now())`)));
   return sum!.dollars;
 }
 
@@ -57,7 +56,6 @@ const begin = guarded(
     const tryAgain = stuck || (before?.state === "failed" && before.at.getTime() < Date.now() - 60 * 60 * 1000);
     if (before && !tryAgain) return { file: before, words: null };
     await lockHousehold(db, person.household.id);
-    if (env().sampleFamily) await db.execute(sql`select pg_advisory_xact_lock(hashtext('widtoday-spending'))`);
     const dollars = priceOf(kind, words)!;
     if ((await spent(db, person.household.id, kind)) + dollars > mostFor(kind)!) return null;
     if (before) await db.delete(madeFiles).where(eq(madeFiles.id, before.id));
@@ -120,6 +118,3 @@ export async function tidyMade() {
   return remove(db, old);
 }
 
-/** Every file made for one home, for when a visitor's copy of the sample family is taken away. */
-export const removeMadeFor = async (db: Database, householdId: string) =>
-  remove(db, await db.select({ id: madeFiles.id, householdId: madeFiles.householdId }).from(madeFiles).where(eq(madeFiles.householdId, householdId)));

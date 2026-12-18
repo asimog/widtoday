@@ -16,8 +16,8 @@ const folder = path.resolve(process.argv[2]!);
 const databaseFolder = path.join(folder, "db");
 const { db, migrate, close } = await connect(databaseFolder);
 await migrate();
-const [emma] = await db.select().from(people).where(eq(people.name, "Emma"));
-const secrets = [await signIn(db, emma!.id, "One"), await signIn(db, emma!.id, "Two")].map((each) => each.secret);
+const [nora] = await db.select().from(people).where(eq(people.name, "Nora"));
+const secrets = [await signIn(db, nora!.id, "One"), await signIn(db, nora!.id, "Two")].map((each) => each.secret);
 await close();
 
 const address = "http://localhost:3108";

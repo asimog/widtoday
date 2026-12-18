@@ -1,4 +1,4 @@
-# Runs on every change. The boundary test comes first: app code may never import the sample family in mock/.
+# Runs on every change.
 name: Test
 on:
   push:
@@ -14,7 +14,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run generate
-      - name: App code never reaches the sample family
-        run: npx vitest run tests/unit/boundaries.test.ts
       - run: npm run typecheck
       - run: npx vitest run

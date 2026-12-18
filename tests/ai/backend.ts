@@ -32,11 +32,11 @@ const before = testSpent();
 async function family() {
   const home = await createHousehold(db, {
     name: "Backend", currency: "INR", timeZone: "Asia/Kolkata",
-    people: [{ name: "Emma", role: "owner" }, { name: "Raj", role: "owner_delegate" }, { name: "Aarav", role: "child" }, { name: "Grandpa", role: "grandparent" }],
+    people: [{ name: "Nora", role: "owner" }, { name: "Kabir", role: "owner_delegate" }, { name: "Leo", role: "child" }, { name: "Grandad", role: "grandparent" }],
   });
   const session = async (name: string) =>
     (await openSession(db, (await signIn(db, home.people.find((each) => each.name === name)!.id, "Test")).secret))!;
-  return { emma: await session("Emma"), raj: await session("Raj"), aarav: await session("Aarav") };
+  return { nora: await session("Nora"), kabir: await session("Kabir"), leo: await session("Leo") };
 }
 let wrong = 0;
 const say = (ok: boolean, words: string) => {
@@ -45,23 +45,23 @@ const say = (ok: boolean, words: string) => {
 };
 
 console.log("What requests mean (3 tries each)");
-const { emma } = await family();
+const { nora } = await family();
 for (const title of ["Groceries", "Watering the plants", "This week's chores"]) {
   const source = recipes.find((recipe) => recipe.feature === null)!.program.replace("Saving for a bicycle", title);
   const { program } = await checkModule(source, { tools: [], mayUse: async () => true, trackerFields: new Map(), hiddenWords: [] });
-  await saveNewModule(emma, { program: program!, shareWith: [] });
+  await saveNewModule(nora, { program: program!, shareWith: [] });
 }
-const all = await gather(emma);
+const all = await gather(nora);
 const titleOf = (id: string | undefined) => all.family.modules.find((each) => each.id === id)?.title;
 const meanings: [string, string, { module?: string; feature?: string; person?: string; similar?: boolean }][] = [
-  ["Make a chore list where Aarav feeds the cat", "make", { feature: "tasks" }],
+  ["Make a chore list where Leo feeds the cat", "make", { feature: "tasks" }],
   ["Track our expenses together", "make", { feature: "expenses" }],
   ["When is everyone's birthday?", "make", { feature: "events" }],
   ["Tell me a story about a whale who is afraid of water", "make", { feature: "stories" }],
   ["Show me a water molecule", "make", { feature: "science" }],
   ["Add the total to the plants one", "change", { module: "Watering the plants" }],
   ["Show me the groceries", "open", { module: "Groceries" }],
-  ["Share the chores with Grandpa so he can add to them", "share", { module: "This week's chores", person: "add" }],
+  ["Share the chores with Grandad so he can add to them", "share", { module: "This week's chores", person: "add" }],
   ["Make a grocery list", "make", { similar: true }],
 ];
 const fast = chooseModel("fast");
@@ -97,24 +97,24 @@ async function request(session: Session, words: string) {
 console.log("\nRecords the AI makes");
 for (let run = 1; run <= 2; run++) {
   const home = await family();
-  await request(home.emma, "A chore list: Aarav feeds the cat every day, Raj washes the car on Saturdays, and anyone can water the garden");
-  const [list] = await myTaskLists(home.emma, {});
-  const emmas = list ? await tasksOfList(home.emma, { list: list.id }) : [];
-  const aaravs = list ? await tasksOfList(home.aarav, { list: list.id }).catch(() => []) : [];
-  say(emmas.length === 3 && aaravs.length === 2 && !aaravs.some((row) => /car/i.test(row.name)), `chores: Emma sees ${emmas.map((row) => `${row.name} (${row.who}, ${row.repeats ?? "once"})`).join("; ")}. Aarav sees ${aaravs.map((row) => row.name).join("; ")}`);
+  await request(home.nora, "A chore list: Leo feeds the cat every day, Kabir washes the car on Saturdays, and anyone can water the garden");
+  const [list] = await myTaskLists(home.nora, {});
+  const noras = list ? await tasksOfList(home.nora, { list: list.id }) : [];
+  const leos = list ? await tasksOfList(home.leo, { list: list.id }).catch(() => []) : [];
+  say(noras.length === 3 && leos.length === 2 && !leos.some((row) => /car/i.test(row.name)), `chores: Nora sees ${noras.map((row) => `${row.name} (${row.who}, ${row.repeats ?? "once"})`).join("; ")}. Leo sees ${leos.map((row) => row.name).join("; ")}`);
 
-  await request(home.emma, "Our monthly money, shared with Raj: he earns 95000, rent is 22000, school 12000, and we spent 14500 on groceries this month");
-  const [book] = await myMoneyBooks(home.raj, {});
-  const sums = book && (await moneySummary(home.raj, { book: book.id, period: "this_month" }));
-  const rows = book ? await entriesOfBook(home.raj, { book: book.id, period: "this_month" }) : [];
-  say(sums?.income === 95000 && sums.spent === 48500, `money: Raj sees ${JSON.stringify(sums)} from ${rows.map((row) => `${row.kind} ${row.name} ${row.repeats ?? "once"}`).join("; ")}`);
+  await request(home.nora, "Our monthly money, shared with Kabir: he earns 95000, rent is 22000, school 12000, and we spent 14500 on groceries this month");
+  const [book] = await myMoneyBooks(home.kabir, {});
+  const sums = book && (await moneySummary(home.kabir, { book: book.id, period: "this_month" }));
+  const rows = book ? await entriesOfBook(home.kabir, { book: book.id, period: "this_month" }) : [];
+  say(sums?.income === 95000 && sums.spent === 48500, `money: Kabir sees ${JSON.stringify(sums)} from ${rows.map((row) => `${row.kind} ${row.name} ${row.repeats ?? "once"}`).join("; ")}`);
 
-  await request(home.emma, "Put the school play on the calendar for everyone, 20 December 2026 at half past five in the evening");
-  const events = await eventsIn(home.aarav, { period: "this_year" });
-  say(events.length === 1 && events[0]!.date === "2026-12-20" && events[0]!.time === "17:30", `event: Aarav sees ${JSON.stringify(events.map(({ name, date, time }) => ({ name, date, time })))}`);
+  await request(home.nora, "Put the school play on the calendar for everyone, 20 December 2026 at half past five in the evening");
+  const events = await eventsIn(home.leo, { period: "this_year" });
+  say(events.length === 1 && events[0]!.date === "2026-12-20" && events[0]!.time === "17:30", `event: Leo sees ${JSON.stringify(events.map(({ name, date, time }) => ({ name, date, time })))}`);
 
-  await request(home.aarav, "Start a story with choices where I fly a spaceship and find a lost planet, with at least two endings");
-  const [story] = await myStories(home.aarav, {});
+  await request(home.leo, "Start a story with choices where I fly a spaceship and find a lost planet, with at least two endings");
+  const [story] = await myStories(home.leo, {});
   const [row] = story ? await db.select().from(stories).where(eq(stories.id, story.id)) : [];
   const parts = row?.shape?.parts ?? [];
   say(story?.kind === "playable" && parts.filter((part) => part.ending).length >= 2, `story: "${story?.title}", ${parts.length} parts, ${parts.filter((part) => part.ending).length} endings, ${Object.keys(row?.shape?.items ?? {}).length} items, can always be finished`);
@@ -124,11 +124,11 @@ console.log("\nJobs go to whoever the request names (8 tries)");
 let given = 0;
 for (let count = 0; count < 8; count++) {
   const home = await family();
-  await request(home.emma, "A chore list: Aarav feeds the cat every day, Raj washes the car on Saturdays, and anyone can water the garden");
-  const [list] = await myTaskLists(home.emma, {});
-  const jobs = list ? await tasksOfList(home.emma, { list: list.id }) : [];
+  await request(home.nora, "A chore list: Leo feeds the cat every day, Kabir washes the car on Saturdays, and anyone can water the garden");
+  const [list] = await myTaskLists(home.nora, {});
+  const jobs = list ? await tasksOfList(home.nora, { list: list.id }) : [];
   const who = (about: RegExp) => jobs.find((row) => about.test(row.name))?.who;
-  if (who(/cat/i) === "Aarav" && who(/car/i) === "Raj" && who(/garden/i) === "Anyone") given++;
+  if (who(/cat/i) === "Leo" && who(/car/i) === "Kabir" && who(/garden/i) === "Anyone") given++;
 }
 say(given === 8, `${given}/8`);
 
@@ -139,7 +139,7 @@ for (const words of ["Track the books I read", "A list of films I want to see", 
   let shared = 0;
   for (let count = 0; count < 3; count++) {
     const home = await family();
-    await request(home.emma, words);
+    await request(home.nora, words);
     shared += (await db.select().from(things).where(isNotNull(things.everyone))).length + (await db.select().from(shares)).length;
     await db.delete(shares);
     await db.update(things).set({ everyone: null });
@@ -159,12 +159,12 @@ const tryIt = async (name: string, work: () => Promise<string>) => {
 const expected: [string, boolean, boolean?][] = [["water", true, true], ["caffeine", true, true], ["salt", true, false], ["not a real molecule", false]];
 for (const [name, found, one] of expected) {
   await tryIt(`PubChem ${name}`, async () => {
-    const fact = (await lookUpFact(emma, { kind: "molecule", name })) as Record<string, unknown>;
+    const fact = (await lookUpFact(nora, { kind: "molecule", name })) as Record<string, unknown>;
     if (fact.found !== found || fact.one_molecule !== one) throw new Error(`It said ${JSON.stringify({ found: fact.found, one_molecule: fact.one_molecule })}`);
     return JSON.stringify({ found: fact.found, formula: fact.formula, atoms: (fact.atoms as unknown[] | undefined)?.length, one_molecule: fact.one_molecule });
   });
 }
-await tryIt("Web search", async () => (await lookUp(emma, { query: "why is Mars red" })).map((each) => each.source).join(", "));
+await tryIt("Web search", async () => (await lookUp(nora, { query: "why is Mars red" })).map((each) => each.source).join(", "));
 
 console.log(`\n${wrong ? `${wrong} wrong.` : "All right."} Spent $${(testSpent() - before).toFixed(4)} now, $${testSpent().toFixed(4)} in all.`);
 await connection.close();

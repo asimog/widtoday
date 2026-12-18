@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv, readSetting } from "@/config/env";
+import { PUBLIC_MODEL_ADDRESS, parseEnv, readSetting } from "@/config/env";
 import { readLimits } from "@/config/limits";
 import { kindOf, safely } from "@/server/log";
 
@@ -11,8 +11,8 @@ describe("settings", () => {
       filesAccess: null,
       dataKey: null,
       dailyKey: null,
+      setupKey: null,
       appAddress: "http://localhost:3000",
-      sampleFamily: false,
       pictures: null,
       narration: null,
       liveUpdates: "chats",
@@ -25,12 +25,12 @@ describe("settings", () => {
   });
 
   it("treats a blank key as missing, so the service stays off", () => {
-    const given = { MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "  " };
+    const given = { MODEL_BASE_URL: PUBLIC_MODEL_ADDRESS, MODEL_STRONG: "big", MODEL_API_KEY: "  " };
     expect(parseEnv(given).models).toBeNull();
   });
 
   it("uses the strong model when no fast one is named", () => {
-    const given = { MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "k" };
+    const given = { MODEL_BASE_URL: PUBLIC_MODEL_ADDRESS, MODEL_STRONG: "big", MODEL_API_KEY: "k" };
     expect(parseEnv(given).models).toMatchObject({ strong: { id: "big" }, fast: { id: "big" } });
   });
 
@@ -40,13 +40,19 @@ describe("settings", () => {
   });
 
   it("reads prices as dollars for a million tokens", () => {
-    const given = { MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "k" };
+    const given = { MODEL_BASE_URL: PUBLIC_MODEL_ADDRESS, MODEL_STRONG: "big", MODEL_API_KEY: "k" };
     expect(parseEnv({ ...given, MODEL_STRONG_PRICE: "0.30/0.006/1.20" }).models?.strong.price).toEqual({
       input: 0.3,
       cached: 0.006,
       output: 1.2,
     });
     expect(() => parseEnv({ ...given, MODEL_STRONG_PRICE: "cheap" })).toThrow(/MODEL_STRONG_PRICE/);
+  });
+
+  it("uses the public model endpoint when none is named, and refuses any other, such as a dedicated one", () => {
+    expect(parseEnv({ MODEL_STRONG: "big", MODEL_API_KEY: "k" }).models?.baseUrl).toBe(PUBLIC_MODEL_ADDRESS);
+    expect(parseEnv({ MODEL_BASE_URL: `${PUBLIC_MODEL_ADDRESS}/`, MODEL_STRONG: "big", MODEL_API_KEY: "k" }).models?.baseUrl).toBe(PUBLIC_MODEL_ADDRESS);
+    expect(() => parseEnv({ MODEL_BASE_URL: "https://ai.example/v1", MODEL_STRONG: "big", MODEL_API_KEY: "k" })).toThrow(/MODEL_BASE_URL/);
   });
 
   it("names a wrong setting without showing its value", () => {
@@ -76,8 +82,8 @@ describe("limits", () => {
 
 describe("logs", () => {
   it("say what kind of failure it was, and never what a family wrote", async () => {
-    const cause = Object.assign(new Error('invalid input: "Grandpa\'s diagnosis"'), { code: "22P02" });
-    const error = new Error("Failed query: insert ... params: Grandpa's diagnosis", { cause });
+    const cause = Object.assign(new Error('invalid input: "Grandad\'s diagnosis"'), { code: "22P02" });
+    const error = new Error("Failed query: insert ... params: Grandad's diagnosis", { cause });
     expect(kindOf(error)).toBe("Error 22P02");
     await expect(safely("Saving", async () => Promise.reject(error))).rejects.toThrow(/^Saving failed: Error 22P02$/);
   });

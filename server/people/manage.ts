@@ -230,13 +230,6 @@ export const setChildMode = guarded(
   },
 );
 
-/** Moves this device to someone else in the household. Only the sample family's row of faces uses it. */
-export async function signedInAs(context: Context, to: string) {
-  const target = await member(context, to);
-  if (target.removedAt || target.pausedAt) throw new NotFound();
-  await context.db.update(signIns).set({ personId: target.id, childMode: false, heldFor: null, toldAt: new Date() }).where(eq(signIns.id, context.signInId));
-}
-
 const newOnes = (personId: string, signInId: string) =>
   and(active(personId), isNull(signIns.toldAt), ne(signIns.id, signInId));
 

@@ -5,10 +5,6 @@ import nextTs from "eslint-config-next/typescript";
 const APP = ["app", "agent", "components", "server", "shared", "config"];
 const files = (...folders) => folders.map((folder) => `${folder}/**/*.{ts,tsx}`);
 
-const noMock = {
-  regex: "(^|/)mock(/|$)",
-  message: "The app never imports sample data. It must work with mock/ deleted.",
-};
 const noOtherTables = {
   regex: "^@/server/.*/tables$|^\\.\\./(.*/)?tables$",
   message: "Each part owns its tables. Call that part's functions instead.",
@@ -27,11 +23,11 @@ const restrict = (...patterns) => ({ "no-restricted-imports": ["error", { patter
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  { files: files(...APP), rules: restrict(noMock, noOtherTables) },
-  { files: files("shared"), rules: restrict(noMock, noOtherTables, noServerCode) },
-  { files: files("components", "app/shell"), rules: restrict(noMock, noOtherTables, noServerCode, noToolList) },
+  { files: files(...APP), rules: restrict(noOtherTables) },
+  { files: files("shared"), rules: restrict(noOtherTables, noServerCode) },
+  { files: files("components", "app/shell"), rules: restrict(noOtherTables, noServerCode, noToolList) },
   // Foreign keys are the one reason for a table file to name another part's tables.
-  { files: ["server/**/tables.ts"], rules: restrict(noMock) },
+  { files: ["server/**/tables.ts"], rules: { "no-restricted-imports": "off" } },
   {
     files: files(...APP),
     ignores: ["config/env.ts"],

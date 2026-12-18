@@ -26,7 +26,7 @@ export function ReadyScreen({ page, title, source, module }: { page: string; tit
   };
   return (
     <main className={styles.home}>
-      <p className={styles.quiet}><Link href="/family">← Family</Link></p>
+      <p className={styles.quiet}>{page === "knows" ? <Link href="/more">← More</Link> : <Link href="/family">← Family</Link>}</p>
       <h1 className={styles.hidden}>{title}</h1>
       <article className={styles.card} data-alone>
         <ProgramView

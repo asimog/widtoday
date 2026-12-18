@@ -15,7 +15,7 @@ import { jobs } from "@/server/jobs/tables";
 import { savedRequests } from "@/server/permissions/tables";
 import { seal } from "@/server/platform/secrets";
 import { startPrivateJob } from "@/server/jobs";
-import { blockedIn, chosen, closeReport, openReports, reportWrong, safetyFor, seeSafety, setChoice, soundsWorried } from "@/server/safety";
+import { blockedIn, chosen, safetyFor, seeSafety, setChoice, soundsWorried } from "@/server/safety";
 import { find } from "@/server/search";
 import { decisionShape, type Decision, type Kept, type PlanFacts, type PlanThing } from "@/shared/planning";
 import { emptyDatabase, freshHome, type TestHome } from "./home";
@@ -306,15 +306,6 @@ describe("keeping children safe", () => {
   it("notices when a child may need a grown-up", () => {
     expect(soundsWorried("my uncle hits me")).toBe(true);
     expect(soundsWorried("the ball hits the wall")).toBe(false);
-  });
-
-  it('tells only the people who run the home that something felt wrong', async () => {
-    await reportWrong(home.son, { words: "This scared me" });
-    await hidden(openReports(home.aunt, {}));
-    const [report] = await openReports(home.father, {});
-    expect(report).toMatchObject({ by: "Son", words: "This scared me" });
-    await closeReport(home.father, { id: report!.id });
-    expect(await openReports(home.mother, {})).toEqual([]);
   });
 
   it("hands a device to a child, who can't leave or sign in elsewhere", async () => {

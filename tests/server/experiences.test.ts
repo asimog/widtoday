@@ -1,4 +1,3 @@
-import { isLegacy } from "@/components/registry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import { recipes } from "@/agent/recipes";
@@ -358,9 +357,7 @@ it("the AI is told only about the components a request needs", () => {
   expect(small.components.Panel!.signature).not.toMatch(/BarChart|LineChart/);
   expect(small.components.Panel!.signature).toMatch(/Text \| Stat/);
   expect(generateSystemPrompt({ library: small })).not.toMatch(/BarChart\(/);
-  // Every domain at once still offers no ready-made topic card.
   const all = libraryFor(librarySpec, new Set(features.map((feature) => feature.id)));
-  expect(Object.keys(all.components).filter((name) => isLegacy(name))).toEqual([]);
   expect(Object.keys(all.components)).toContain("BarChart");
 });
 

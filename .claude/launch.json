@@ -2,8 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {"name":"widtoday","runtimeExecutable":"npm","runtimeArgs":["run","dev"],"port":3000},
-    {"name":"sample-family","runtimeExecutable":"node","runtimeArgs":["--env-file-if-exists=.env.local","mock/open.mjs","start"],"port":3112},
-    {"name":"family-home","runtimeExecutable":"node","runtimeArgs":["node_modules/next/dist/bin/next","start","-p","3113"],"port":3113,"env":{"APP_ADDRESS":"http://localhost:3113"}},
-    {"name":"sample-family-dev","runtimeExecutable":"node","runtimeArgs":["--env-file-if-exists=.env.local","mock/open.mjs","dev"],"port":3112}
+    {"name":"family-home","runtimeExecutable":"node","runtimeArgs":["node_modules/next/dist/bin/next","start","-p","3113"],"port":3113,"env":{"APP_ADDRESS":"http://localhost:3113"}}
   ]
 }

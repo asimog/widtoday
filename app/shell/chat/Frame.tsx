@@ -6,6 +6,7 @@ import { AgentInterface, useThread, useThreadList } from "@openuidev/react-ui";
 import "@openuidev/react-ui/styles/index.css";
 import { Compass, House, Menu, MessageCircle, PanelLeftClose, Users } from "lucide-react";
 import { KnownLooks } from "@/components/art/scene";
+import { KnownPhotos } from "@/components/basic/face";
 import type { Thread, ThreadMessage } from "@/shared/chat";
 import { appAction } from "../app-action";
 import { useAsk } from "../AskProvider";
@@ -173,7 +174,7 @@ export function Frame({ seconds, live, threads, children }: { seconds: number; l
   const unread = [...value.threads.values()].some((each) => each.isNew);
 
   return (
-    <KnownLooks value={home.looks}>
+    <KnownLooks value={home.looks}><KnownPhotos value={home.photos}>
       <ChatsContext value={value}>
         <div className={styles.frame} data-toolbar={hidden ? "hidden" : "shown"} data-at={at === "stage" ? "stage" : talking ? "chat" : "page"}>
           <div className={styles.agent}>
@@ -219,6 +220,6 @@ export function Frame({ seconds, live, threads, children }: { seconds: number; l
           </nav>
         </div>
       </ChatsContext>
-    </KnownLooks>
+    </KnownPhotos></KnownLooks>
   );
 }

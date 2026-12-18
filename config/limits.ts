@@ -92,11 +92,6 @@ const definitions = {
   webPageCharacters: limit("WEB_PAGE_CHARACTERS", 1500, whole),
   /** The only websites a child's search may reach. Empty until the family has chosen some. */
   childSites: limit<string[]>("CHILD_SITES", [], siteList),
-  /** For an install that shows the sample family: requests to the AI from each visitor's copy. */
-  demoRequestsPerDay: limit("DEMO_REQUESTS_PER_DAY", 30, whole),
-  /** New copies of the sample family in a day, and how long one that nobody opens is kept. */
-  sampleCopiesPerDay: limit("SAMPLE_COPIES_PER_DAY", 300, whole),
-  sampleCopyDays: limit("SAMPLE_COPY_DAYS", 3, whole),
 
   /** Pictures and readings from a service are kept this long, then made again if they are needed. */
   madeFileDays: limit("MADE_FILE_DAYS", 60, whole),

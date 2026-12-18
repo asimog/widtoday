@@ -171,15 +171,3 @@ export function AskProvider({ home: first, keepCopies, children }: { home: HomeV
     </AskContext>
   );
 }
-
-/** Tells the people who run the home that something felt wrong. It is on every screen. */
-export function FeelsWrong({ about }: { about?: string }) {
-  const { say } = useAsk();
-  const [sent, setSent] = useState(false);
-  if (sent) return <p className={styles.quiet}>Thank you for telling us. The grown-ups who run your home will see this.</p>;
-  return (
-    <button type="button" className={styles.wrong} onClick={() => void appAction("report", { about: about ?? null }).then((done) => (done.ok ? setSent(true) : say(done.message)))}>
-      Something feels wrong
-    </button>
-  );
-}

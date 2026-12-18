@@ -52,7 +52,7 @@ export const addRelativeTool = defineTool({
   name: "add_relative",
   description:
     "Add someone to the family tree who isn't part of this home. `relation` is what they are to the person in `of`, " +
-    "such as the parent of Grandpa.",
+    "such as the parent of Grandad.",
   feature: "memories",
   kind: "save",
   usedBy: "screen",

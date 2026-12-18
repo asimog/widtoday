@@ -13,9 +13,9 @@ const texts = async (session: TestHome["mother"], chat: Parameters<typeof openCh
 
 describe("private chats", () => {
   it("are seen by the two people in them and nobody else, the Owner included", async () => {
-    await sendMessage(home.son, { chat: { person: home.id("Grandfather") }, text: "Hello Grandpa" });
+    await sendMessage(home.son, { chat: { person: home.id("Grandfather") }, text: "Hello Grandad" });
     await sendMessage(home.grandfather, { chat: { person: home.id("Son") }, text: "Hello my boy" });
-    expect(await texts(home.son, { person: home.id("Grandfather") })).toEqual(["Hello Grandpa", "Hello my boy"]);
+    expect(await texts(home.son, { person: home.id("Grandfather") })).toEqual(["Hello Grandad", "Hello my boy"]);
     const { id } = await openChat(home.son, { chat: { person: home.id("Grandfather") } });
     await hidden(openChat(home.mother, { chat: { group: id! } }));
     expect(await texts(home.mother, { person: home.id("Son") })).toEqual([]);
@@ -47,7 +47,7 @@ describe("private chats", () => {
     const { messages } = await openChat(home.son, { chat: { person: home.id("Grandfather") } });
     await hidden(removeMessage(home.grandfather, { id: messages[0]!.id }));
     await removeMessage(home.son, { id: messages[0]!.id });
-    expect(await texts(home.grandfather, { person: home.id("Son") })).not.toContain("Hello Grandpa");
+    expect(await texts(home.grandfather, { person: home.id("Son") })).not.toContain("Hello Grandad");
   });
 });
 

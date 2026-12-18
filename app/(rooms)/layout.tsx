@@ -1,14 +1,15 @@
 import { homeView } from "@/app/home-view";
 import { currentSession } from "@/app/session";
-import { ComeIn } from "@/app/shell/SampleFamily";
 import { Forget } from "@/app/shell/Forget";
+import { FrontDoor } from "@/app/shell/FrontDoor";
+import { database } from "@/server/platform/database";
+import { needsSetUp, setUpNeedsKey } from "@/server/people/passwords";
 import { inDevelopment } from "@/config/env";
 import { limits } from "@/config/limits";
 import { liveIsOn } from "@/server/platform/live";
 import { Shell } from "@/app/shell/Shell";
 import { safely } from "@/server/log";
 import { myThreads } from "@/server/family";
-import { sampleFaces, showsSample } from "@/server/sample";
 import { myChoices } from "@/server/safety";
 import styles from "./front-door.module.css";
 
@@ -19,14 +20,13 @@ export default async function RoomsLayout({ children }: { children: React.ReactN
     return (
       <main className={styles.page}>
         <Forget />
-        <h1>WidToday</h1>
-        {(await showsSample()) ? <ComeIn /> : <p>Open the link you were given to come in.</p>}
+        <FrontDoor setUp={await needsSetUp(await database())} needsKey={setUpNeedsKey()} />
       </main>
     );
   }
-  const [home, choices, faces, threads] = await safely("Opening the app", () => Promise.all([homeView(session), myChoices(session, {}), sampleFaces(session, {}), myThreads(session, {})]));
+  const [home, choices, threads] = await safely("Opening the app", () => Promise.all([homeView(session), myChoices(session, {}), myThreads(session, {})]));
   return (
-    <Shell home={home} easier={choices.easier_to_read} faces={faces} keepCopies={!inDevelopment} chat={{ seconds: limits().chatSeconds, live: liveIsOn(), threads }}>
+    <Shell home={home} easier={choices.easier_to_read} keepCopies={!inDevelopment} chat={{ seconds: limits().chatSeconds, live: liveIsOn(), threads }}>
       {children}
     </Shell>
   );

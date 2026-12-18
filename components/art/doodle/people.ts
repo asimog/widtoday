@@ -190,7 +190,7 @@ export function lookFrom(name: string, pick: (seed: string) => { whole: (from: n
 
 /**
  * How someone looks in one picture. The family's own description wins, and the story decides their
- * age: in a story about Grandpa as a boy, he is a boy with the same face and colours.
+ * age: in a story about Grandad as a boy, he is a boy with the same face and colours.
  */
 export function lookIn(known: Record<string, Look>, name: string, pick: Parameters<typeof lookFrom>[1], age?: Look["age"]): Look {
   const mine = known[name.trim().toLowerCase()];

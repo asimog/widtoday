@@ -58,6 +58,8 @@ export type HomeView = {
   cards: CardId[];
   /** How people and characters the family has described are drawn, by name. */
   looks: Record<string, Look>;
+  /** Pictures people uploaded of themselves, by name in small letters. */
+  photos: Record<string, string>;
   /** Whether pictures and a reading voice from a service are on for this person. */
   studio: { pictures: boolean; narration: boolean };
   /** The device shows only a child's home. */

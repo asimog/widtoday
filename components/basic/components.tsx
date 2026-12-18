@@ -5,9 +5,8 @@ import { action, defineComponent, reactive, useIsStreaming, useStateField } from
 import { TrendingUp, TriangleAlert } from "lucide-react";
 import { z } from "zod/v4";
 import { TONES } from "@/components/tokens";
-import { isLegacy } from "@/components/registry";
 import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
-import { catalogue, catalogueEveryday, catalogueFamily, catalogueSenior } from "./catalogue";
+import { catalogue } from "./catalogue";
 import { Face } from "./face";
 import { familyComponents } from "./family";
 import { familyParts } from "./family-parts";
@@ -280,6 +279,4 @@ export const basicGroups = [
   { name: "Family history", components: ["FamilyTree", "FamilyStories"] },
   { name: "Check-ins", components: ["CheckInCard"] },
   { name: "Who sees it", components: ["AudienceBadge", "NewFrom"] },
-  // Kept so saved screens open. Never offered: a composed Card does the same.
-  { name: "Earlier cards", components: [...catalogueFamily, ...catalogueEveryday, ...catalogueSenior].map((each) => each.name).filter((name) => isLegacy(name)) },
 ];

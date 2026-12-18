@@ -4,14 +4,13 @@ import { logFailure } from "@/server/log";
 import { tidyMade } from "@/server/made";
 import { tidyRequests } from "@/server/permissions/guard";
 import { tidyReminders } from "@/server/reminders";
-import { tidySample } from "@/server/sample";
 
 /**
  * The once-a-day tidy. Each part runs even if another fails, and every failure is named in the
  * answer, so the host's log shows it. Nothing anyone is waiting for may depend on this.
  */
 export async function dailyTidy() {
-  const parts = { files: tidyFiles, requests: tidyRequests, jobs: tidyJobs, reminders: tidyReminders, sample: tidySample, made: tidyMade };
+  const parts = { files: tidyFiles, requests: tidyRequests, jobs: tidyJobs, reminders: tidyReminders, made: tidyMade };
   const done: Record<string, unknown> = {};
   const failed: string[] = [];
   for (const [name, run] of Object.entries(parts)) {

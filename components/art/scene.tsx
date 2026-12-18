@@ -15,7 +15,7 @@ import { DrawnPicture } from "./picture";
 
 /** How the experience around a scene draws it. One style for everything on the page. */
 export const SceneStyle = createContext<Style>("storybook");
-/** People the family has already described, by name, so Grandpa looks like Grandpa in every story. */
+/** People the family has already described, by name, so Grandad looks like Grandad in every story. */
 export const KnownLooks = createContext<Record<string, Look>>({});
 /** Lets an experience bring a scene to life with its own animation engine. One engine for each experience. */
 export const Enter = createContext<(scene: HTMLElement) => (() => void) | void>(() => {});

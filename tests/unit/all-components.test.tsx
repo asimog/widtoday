@@ -22,17 +22,15 @@ import { library as slidesLibrary } from "@/components/experiences/slides";
 import { library as treasureLibrary } from "@/components/experiences/treasure";
 import { PlanContext, type PlanValue } from "@/components/plan/context";
 import { library as planLibrary } from "@/components/plan/library";
-import { EARLIER_DISCOVER, REGISTRY } from "@/components/registry";
+import { REGISTRY } from "@/components/registry";
 import pageSpec from "@/components/generated/page.spec.json";
 import planSpec from "@/components/generated/plan.spec.json";
 import { specs } from "@/server/programs/libraries";
-import { LIFE_IDS, LIVES } from "@/shared/life";
 import type { PlanView } from "@/shared/planning";
 
 /*
  * Exhaustive rendering and interaction tests for every registered component in every WidToday
  * library: core, capabilities, page layout, private planner, and all seven experience libraries
- * (legacy cards and all 16 family-life libraries are also verified in saved-screens.test.tsx).
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -191,7 +189,7 @@ phCard = PhotoCard("Garden bench", "${UUID_1}", "By the gate", @ToAssistant("ope
 alb = PhotoAlbum(["${UUID_1}", "${UUID_2}"], ["One", "Two"])
 addPh = AddPhoto("Add a photo", $ph)
 recV = RecordVoice("Say a memory", $rec)
-rec = Recording("Grandpa's song", "${UUID_2}")
+rec = Recording("Grandad's song", "${UUID_2}")
 vn = VoiceNote("${UUID_2}", "Happy birthday", "Maya")
 ps = PhotoStory(["${UUID_1}", "${UUID_2}"], ["First photo", "Second photo"])
 tl = Timeline(["First steps", "School day"], ["In the hall", "Uniform"], ["2020", "2024"], ["milestone", "birth"], ["${UUID_1}", "${UUID_2}"], ["${UUID_2}", ""], ["Leo", "Leo"])
@@ -257,7 +255,7 @@ co = Callout("Notice how the lines change.", "normal")
 ph = Photo("${UUID_1}", "Experiment setup")
 mt = Meter("Ball speed", "ball", "speed")
 gr = Graph("Sugar", ["sugar"], "amount")
-di = Dial("Scale factor", $dial, 1, 10, 1)
+di = Slider("Scale factor", $dial, 1, 10, 1)
 fc = Fact("Result", $dial * 2)`;
 
 const makeAllProgram = `root = Creation("Scrapbook keepsake", "cork", [t, p, pp, n, s, tk, dp, bm])
@@ -403,10 +401,8 @@ const planContextValue = (): PlanValue => ({
 const planAllProgram = `root = PlanHome([CareMap("Nora"), PersonPicker(), SituationPicker("Nora"), KeepsakeList(), RoleList(), WishList(), DutyCover(), PaperReach(), KeepKeepsake("Brass compass"), KeepRecipe("Apple tart"), MoneyBridge(), PlanCompare(), GapCard("School run"), PlanSummary()], [Passing(["Brass compass"], ["Sam"], "Nora", 18, null, "Maya"), Acting("carries out what is decided", "Sam", null, "Maya", "when needed"), Wish("Plant a tree", "Brass compass", "Sam")])`;
 
 describe("component inventory coverage", () => {
-  it("covers every non-legacy component in REGISTRY, page, plan, experiences, and all 16 life libraries", () => {
-    const coreAndCap = Object.entries(REGISTRY)
-      .filter(([, entry]) => entry.tier !== "legacy")
-      .map(([name]) => name);
+  it("covers every component in REGISTRY, page, plan, experiences, and all 16 life libraries", () => {
+    const coreAndCap = Object.keys(REGISTRY);
     const combined = `${moduleCoreProgram}\n${moduleCapabilitiesProgram}`;
     for (const name of coreAndCap) {
       expect(combined, `module component ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
@@ -429,13 +425,11 @@ describe("component inventory coverage", () => {
     for (const name of Object.keys(specs.make.components)) expect(makeAllProgram, `make ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
     for (const name of Object.keys(specs.treasure.components)) expect(treasureAllProgram, `treasure ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
 
-    const coveredDiscoverExtras = new Set<string>(["Compare", "SpaceScale", "EngineInside", "HeartInside", "VolcanoInside", "Model", "Part", "Stream", "FactCard", "Molecule", "TryFormula", "FallingThings", "Body", "SolarSystem"]);
+    const coveredDiscoverExtras = new Set<string>(["Compare", "SpaceScale", "FactCard", "Molecule", "TryFormula"]);
     for (const name of Object.keys(specs.discover.components)) {
       if (coveredDiscoverExtras.has(name)) continue;
       expect(discoverAllProgram, `discover ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
     }
-    expect(EARLIER_DISCOVER.every((name) => coveredDiscoverExtras.has(name) || discoverAllProgram.includes(`${name}(`))).toBe(true);
-    expect(LIFE_IDS.every((id) => LIVES[id].parts.length > 0)).toBe(true);
   });
 });
 
@@ -722,7 +716,7 @@ describe("SSR and live DOM rendering across all component libraries", () => {
     expect(treasureHtml).toContain("Kept on trips by sea.");
   });
 
-  it("renders Discover (World + all 35 worldParts + Compare + Dial/Fact + TryFormula + SpaceScale + FactCard + Molecule + 3D/Physics containers)", async () => {
+  it("renders Discover (World + all 35 worldParts + Compare + Slider/Fact + TryFormula + SpaceScale + FactCard + Molecule + 3D/Physics containers)", async () => {
     const factLookup = vi.fn(async (kind: string, name: string) =>
       name === "Mars" ? { found: true, source: "NASA", title: "Mars", rows: [{ label: "Moons", value: "2" }] } : { found: false, source: "NASA" },
     );
@@ -740,13 +734,13 @@ describe("SSR and live DOM rendering across all component libraries", () => {
     // Guess interaction
     await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".wt-guess button")].find((b) => b.textContent === "Same time")!.click());
     expect(host.textContent).toContain("You think: Same time. Now try it and see.");
-    // Dial -> reactive Fact
+    // Slider -> reactive Fact
     expect(host.textContent).toContain("10");
     const dialSlider = [...host.querySelectorAll<HTMLInputElement>('.wt-field input[type="range"]')].find((_, i) => host.querySelectorAll(".wt-field label")[i]?.textContent === "Scale factor")!;
     await setInput(dialSlider, "7");
     expect(host.textContent).toContain("14");
 
-    // Compare, TryFormula, SpaceScale, FactCard, Molecule, SolarSystem, VolcanoInside, EngineInside, HeartInside, Model, FallingThings
+    // Compare, TryFormula, SpaceScale, FactCard, Molecule
     const extrasProgram = (show: string) =>
       `root = Discovery("Explore", s, "Science works consistently.", WhatIf("Again", @ToAssistant("again")), [fc])\ns = ${show}\nfc = FactCard("planet", "Mars")`;
     const cases: [string, string][] = [
@@ -755,12 +749,6 @@ describe("SSR and live DOM rendering across all component libraries", () => {
       ["SpaceScale", `SpaceScale("Jupiter")`],
       ["FactCard", `FactCard("planet", "UnknownWorld")`],
       ["Molecule", `Molecule("caffeine")`],
-      ["SolarSystem", `SolarSystem("Mars")`],
-      ["VolcanoInside", `VolcanoInside(0.85)`],
-      ["EngineInside", `EngineInside(3)`],
-      ["HeartInside", `HeartInside(80)`],
-      ["Model", `Model([Part("gear", "gear", "#f2b134", [1, 1, 0.2], [0, 0, 0], "wheel", 1, [1, 0, 0]), Stream([[0, 0, 0], [1, 0, 0]], "#3f9a58", 1)], "Gears turning", "Speed")`],
-      ["FallingThings", `FallingThings([Body("🪨", 5, 0.1, 0), Body("🪶", 0.01, 0, 1)], 9.8, 1)`],
     ];
     for (const [label, expr] of cases) {
       const { host: extraHost } = await mount(
@@ -772,12 +760,6 @@ describe("SSR and live DOM rendering across all component libraries", () => {
       );
       await wait(40);
       expect(extraHost.textContent, label).toContain("Science works consistently.");
-      if (label === "VolcanoInside") {
-        expect(extraHost.textContent).toContain("Gas bursts out all at once");
-        const toggle = [...extraHost.querySelectorAll("button")].find((b) => b.textContent === "Close it up")!;
-        await act(async () => toggle.click());
-        expect(toggle.getAttribute("aria-pressed")).toBe("false");
-      }
       if (label === "SpaceScale") {
         expect(extraHost.textContent).toContain("From Earth to Jupiter");
       }

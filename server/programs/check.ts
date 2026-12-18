@@ -1,5 +1,5 @@
 import { ACTION_STEPS, createParser, parseExpression, split, tokenize, type ASTNode } from "@openuidev/lang-core";
-import { drawsCard, isLegacy, presses, REGISTRY } from "@/components/registry";
+import { drawsCard, presses, REGISTRY } from "@/components/registry";
 import { isScreen, type LibraryId } from "@/shared/experiences";
 import type { Tool } from "@/shared/tools";
 import { specs, versionOf } from "./libraries";
@@ -27,11 +27,6 @@ export type CheckWith = {
   allowed?: ReadonlySet<string>;
   /** The blocked subjects found in some words, for a child. */
   blocked?: (text: string) => string[];
-  /**
-   * Components the program already had before this change. A legacy component is accepted only here,
-   * so a saved screen that has one can still be changed. A new program never has any.
-   */
-  kept?: ReadonlySet<string>;
 };
 
 export const librarySpec = specs.module;
@@ -345,7 +340,7 @@ function unsafeWords(words: string[], source: string, statements: Statement[], b
   return found;
 }
 
-export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, allowed, blocked, kept }: CheckWith, id: LibraryId): Promise<Checked> {
+export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, allowed, blocked }: CheckWith, id: LibraryId): Promise<Checked> {
   const library = libraryOf(id);
   const { components, root: ROOT } = library;
   const problems: Problem[] = [];
@@ -509,9 +504,6 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
       }
       if (!components.has(each.name)) return;
       if (allowed && !allowed.has(each.name)) ours("not-offered", `${each.name} isn't one of the components for this request. Use another.`, name);
-      else if (isLegacy(each.name) && !kept?.has(each.name) && !allowed?.has(each.name)) {
-        ours("legacy", `${each.name} is kept only so screens made earlier still open. ${REGISTRY[each.name] ? "Build it from Card, Heading, Facts and the other pieces instead." : "Use one of the components offered instead."}`, name);
-      }
       if (!hasAction && doesSomething(each, library)) hasAction = true;
       if (each.name === "Amount" && each.args[0] && written(each.args[0]) !== undefined && typeof written(each.args[0]) === "number") {
         ours("bare-money", "Amount shows money, so write it with @Money, such as Amount(@Money(row.amount)).", name);

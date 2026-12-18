@@ -7,7 +7,7 @@ import { checksFor, gather } from "@/agent/context";
 import { createList } from "@/server/records/lists";
 import { addEntry, createTracker, entriesOfTracker } from "@/server/records/trackers";
 import { addToHome, myHome, openModule, saveModuleChange, saveNewModule } from "@/server/programs";
-import { checkModule, componentsIn, librarySpec, rendersToday, type CheckWith } from "@/server/programs/check";
+import { checkModule, librarySpec, type CheckWith } from "@/server/programs/check";
 import { startOf } from "@/shared/days";
 import { freshHome, type TestHome } from "./home";
 
@@ -102,20 +102,6 @@ three = Stat("Three", 3)
 four = Stat("Four", 4)
 five = Stat("Five", 5)`;
     expect(await codes(five)).toContain("wrong-value");
-  });
-
-  it("still shows screens made with the old ready-made cards, and lets them be changed", async () => {
-    const old = `root = Panel("A home", [bill, duty, keep, account])
-bill = BillCard("Rent", 22000, "1st", "Sam", null)
-duty = DutyCard("School run", null, "Aarav", "Sam", "Weekdays", null)
-keep = KeepsakeCard("The watch", "It still runs.", "Grandpa")
-account = AccountCard("Bank", "Current", null, null, null)`;
-    // Today's components still show it as it was saved.
-    expect(rendersToday(old, "module")).toEqual([]);
-    // A change to it keeps the cards it already had.
-    const changed = `${old.replace('[bill, duty, keep, account]', '[bill, duty, keep, account, more]')}\nmore = Button("Tidy this up", @ToAssistant("Tidy this up"))`;
-    expect(await codes(changed)).toContain("legacy");
-    expect((await checkModule(changed, { ...checks, kept: componentsIn(old) })).problems).toEqual([]);
   });
 
   it("draws while it is still arriving, after any line", () => {

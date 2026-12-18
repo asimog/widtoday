@@ -87,7 +87,7 @@ describe.each(stores)("files kept in %s", (_, make) => {
   beforeAll(() => setStore(make()));
   const hidden = (work: Promise<unknown>) => expect(work).rejects.toThrow("not_found");
 
-  it("open only once they have arrived, and only to people who may see them", async () => {
+  it("open only once they have arrived, and a photo to everyone at home", async () => {
     const started = await startUpload(home.mother, { kind: "photo", type: "image/png", bytes: PNG.length });
     await hidden(openFile(home.mother, { id: started.id }));
 
@@ -96,13 +96,18 @@ describe.each(stores)("files kept in %s", (_, make) => {
     expect((await read(home.mother, id)).equals(PNG)).toBe(true);
     expect((await read(home.mother, id, { preview: true })).equals(JPEG)).toBe(true);
     expect((await read(home.mother, id, { range: { start: 4, end: 9 } })).equals(PNG.subarray(4, 10))).toBe(true);
+    // Every photo is shared with everyone at home.
     for (const other of [home.father, home.son]) {
-      await hidden(openFile(other, { id }));
-      expect((await myFiles(other, {})).map((file) => file.id)).not.toContain(id);
+      expect((await read(other, id)).equals(PNG)).toBe(true);
+      expect(await myFiles(other, { kinds: ["photo"] })).toContainEqual(expect.objectContaining({ id, caption: "The beach" }));
     }
-    await setSharing(home.mother, { id, people: [{ person: home.id("Son"), can: "see" }], everyone: null });
-    expect((await read(home.son, id)).equals(PNG)).toBe(true);
-    expect(await myFiles(home.son, { kinds: ["photo"] })).toContainEqual(expect.objectContaining({ id, caption: "The beach" }));
+    // Other files stay with the person until they share them.
+    const drawing = await upload(home.mother, PNG, { kind: "drawing", type: "image/png" });
+    await finishUpload(home.mother, { id: drawing });
+    await hidden(openFile(home.father, { id: drawing }));
+    await setSharing(home.mother, { id: drawing, people: [{ person: home.id("Son"), can: "see" }], everyone: null });
+    expect((await read(home.son, drawing)).equals(PNG)).toBe(true);
+    await hidden(openFile(home.father, { id: drawing }));
   });
 
   it("are refused when they aren't what they say, whatever the browser calls them", async () => {

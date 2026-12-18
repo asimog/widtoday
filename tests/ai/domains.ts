@@ -15,8 +15,6 @@ import { addItem, createList } from "@/server/records/lists";
 import { addMedicine } from "@/server/records/medicines";
 import { createTaskList } from "@/server/records/tasks";
 import { creationActions } from "@/server/records/creations";
-import { componentsIn } from "@/server/programs/check";
-import { isLegacy } from "@/components/registry";
 import type { AskEvent } from "@/shared/programs";
 
 const runs = Number(process.argv[2] ?? 2);
@@ -64,7 +62,7 @@ async function home() {
   return { asha, nanaji };
 }
 
-type Result = { ok: boolean; first: boolean; repaired: boolean; secondTry: boolean; did: boolean; codes: string[]; legacy: string[]; error?: string };
+type Result = { ok: boolean; first: boolean; repaired: boolean; secondTry: boolean; did: boolean; codes: string[]; error?: string };
 
 async function one(request: (typeof requests)[number], run: number): Promise<Result> {
   const { asha, nanaji } = await home();
@@ -81,7 +79,6 @@ async function one(request: (typeof requests)[number], run: number): Promise<Res
     secondTry: Boolean(trace?.secondTry),
     did,
     codes: [...new Set([...(trace?.firstProblems ?? []), ...(trace?.finalProblems ?? [])].map((each) => each.code))],
-    legacy: saved ? [...componentsIn(saved.source)].filter(isLegacy) : [],
     error: failed ? `${failed.message} ${failed.details.join(" ")}` : trace?.error,
   };
   writeFileSync(`${folder}/${request.words.replace(/\W+/g, "-").slice(0, 40)}-${run}.json`, JSON.stringify({ request, result, saved: saved?.source, events: events.filter((each) => each.type !== "preview"), trace }, null, 2));
@@ -96,7 +93,6 @@ for (const request of requests) {
   passed += count((each) => each.ok);
   for (const each of results) for (const code of each.codes) allCodes.set(code, (allCodes.get(code) ?? 0) + 1);
   console.log(`${count((each) => each.ok)}/${runs} (first ${count((each) => each.first)}, repaired ${count((each) => each.repaired)}, second try ${count((each) => each.secondTry)}${request.domain === "do" ? `, done by the app's card ${count((each) => each.did)}` : ""})  [${request.domain}] ${request.words}`);
-  for (const each of results.filter((one) => one.legacy.length)) console.log(`     LEGACY IN A NEW PROGRAM: ${each.legacy.join(", ")}`);
   for (const error of new Set(results.filter((each) => !each.ok).map((each) => `${each.codes.join(", ")} ${each.error ?? ""}`.slice(0, 300)))) console.log(`     ${error}`);
 }
 console.log(`\nPassed ${passed}/${runs * requests.length}. Problems seen, by code: ${[...allCodes].sort((a, b) => b[1] - a[1]).map(([code, n]) => `${code} ${n}`).join(", ") || "none"}.`);

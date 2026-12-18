@@ -1,6 +1,6 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel, LanguageModelUsage } from "ai";
-import { env } from "@/config/env";
+import { env, PUBLIC_MODEL_OWNER } from "@/config/env";
 
 export type Price = { input: number; cached: number; output: number };
 export type ChosenModel = {
@@ -14,6 +14,35 @@ export type ChosenModel = {
 
 export class ModelsOff extends Error {}
 
+type Listed = { id: string; owned_by?: string };
+let confirmed: Promise<void> | undefined;
+
+/**
+ * Checks once that every model in use is in the public catalogue, owned by the provider itself,
+ * so a dedicated endpoint is never called. A failed check is tried again on the next call.
+ */
+export function confirmPublicModels(read: typeof fetch = fetch): Promise<void> {
+  return (confirmed ??= (async () => {
+    const { models } = env();
+    if (!models) throw new ModelsOff("No model is set up.");
+    const response = await read(`${models.baseUrl}/models`, { headers: { authorization: `Bearer ${models.apiKey}` } });
+    if (!response.ok) throw new ModelsOff(`The public model list could not be read (${response.status}).`);
+    const { data } = (await response.json()) as { data?: Listed[] };
+    const shared = new Set((data ?? []).filter((model) => model.owned_by === PUBLIC_MODEL_OWNER).map((model) => model.id));
+    const refused = [...new Set([models.strong.id, models.fast.id])].filter((id) => !shared.has(id));
+    if (refused.length) throw new ModelsOff(`Only public models are used, and these aren't: ${refused.join(", ")}.`);
+  })().catch((error: unknown) => {
+    confirmed = undefined;
+    throw error;
+  }));
+}
+
+/** Every call to the model waits for the public check first. */
+const publicOnly: typeof fetch = async (input, init) => {
+  await confirmPublicModels();
+  return fetch(input, init);
+};
+
 /** `strong` makes new things. `fast` makes small changes. */
 export function chooseModel(kind: "strong" | "fast"): ChosenModel {
   const { models } = env();
@@ -25,6 +54,7 @@ export function chooseModel(kind: "strong" | "fast"): ChosenModel {
     baseURL: models.baseUrl,
     apiKey: models.apiKey,
     includeUsage: true,
+    fetch: publicOnly,
   });
   return { id, price, model: provider.chatModel(id), reasoning: models.reasoning, quickReasoning: models.quickReasoning };
 }

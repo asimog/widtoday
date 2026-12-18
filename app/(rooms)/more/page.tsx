@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Archive, Baby, ChevronRight, HeartHandshake, Images, MonitorSmartphone, PhoneCall, Pill, Search, SlidersHorizontal, Sparkles, Users, Wallet } from "lucide-react";
+import { Activity, Archive, Baby, BookOpenCheck, ChevronRight, CircleUserRound, HeartHandshake, MonitorSmartphone, PhoneCall, Pill, Search, SlidersHorizontal, Sparkles, Users, Wallet } from "lucide-react";
 import { signedInPerson } from "@/app/session";
 import { database } from "@/server/platform/database";
 import { featuresFor } from "@/server/permissions/guard";
@@ -14,10 +14,11 @@ export default async function MorePage() {
     {
       name: "For you",
       places: [
+        { href: "/more/profile", name: "Profile", Icon: CircleUserRound, colour: "blue" },
         { href: "/find", name: "Find something", Icon: Search, colour: "blue" },
         ...(has.has("information") || (await anythingToKnow(session)) ? [{ href: "/more/emergency", name: "Who to call, and what to know", Icon: PhoneCall, colour: "red" }] : []),
         ...(has.has("medicines") || has.has("checkins") ? [{ href: "/more/care", name: "Medicines and check-ins", Icon: Pill, colour: "green" }] : []),
-        ...(has.has("memories") ? [{ href: "/more/photos", name: "Photos", Icon: Images, colour: "orange" }] : []),
+        ...(has.has("information") ? [{ href: "/family/knows", name: "What our home knows", Icon: BookOpenCheck, colour: "blue" }] : []),
         // Absent, not marked as refused, for everyone who can't have it.
         ...(has.has("planning") ? [{ href: "/more/planning", name: "What if I died today?", Icon: HeartHandshake, colour: "purple" }] : []),
         { href: "/more/you", name: "Made for you", Icon: Sparkles, colour: "purple" },

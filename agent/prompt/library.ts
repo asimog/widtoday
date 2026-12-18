@@ -1,6 +1,6 @@
 import type { LibrarySpec } from "@openuidev/lang-core";
 import { features } from "@/config/features";
-import { coreNames, entryOf, isLegacy, namesFor, type Capability } from "@/components/registry";
+import { coreNames, entryOf, namesFor, type Capability } from "@/components/registry";
 
 /** The general behaviours a set of domains needs, besides the core every screen has. */
 export function capabilitiesOf(domains: ReadonlySet<string>): Set<Capability> {
@@ -20,15 +20,15 @@ export function libraryFor<Spec extends LibrarySpec>(library: Spec, domains: Rea
       if (name === library.root || inUse.has(name)) return false;
       const entry = entryOf(name, library.root);
       if (!entry) return false;
-      return entry.tier === "legacy" || (entry.tier === "capability" && !offered.has(name));
+      return entry.tier === "capability" && !offered.has(name);
     }),
   );
   return holdersNameCard(without(library, gone));
 }
 
-/** A library offered whole, but for its legacy components. A screen being changed keeps the ones it has. */
-export function withoutLegacy<Spec extends LibrarySpec>(library: Spec, inUse: ReadonlySet<string> = new Set()): Spec {
-  return holdersNameCard(without(library, new Set(Object.keys(library.components).filter((name) => isLegacy(name) && !inUse.has(name)))));
+/** A library offered whole. */
+export function wholeLibrary<Spec extends LibrarySpec>(library: Spec): Spec {
+  return holdersNameCard(library);
 }
 
 /**

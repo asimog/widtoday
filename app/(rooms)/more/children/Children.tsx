@@ -10,11 +10,10 @@ import styles from "../more.module.css";
 type Subjects = { allowed: string[]; added: string[] };
 type Props = {
   safety: { starting: { id: string; name: string }[]; bands: { id: string; name: string }[]; everyone: Subjects; children: { id: string; name: string; band: string; subjects: Subjects }[] };
-  reports: { id: string; by: string; words: string; at: string }[];
   devices: { id: string; device: string; person: string; on: boolean; thisOne: boolean }[];
 };
 
-export function Children({ safety, reports, devices }: Props) {
+export function Children({ safety, devices }: Props) {
   const router = useRouter();
   const { say } = useAsk();
   const [word, setWord] = useState<Record<string, string>>({});
@@ -22,20 +21,6 @@ export function Children({ safety, reports, devices }: Props) {
   const choose = (name: string, person: string, value: unknown) => void appAction("set_choice", { name, person, value }).then(then);
   return (
     <Screen title="Children" back={{ href: "/more", name: "More" }}>
-      {reports.length > 0 && (
-        <section className={styles.group} aria-labelledby="reports">
-          <h2 id="reports">Something felt wrong</h2>
-          <ul className={styles.list}>
-            {reports.map((each) => (
-              <li key={each.id} className={styles.card}>
-                <p><strong>{each.by}</strong> told us on {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(each.at))}.{each.words && ` “${each.words}”`}</p>
-                <p className={styles.quiet}>Talk to them about it. What they were looking at stays private to them.</p>
-                <button type="button" className="wt-button" data-style="quiet" onClick={() => void appAction("close_report", { id: each.id }).then(then)}>We&apos;ve talked about it</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {!safety.children.length && <p>There are no children in your home yet.</p>}
       {safety.children.map((child) => (
         <section key={child.id} className={styles.form} aria-label={child.name}>

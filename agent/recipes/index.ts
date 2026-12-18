@@ -96,9 +96,9 @@ rows = @Each(vote.rows, "o", VoteRow(o.name, o.count, o.who, o.mine, Action([@Se
   },
   {
     name: "Everything two people share, laid out by kind",
-    request: "A page for me and Grandpa",
+    request: "A page for me and Grandad",
     feature: "family",
-    program: readyPages.between("Grandpa", EXAMPLE_LIST),
+    program: readyPages.between("Grandad", EXAMPLE_LIST),
   },
   {
     name: "Trying out numbers, with nothing to load or save",

@@ -126,7 +126,7 @@ $step = 0
 saveStep = Mutation("tick_step", {id: "${ID}", step: $step})
 shelf = Shelf(["Story one"], ["${ID}"], ["story"])
 startCard = StartCard("story", "Begin", "Idea")
-faces = FamilyFaces(["Grandpa"], ["${ID}"])
+faces = FamilyFaces(["Grandad"], ["${ID}"])
 steps = Steps(["First step"], [false], $step, @Run(saveStep))`;
     const tools: Tools = { tick_step: async () => ((stepSaves += 1), { id: ID }) };
     const view = (extra: { streaming?: boolean; changing?: boolean }) => (

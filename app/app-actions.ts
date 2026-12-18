@@ -24,7 +24,7 @@ import { addMedicine, changeMedicine, checkMedicine, listMedicines, markDose } f
 import { addDecision, answerPlan, bringBackDecision, changeDecision, joinInPlan, keepLook, lookInPlan, removeDecision, seePlan, setPlanLevel } from "@/server/records/planning";
 import { tickTask } from "@/server/records/tasks";
 import { addReminder, dealWith, listReminders, whatIsDue } from "@/server/reminders";
-import { closeReport, myChoices, openReports, reportWrong, seeSafety, setChoice } from "@/server/safety";
+import { myChoices, seeSafety, setChoice } from "@/server/safety";
 import { decisionShape, SITUATIONS, type PlanLevel, type PlanLook } from "@/shared/planning";
 import { repeatRule } from "@/shared/repeat";
 import { choose, openStory, storySoFar, turnTo } from "@/server/records/stories";
@@ -240,9 +240,6 @@ const actions: Record<string, AppAction> = {
   set_choice: on(z.object({ name: z.string().max(40), person: z.uuid().nullable(), value: z.unknown() }), (session, input, call) =>
     setChoice(session, { ...input, value: input.value ?? null }, call)),
   safety: on(none, seeSafety),
-  report: on(z.object({ about: z.uuid().nullish(), words: z.string().max(1000).nullish() }), reportWrong),
-  reports: on(none, openReports),
-  close_report: on(id, closeReport),
   child_devices: on(none, childDevices),
   child_mode: on(z.object({ device: z.uuid(), child: z.uuid().nullable() }), setChildMode),
   spending: on(none, seeSpending),

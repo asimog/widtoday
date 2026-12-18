@@ -1,11 +1,10 @@
 "use client";
 
-import { Component, createContext, Fragment, lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { action, createLibrary, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
-import Matter from "matter-js";
+import { Component, createContext, Fragment, lazy, Suspense, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { action, createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { curve, FACT_KINDS, SPACE_STOPS, TOPICS, topics, type Topic, type TopicName } from "@/shared/science";
-import { listOf, piecesOf, shown, usePress } from "@/components/kit";
+import { piecesOf, shown, usePress } from "@/components/kit";
 import { FormulaPicture } from "./formula-picture";
 import { Photo } from "@/components/basic/catalogue";
 import { Slider } from "@/components/basic/components";
@@ -13,138 +12,16 @@ import { Choice } from "@/components/basic/family";
 import { Callout, Switch } from "@/components/basic/layout";
 import { Compare, Graph, Guess, LabBench, Meter, World } from "./lab";
 import { worldParts } from "./lab-parts";
-import type { ModelFlow, ModelPart } from "./inside-3d";
 
 /** A molecule's shape, from PubChem through our server. The app gives this; nothing here fetches by itself. */
 export type MoleculeFacts = { found: boolean; source: string; name?: string; formula?: string; one_molecule?: boolean; atoms?: { element: string; x: number; y: number; z: number }[]; bonds?: { from: number; to: number; order: number }[] };
 export const LookUpMolecule = createContext<(name: string) => Promise<MoleculeFacts>>(() => Promise.reject(new Error("Not connected")));
 
 const Curve = lazy(() => import("./curve"));
-const EngineView = lazy(() => import("./inside-3d").then((found) => ({ default: found.EngineView })));
-const HeartView = lazy(() => import("./inside-3d").then((found) => ({ default: found.HeartView })));
-const VolcanoView = lazy(() => import("./inside-3d").then((found) => ({ default: found.VolcanoView })));
 const SpaceView = lazy(() => import("./inside-3d").then((found) => ({ default: found.SpaceView })));
-const ModelView = lazy(() => import("./inside-3d").then((found) => ({ default: found.ModelView })));
 
-const WIDTH = 360;
-const FLOOR = 300;
-type Falling = { emoji?: string; kilograms?: number; bounce?: number; flutter?: number };
 
-export const Body = defineComponent({
-  name: "Body",
-  description: "One thing that falls, bounces and collides.",
-  props: z.object({
-    emoji: z.string().describe("what it looks like, such as 🪶"),
-    kilograms: z.number(),
-    bounce: z.number().describe("0 for clay, 0.5 for a football, 0.9 for a rubber ball"),
-    flutter: z.number().describe("how much air slows it: 0 for a stone, 1 for a feather"),
-  }),
-  component: () => null,
-});
 
-export const FallingThings = defineComponent({
-  name: "FallingThings",
-  description: "A physics engine. Things are dropped side by side and really fall, bounce and collide.",
-  props: z.object({
-    bodies: z.array(Body.ref),
-    gravity: z.number().describe("metres per second squared: Earth 9.8, Moon 1.6, Mars 3.7, Jupiter 24.8"),
-    air: z.number().describe("0 for none, 1 for Earth"),
-  }),
-  component: function FallingThingsView({ props }) {
-    const box = useRef<HTMLDivElement>(null);
-    const engine = useRef<Matter.Engine | null>(null);
-    const frame = useRef<HTMLDivElement>(null);
-    // The world is always the same size, so things fall the same way on every phone. Only the picture shrinks.
-    const [fits, setFits] = useState(1);
-    useEffect(() => {
-      if (!frame.current) return;
-      const watch = new ResizeObserver(([seen]) => setFits(Math.min(1, seen!.contentRect.width / WIDTH)));
-      watch.observe(frame.current);
-      return () => watch.disconnect();
-    }, []);
-    const [drop, dropAgain] = useState(0);
-    const [times, setTimes] = useState<(number | null)[]>([]);
-    const bodies = piecesOf(props.bodies, "Body").map((piece) => piece.props as Falling);
-    const key = JSON.stringify(bodies);
-    const gravity = Number(props.gravity ?? 9.8);
-    const air = Number(props.air ?? 1);
-
-    useEffect(() => {
-      const made = Matter.Engine.create();
-      engine.current = made;
-      const given = JSON.parse(key) as Falling[];
-      const balls = given.map((each, index) =>
-        Matter.Bodies.circle(((index + 1) * WIDTH) / (given.length + 1), 34, 22, {
-          restitution: Math.min(0.95, Math.max(0, Number(each.bounce) || 0)), friction: 0.05, frictionAir: 0, mass: Math.max(0.01, Number(each.kilograms) || 1),
-        }),
-      );
-      const walls = { isStatic: true };
-      Matter.Composite.add(made.world, [
-        ...balls,
-        Matter.Bodies.rectangle(WIDTH / 2, FLOOR + 30, WIDTH * 3, 60, walls),
-        Matter.Bodies.rectangle(-30, FLOOR / 2, 60, FLOOR * 3, walls),
-        Matter.Bodies.rectangle(WIDTH + 30, FLOOR / 2, 60, FLOOR * 3, walls),
-      ]);
-      const landed: (number | null)[] = given.map(() => null);
-      let frame = 0;
-      let steps = 0;
-      const step = () => {
-        Matter.Engine.update(made, 1000 / 60);
-        steps++;
-        balls.forEach((ball, index) => {
-          const shownBall = box.current?.children[index] as HTMLElement | undefined;
-          if (shownBall) shownBall.style.transform = `translate(${ball.position.x - 22}px, ${ball.position.y - 22}px) rotate(${ball.angle}rad)`;
-          if (landed[index] === null && ball.position.y > FLOOR - 24) {
-            landed[index] = steps / 60;
-            setTimes([...landed]);
-          }
-        });
-        frame = requestAnimationFrame(step);
-      };
-      frame = requestAnimationFrame(step);
-      return () => {
-        cancelAnimationFrame(frame);
-        Matter.Engine.clear(made);
-        engine.current = null;
-      };
-    }, [key, drop]);
-
-    // Moving a slider changes the world without dropping everything again.
-    useEffect(() => {
-      const made = engine.current;
-      if (!made) return;
-      made.gravity.scale = 0.001;
-      made.gravity.y = gravity / 9.8;
-      Matter.Composite.allBodies(made.world).forEach((each, index) => {
-        if (!each.isStatic) each.frictionAir = 0.14 * air * Math.max(0, Math.min(1, Number(bodies[index]?.flutter) || 0));
-      });
-    });
-
-    return (
-      <figure className="wt-engine">
-        <div ref={frame} className="wt-fall-frame" style={{ blockSize: (FLOOR + 10) * fits }}>
-        <div ref={box} className="wt-fall" style={{ inlineSize: WIDTH, blockSize: FLOOR, scale: fits }} role="img" aria-label={`${bodies.length} things falling`}>
-          {bodies.map((each, index) => (
-            // eslint-disable-next-line @next/next/no-img-element -- A small drawing from our own address.
-            <img key={index} src={`/art/${encodeURIComponent(shown(each.emoji))}`} alt="" width={44} height={44} />
-          ))}
-        </div>
-        </div>
-        <figcaption aria-live="polite">
-          {bodies.map((each, index) => (
-            <span key={index}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- Phones that lack the newest emoji still show it. */}
-              <img src={`/art/${encodeURIComponent(shown(each.emoji))}`} alt={shown(each.emoji)} width={24} height={24} /> {times[index] ? `${times[index]!.toFixed(1)} seconds` : "…"}
-            </span>
-          ))}
-        </figcaption>
-        <button type="button" className="wt-button" onClick={() => (setTimes([]), dropAgain(drop + 1))}>
-          Drop again
-        </button>
-      </figure>
-    );
-  },
-});
 
 /** 3Dmol wants an SDF file. Ours comes as atoms and bonds, so this writes one. */
 function sdf({ atoms = [], bonds = [] }: MoleculeFacts) {
@@ -298,44 +175,7 @@ export const TryFormula = defineComponent({
   },
 });
 
-const PLANETS = { Sun: 10, Mercury: 199, Venus: 299, Earth: 399, Mars: 499, Jupiter: 599, Saturn: 699, Uranus: 799, Neptune: 899 } as const;
-/** Everything in the solar system page except the view itself. */
-const ONLY_THE_VIEW = "header,.site-header,.exploration-shell,.solar-copy,.solar-controls,.solar-readout,.solar-live,footer,nav{display:none!important}";
 
-export const SolarSystem = defineComponent({
-  name: "SolarSystem",
-  description: "The real solar system today, from NASA and JPL data, to turn and zoom. It can start close to one planet.",
-  props: z.object({ look_at: z.enum(["everything", ...(Object.keys(PLANETS) as (keyof typeof PLANETS)[])]) }),
-  component: function SolarSystemView({ props }) {
-    const frame = useRef<HTMLIFrameElement>(null);
-    const target = props.look_at ?? "everything";
-    useEffect(() => {
-      const view = frame.current;
-      if (!view) return;
-      let tries = 0;
-      let held = 0;
-      const timer = setInterval(() => {
-        const page = view.contentDocument;
-        if (page?.head && !page.getElementById("wt-only-view")) page.head.append(Object.assign(page.createElement("style"), { id: "wt-only-view", textContent: ONLY_THE_VIEW }));
-        const button = target === "everything" ? page?.querySelector<HTMLElement>('[data-view="system"]') : page?.querySelector<HTMLElement>(`[data-planet="${PLANETS[target as keyof typeof PLANETS]}"]`);
-        // The page ignores a press while it is still starting, so this presses until the choice holds.
-        if (button?.getAttribute("aria-pressed") === "true") held++;
-        else {
-          held = 0;
-          button?.click();
-        }
-        if (held > 4 || ++tries > 50) clearInterval(timer);
-      }, 500);
-      return () => clearInterval(timer);
-    }, [target]);
-    return (
-      <figure className="wt-engine">
-        <iframe ref={frame} className="wt-space" src="/space/solar.html" title={target === "everything" ? "The solar system" : target} />
-        <figcaption>Positions from NASA/JPL. Pictures from Solar System Scope (CC BY 4.0).</figcaption>
-      </figure>
-    );
-  },
-});
 
 /** A device that can't draw in 3D still gets the words and the sliders. */
 class Drawn extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -357,64 +197,8 @@ function Own({ label, value, set, min, max, step = 1, says }: { label: string; v
   );
 }
 
-const STROKES = ["In: air and fuel are pulled in.", "Squeeze: they are pressed tight.", "Bang: a spark lights them and pushes the piston down.", "Out: the used gas is pushed away."];
-export const EngineInside = defineComponent({
-  name: "EngineInside",
-  description: "A car's petrol engine, cut open and running, to speed up and take apart. Has its own sliders.",
-  props: z.object({ speed: z.number().min(1).max(8).optional().describe("how fast it starts, 3 is gentle") }),
-  component: function EngineInsideView({ props }) {
-    const [speed, setSpeed] = useState(Math.min(8, Math.max(0, Number(props.speed ?? 2))));
-    const [apart, setApart] = useState(0);
-    const [stroke, setStroke] = useState(0);
-    return (
-      <div className="wt-engine">
-        <Drawn><EngineView speed={speed} apart={apart / 100} onStroke={setStroke} /></Drawn>
-        <p className="wt-says" aria-live="off">{speed > 4 ? "Each piston takes its turn, so the shaft never stops turning." : `First piston. ${STROKES[stroke]}`}</p>
-        <Own label="Speed" value={speed} set={setSpeed} min={0} max={8} step={0.5} says={speed ? "" : "Stopped"} />
-        <Own label="Take it apart" value={apart} set={setApart} min={0} max={100} />
-      </div>
-    );
-  },
-});
 
-const BEATS = ["The upper chambers squeeze.", "The lower chambers squeeze, and blood rushes out.", "It rests and fills up again."];
-export const HeartInside = defineComponent({
-  name: "HeartInside",
-  description: "A simplified human heart you can see through, beating, with blood moving in it. Has its own sliders for resting, running and taking it apart.",
-  props: z.object({ beats: z.number().min(40).max(200).optional().describe("beats in a minute: 60 asleep, 80 sitting, 150 running") }),
-  component: function HeartInsideView({ props }) {
-    const [beats, setBeats] = useState(Math.min(200, Math.max(40, Number(props.beats ?? 70))));
-    const [apart, setApart] = useState(0);
-    const [phase, setPhase] = useState(0);
-    return (
-      <div className="wt-engine">
-        <Drawn><HeartView beats={beats} apart={apart / 100} onBeat={setPhase} /></Drawn>
-        <p className="wt-says" aria-live="off">{beats > 110 ? "When you run, it beats faster so your muscles get more oxygen." : BEATS[phase]}</p>
-        <Own label="Beats in a minute" value={beats} set={setBeats} min={40} max={200} says={`${beats}, ${beats < 60 ? "asleep" : beats < 100 ? "resting" : beats < 140 ? "walking fast" : "running"}`} />
-        <Own label="Take it apart" value={apart} set={setApart} min={0} max={100} />
-        <p className="wt-note">A simplified heart. Blue blood goes to the lungs for oxygen, and red blood carries it to the body. Real blood is always red.</p>
-      </div>
-    );
-  },
-});
 
-export const VolcanoInside = defineComponent({
-  name: "VolcanoInside",
-  description: "A volcano to look inside, whose pressure the person raises until it erupts. Has its own slider.",
-  props: z.object({ pressure: z.number().min(0).max(1).optional().describe("0 is sleeping, 1 is a large eruption") }),
-  component: function VolcanoInsideView({ props }) {
-    const [pressure, setPressure] = useState(Math.round(Math.min(1, Math.max(0, Number(props.pressure ?? 0.3))) * 100));
-    const [open, setOpen] = useState(true);
-    return (
-      <div className="wt-engine">
-        <Drawn><VolcanoView pressure={pressure / 100} open={open} /></Drawn>
-        <p className="wt-says">{pressure < 20 ? "Sleeping. Melted rock waits deep below." : pressure <= 50 ? "Gas pushes the melted rock up the pipe." : pressure < 80 ? "It reaches the top and spills out as lava." : "Gas bursts out all at once and throws lava and ash high into the air."}</p>
-        <Own label="Pressure below" value={pressure} set={setPressure} min={0} max={100} />
-        <button type="button" className="wt-button" data-style="quiet" aria-pressed={open} onClick={() => setOpen(!open)}>{open ? "Close it up" : "Look inside"}</button>
-      </div>
-    );
-  },
-});
 
 const STOP_NAMES = SPACE_STOPS.map((each) => each.name) as [string, ...string[]];
 export const SpaceScale = defineComponent({
@@ -440,86 +224,7 @@ export const SpaceScale = defineComponent({
   },
 });
 
-const three = (says: string) => z.array(z.number()).min(3).max(3).describe(says);
-const SHAPES = ["box", "ball", "rod", "cone", "disc", "ring", "wheel", "gear"] as const;
-const MOVES = ["none", "wheel", "twirl", "slide", "swing", "pulse", "shake"] as const;
-export const Part = defineComponent({
-  name: "Part",
-  description: "One simple piece of a Model, with its name and how it moves. disc, ring, wheel and gear face you, so their size is [across, across, thick]. A rod and a cone stand up. moves: wheel goes round like a clock's hand as you look at it, twirl turns like a spinning top, slide goes up and down, swing rocks, pulse beats.",
-  props: z.object({
-    name: z.string().max(24).describe("what this piece is called, or an empty text for a piece that needs no name"),
-    shape: z.enum(SHAPES), colour: z.string().describe("such as #f2b134"),
-    size: three("[wide, high, deep]"), at: three("[right, up, towards you], the middle of the piece"),
-    moves: z.enum(MOVES).optional(), speed: z.number().min(-8).max(8).optional().describe("1 is gentle; below 0 turns the other way"),
-    away: three("[right, up, towards you] it goes when taken apart").optional(), turn: three("[x, y, z] in degrees; [90, 0, 0] points a rod towards you, [0, 0, 90] lays it on its side").optional(),
-    around: three("for a piece carried round by something else, such as a pedal or a paddle: the middle of what carries it. Use it with wheel").optional(),
-  }),
-  component: () => null,
-});
-export const Stream = defineComponent({
-  name: "Stream",
-  description: "Something moving through a Model along a path, such as water, air, food, electricity or a chain. End where it began for one that goes round and round.",
-  props: z.object({ points: z.array(z.array(z.number())).min(2).max(12).describe("each [right, up, towards you]"), colour: z.string(), speed: z.number().min(-8).max(8).optional() }),
-  component: () => null,
-});
-const triple = (value: unknown, fallback: number): [number, number, number] => {
-  const given = listOf(value as unknown[]).map(Number);
-  return [0, 1, 2].map((index) => (Number.isFinite(given[index]) ? given[index]! : fallback)) as [number, number, number];
-};
-const paint = (value: unknown) => (/^#[0-9a-f]{3,8}$/i.test(shown(value)) ? shown(value) : "#8b93c9");
-export const Model = defineComponent({
-  name: "Model",
-  description: "Anything else, built from simple pieces that move, to run and take apart: a bicycle's gears, a water wheel, the lungs, a lock. Has its own sliders. Always a simplified model, and it says so.",
-  props: z.object({
-    pieces: z.array(z.union([Part.ref, Stream.ref])).min(3).max(40),
-    looks: z.string().describe("what it looks like and does, for someone who can't see it"),
-    speed_label: z.string().max(40).optional().describe("what its speed slider is called, such as How fast you pedal"),
-  }),
-  component: function ModelShown({ props }) {
-    const [rate, setRate] = useState(1);
-    const [apart, setApart] = useState(0);
-    const key = JSON.stringify(piecesOf(props.pieces).map(({ typeName, props: given }) => ({ typeName, given })));
-    const { parts, flows } = useMemo(() => {
-      const all = JSON.parse(key) as { typeName?: string; given: Record<string, unknown> }[];
-      return {
-        parts: all.filter((each) => each.typeName === "Part").map(({ given }): ModelPart => ({
-          name: shown(given.name).slice(0, 24), shape: shown(given.shape), colour: paint(given.colour), size: triple(given.size, 1).map((each) => Math.max(0.01, Math.abs(each))) as [number, number, number],
-          at: triple(given.at, 0), turn: triple(given.turn, 0), moves: shown(given.moves), speed: Number(given.speed ?? 1) || 1, away: triple(given.away, 0), around: Array.isArray(given.around) && given.around.length ? triple(given.around, 0) : null,
-        })),
-        flows: all.filter((each) => each.typeName === "Stream").map(({ given }): ModelFlow => ({ points: listOf(given.points as unknown[]).map((each) => triple(each, 0)), colour: paint(given.colour), speed: Number(given.speed ?? 1) || 1 })).filter((each) => each.points.length > 1),
-      };
-    }, [key]);
-    if (!parts.length) return <p className="wt-waiting">Putting it together…</p>;
-    return (
-      <div className="wt-engine">
-        <Drawn><ModelView parts={parts} flows={flows} apart={apart / 100} rate={rate} looks={shown(props.looks)} /></Drawn>
-        {(flows.length > 0 || parts.some((each) => each.moves && each.moves !== "none")) && <Own label={shown(props.speed_label) || "Speed"} value={rate} set={setRate} min={0} max={4} step={0.25} says={rate ? "" : "Stopped"} />}
-        {parts.some((each) => each.away.some(Boolean)) && <Own label="Take it apart" value={apart} set={setApart} min={0} max={100} />}
-        <p className="wt-note">A simplified model, not to scale.</p>
-      </div>
-    );
-  },
-});
 
-export const Dial = defineComponent({
-  name: "Dial",
-  description: "Lets the person change a number and see what follows.",
-  props: z.object({ label: z.string(), value: reactive(z.number()), min: z.number(), max: z.number(), step: z.number().optional() }),
-  component: function DialView({ props }) {
-    const id = useId();
-    const field = useStateField<number>(shown(props.label), props.value as unknown as number);
-    const value = Number(field.value ?? props.min ?? 0);
-    return (
-      <div className="wt-field">
-        <div className="wt-slider-top">
-          <label htmlFor={id}>{shown(props.label)}</label>
-          <output htmlFor={id}>{value.toLocaleString("en", { maximumFractionDigits: 2 })}</output>
-        </div>
-        <input id={id} type="range" min={props.min ?? 0} max={props.max ?? 1} step={props.step ?? ((props.max ?? 1) - (props.min ?? 0)) / 50} value={value} onChange={(event) => field.setValue(Number(event.target.value))} />
-      </div>
-    );
-  },
-});
 
 export const Fact = defineComponent({
   name: "Fact",
@@ -552,10 +257,10 @@ export const Discovery = defineComponent({
   description: "One question answered by trying it.",
   props: z.object({
     question: z.string(),
-    show: z.union([FallingThings.ref, Molecule.ref, SolarSystem.ref, SpaceScale.ref, EngineInside.ref, HeartInside.ref, VolcanoInside.ref, Model.ref, FactCard.ref, TryFormula.ref, World.ref, Compare.ref]),
+    show: z.union([Molecule.ref, SpaceScale.ref, FactCard.ref, TryFormula.ref, World.ref, Compare.ref]),
     why: z.string().describe("the reason, in plain words"),
     next: WhatIf.ref,
-    controls: z.array(z.union([Dial.ref, Fact.ref, Meter.ref, Graph.ref, Guess.ref, Slider.ref, Switch.ref, Choice.ref, Callout.ref, Photo.ref])).optional(),
+    controls: z.array(z.union([Fact.ref, Meter.ref, Graph.ref, Guess.ref, Slider.ref, Switch.ref, Choice.ref, Callout.ref, Photo.ref])).optional(),
   }),
   component: ({ props, renderNode }) => (
     <LabBench>
@@ -577,7 +282,7 @@ export const Discovery = defineComponent({
 export const library = createLibrary({
   id: "widtoday-discover",
   root: "Discovery",
-  components: [Discovery, FallingThings, Body, Molecule, SolarSystem, SpaceScale, EngineInside, HeartInside, VolcanoInside, Model, Part, Stream, FactCard, TryFormula, Dial, Fact, WhatIf, World, Compare, Meter, Graph, Guess, Slider, Switch, Choice, Callout, Photo, ...worldParts],
+  components: [Discovery, Molecule, SpaceScale, FactCard, TryFormula, Fact, WhatIf, World, Compare, Meter, Graph, Guess, Slider, Switch, Choice, Callout, Photo, ...worldParts],
   componentGroups: [
     {
       name: "The discovery",
@@ -613,20 +318,6 @@ export const library = createLibrary({
       notes: [
         "- What something is made of is always a Molecule, never Amounts. FactCard is for facts about one animal, country, element or planet. SpaceScale is for how far away things beyond the planets are.",
         "- TryFormula is only for money: savings growing and home loan.",
-      ],
-    },
-    {
-      name: "Kept for screens made earlier",
-      components: ["Dial", "EngineInside", "HeartInside", "VolcanoInside", "SolarSystem", "FallingThings", "Body"],
-      notes: [],
-    },
-    {
-      name: "Building a model",
-      components: ["Model", "Part", "Stream"],
-      notes: [
-        "- When no engine above shows the thing asked about, build it with Model from 6 to 25 Parts. Think about how it really works, then place each Part so it touches its neighbours and moves the right way. Two gears that touch turn opposite ways; two joined by a chain turn the same way. A small one turns faster than a large one, by how many times smaller it is.",
-        "- Name the 3 to 6 Parts that matter. Give each of them an away, spread out, so nothing overlaps when it is taken apart.",
-        "- If it can't be shown honestly with simple pieces, use FactCard, or make the question one an engine can answer and say so in why.",
       ],
     },
   ],

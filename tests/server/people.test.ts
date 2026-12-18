@@ -272,9 +272,9 @@ describe("the owner link", () => {
     const connection = await emptyDatabase();
     const here = connection.db;
     expect(await ownerLink(here)).toBeNull();
-    const first = (await ownerLink(here, { name: "Emma", currency: "INR", timeZone: "Asia/Kolkata" }))!;
+    const first = (await ownerLink(here, { name: "Nora", currency: "INR", timeZone: "Asia/Kolkata" }))!;
     const second = (await ownerLink(here, { name: "Someone else", currency: "USD", timeZone: "UTC" }))!;
-    expect(second.name).toBe("Emma");
+    expect(second.name).toBe("Nora");
     expect(await here.select({ role: people.role }).from(people).where(eq(people.name, "Someone else"))).toEqual([]);
     expect(await join(here, first.code, "Phone")).toBeNull();
     expect(await join(here, second.code, "Phone")).not.toBeNull();

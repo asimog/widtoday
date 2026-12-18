@@ -7,7 +7,7 @@ const { repair, reserve, settled, startPrivateJob, logFailure, modelRef } = vi.h
   repair: vi.fn(),
   reserve: vi.fn(),
   settled: vi.fn(),
-  startPrivateJob: vi.fn(async (..._args: unknown[]) => {}),
+  startPrivateJob: vi.fn(async (...args: unknown[]) => void args),
   logFailure: vi.fn(),
   modelRef: { current: null as ChosenModel | null },
 }));

@@ -17,7 +17,7 @@ const IDEAS: Idea[] = [
   { words: "Our family tree, with everyone in it", feature: "memories" },
   { words: "A timeline of our family's milestones", feature: "milestones", roles: [...GROWN, "grandparent"] },
   { words: "A bedtime story about a whale who is afraid of water", feature: "stories" },
-  { words: "A mystery in our house, with Grandpa as the detective", feature: "stories", roles: ["child", ...GROWN] },
+  { words: "A mystery in our house, with Grandad as the detective", feature: "stories", roles: ["child", ...GROWN] },
   { words: "An app with only dinosaurs", feature: "science", roles: ["child"] },
   { words: "Why do heavy ships float?", feature: "science" },
   { words: "How much would I weigh on Jupiter?", feature: "science", roles: ["child"] },

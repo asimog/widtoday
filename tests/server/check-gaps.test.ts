@@ -31,7 +31,7 @@ it.each([
   ["an undefined name in a repeat", `@Each(items.rows, "i", Text(j.name))`],
   ["an undefined name in an action", `Button("Add", Action([@Run(add), @Run(items)]))`],
   ["something that isn't an action", `Button("Add", "add")`],
-  ["a typed box that isn't joined to a $variable", `TextBox("Name", "Emma")`],
+  ["a typed box that isn't joined to a $variable", `TextBox("Name", "Nora")`],
 ])("finds %s", async (_, last) => {
   const { program: passed, problems } = await checkModule(program(last), checks);
   expect(passed, "It passed every check.").toBeNull();

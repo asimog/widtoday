@@ -485,7 +485,7 @@ async function work(
     // 4. Check it. Autofix mends the language once. Then the model gets one more try, with the reasons.
     await setJob(session, { id: jobId, state: "checking" });
     send({ type: "state", state: "checking" });
-    const checks = { ...(await checksFor(session, screenTools)), allowed: new Set(Object.keys(spec.components)), kept: inUse, blocked: (text: string) => blockedIn(text, all.safety) };
+    const checks = { ...(await checksFor(session, screenTools)), allowed: new Set(Object.keys(spec.components)), blocked: (text: string) => blockedIn(text, all.safety) };
 
     const first = await judge(answer, before, checks, library);
     trace.firstSource = first.source;
@@ -563,7 +563,7 @@ async function work(
       trace.answer = again.text;
       const freshChecks =
         !madeBefore && made.length
-          ? { ...(await checksFor(session, screenTools)), allowed: checks.allowed, kept: checks.kept, blocked: checks.blocked }
+          ? { ...(await checksFor(session, screenTools)), allowed: checks.allowed, blocked: checks.blocked }
           : checks;
       checked = await judge(again.text, before, freshChecks, library);
     }
@@ -699,7 +699,7 @@ async function settle(
   // They pointed at one, so there is nothing to guess.
   const target = selected?.id ?? modules[0];
   if (kind === "share" && target) {
-    if (!people.length) throw new Stopped("Say who to share it with, such as “share this with Grandpa”. Nothing was shared.");
+    if (!people.length) throw new Stopped("Say who to share it with, such as “share this with Grandad”. Nothing was shared.");
     const now = await sharingOf(session, { id: target });
     const others = now.people.filter((each) => !people.some((share) => share.person === each.person));
     await shareThing(session, { id: target, people: [...others, ...people], everyone: now.everyone }, { basedOn: { [target]: now.version } });

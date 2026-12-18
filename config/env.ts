@@ -38,6 +38,18 @@ const price = z
 
 const httpAddress = z.url({ protocol: /^https?$/ });
 
+/**
+ * The AI runs only on Nebius Token Factory's public endpoint, with models from its public catalogue.
+ * Never a dedicated endpoint: no other address is accepted, and `server/platform/models` refuses any
+ * model the public catalogue doesn't list as its own.
+ */
+export const PUBLIC_MODEL_ADDRESS = "https://api.tokenfactory.nebius.com/v1";
+/** Who the public catalogue says owns its own models. A dedicated endpoint belongs to a project instead. */
+export const PUBLIC_MODEL_OWNER = "system";
+const publicModelAddress = httpAddress
+  .transform((address) => address.replace(/\/+$/, ""))
+  .refine((address) => address === PUBLIC_MODEL_ADDRESS, "Only the public endpoint is allowed.");
+
 const schema = z.object({
   /** A folder for the in-app database, or a Postgres address. */
   DATABASE_URL: z.string().default(".data/db"),
@@ -45,10 +57,9 @@ const schema = z.object({
   FILES_URL: z.string().default(".data/files"),
   /** Where people open WidToday. Used to write the links a command prints. */
   APP_ADDRESS: httpAddress.default("http://localhost:3000"),
-  /** "on" gives every visitor their own copy of the made-up family. Never set it for a real one. */
-  SAMPLE_FAMILY: z.enum(["on", "off"]).default("off"),
   LIVE_UPDATES: z.enum(["off", "chats", "shared"]).default("chats"),
-  MODEL_BASE_URL: httpAddress.optional(),
+  /** Always the public endpoint. Anything else is refused. */
+  MODEL_BASE_URL: publicModelAddress.default(PUBLIC_MODEL_ADDRESS),
   MODEL_API_KEY: z.string().optional(),
   MODEL_STRONG: z.string().optional(),
   MODEL_FAST: z.string().optional(),
@@ -72,6 +83,8 @@ const schema = z.object({
     .transform((text) => Buffer.from(text, "base64"))
     .refine((bytes) => bytes.length === 32)
     .optional(),
+  /** Asked for when the first home is set up from the front door. Set it on a server others can reach. */
+  SETUP_KEY: z.string().min(8).optional(),
   /** Lets the host's schedule, and nobody else, run the daily tidy. */
   DAILY_KEY: z.string().min(16).optional(),
   /** Testing only: a folder that keeps every AI answer, to study what failed. */
@@ -120,13 +133,13 @@ export function parseEnv(source: Source) {
       s.FILES_KEY_ID && s.FILES_SECRET ? { keyId: s.FILES_KEY_ID, secret: s.FILES_SECRET, region: s.FILES_REGION } : null,
     dataKey: s.DATA_KEY ?? null,
     dailyKey: s.DAILY_KEY ?? null,
+    setupKey: s.SETUP_KEY ?? null,
     appAddress: s.APP_ADDRESS.replace(/\/+$/, ""),
-    sampleFamily: s.SAMPLE_FAMILY === "on",
     liveUpdates: s.LIVE_UPDATES,
     aiRunsFolder: s.AI_RUNS_FOLDER ?? null,
     // Each service is null until everything it needs is set. The app must work without it.
     models:
-      s.MODEL_BASE_URL && s.MODEL_API_KEY && s.MODEL_STRONG
+      s.MODEL_API_KEY && s.MODEL_STRONG
         ? {
             baseUrl: s.MODEL_BASE_URL,
             apiKey: s.MODEL_API_KEY,

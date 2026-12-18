@@ -1,13 +1,13 @@
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod/v4";
 import { ageBands, STARTING_BAND, startingSubjects, worryingWords, type AgeBand, type Subject } from "@/config/safety";
 import { limits } from "@/config/limits";
-import { householdPeople, namesOf, type Person } from "@/server/people";
+import { householdPeople, type Person } from "@/server/people";
 import { RUNS_HOUSEHOLD } from "@/server/people/manage";
 import type { Database } from "@/server/platform/database";
 import { guarded, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
-import { choices, reports } from "./tables";
+import { choices } from "./tables";
 
 const feature = "household";
 
@@ -125,37 +125,6 @@ export function blockedIn(text: string, safety: Safety | null): string[] {
 
 /** Whether a child said something that a trusted grown-up should hear about from them. */
 export const soundsWorried = (text: string) => worryingWords.some((word) => holds(plain(text), word));
-
-/* Something feels wrong */
-
-export const reportWrong = guarded(
-  { name: "report", feature, kind: "save" },
-  async ({ db, person }, input: { about?: string | null; words?: string | null }) => {
-    await db.insert(reports).values({ householdId: person.household.id, by: person.id, thingId: input.about, words: input.words?.trim() || null });
-    return {};
-  },
-);
-
-export const openReports = guarded({ name: "see_reports", feature, kind: "read", roles: RUNS_HOUSEHOLD }, async ({ db, person }) => {
-  const found = await db
-    .select()
-    .from(reports)
-    .where(and(eq(reports.householdId, person.household.id), isNull(reports.closedAt)))
-    .orderBy(desc(reports.at))
-    .limit(limits().itemsPerPage);
-  const names = await namesOf(db, found.map((each) => each.by));
-  return found.map(({ id, by, words, at }) => ({ id, by: names.get(by) ?? "", words: words ?? "", at: at.toISOString() }));
-});
-
-export const closeReport = guarded({ name: "close_report", feature, kind: "save", roles: RUNS_HOUSEHOLD }, async ({ db, person }, { id }: { id: string }) => {
-  const [closed] = await db
-    .update(reports)
-    .set({ closedAt: new Date() })
-    .where(and(eq(reports.id, id), eq(reports.householdId, person.household.id)))
-    .returning({ id: reports.id });
-  if (!closed) throw new NotFound();
-  return closed;
-});
 
 /** What someone chose for themselves. */
 export const myChoices = guarded({ name: "see_my_choices", feature, kind: "read" }, async ({ db, person }) => ({

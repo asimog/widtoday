@@ -3,8 +3,7 @@ import { limits } from "@/config/limits";
 import { lockHousehold } from "@/server/people";
 import { database } from "@/server/platform/database";
 import { guarded } from "@/server/permissions/guard";
-import { NotFound, NotValid } from "@/server/permissions/refusals";
-import { env } from "@/config/env";
+import { NotFound } from "@/server/permissions/refusals";
 import { RUNS_HOUSEHOLD } from "@/server/people/manage";
 import { chosen } from "@/server/safety";
 import { spendFromTestBudget } from "./test-budget";
@@ -27,15 +26,6 @@ export const startJob = guarded(
     },
   },
   async ({ db, person }, input) => {
-    if (person.household.sample) {
-      const [today] = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(jobs)
-        .where(and(eq(jobs.householdId, person.household.id), gte(jobs.createdAt, sql`now() - interval '1 day'`)));
-      if (today!.count >= limits().demoRequestsPerDay) {
-        throw new NotValid("You've made all this sample home can make in a day. Everything already here still works.");
-      }
-    }
     const [job] = await db
       .insert(jobs)
       .values({
@@ -184,14 +174,11 @@ export async function reserve(given: {
   const id = await db.transaction(async (tx) => {
     // One at a time for each household, so two requests can't both fit under the limit.
     await lockHousehold(tx, given.householdId);
-    // Every visitor to a sample family has a home of their own, so there the limit covers them all together.
-    const together = env().sampleFamily;
-    if (together) await tx.execute(sql`select pg_advisory_xact_lock(hashtext('widtoday-spending'))`);
     if (aiMonthlySpend !== null) {
       const [spent] = await tx
         .select({ dollars: sql<number>`coalesce(sum(${aiUse.dollars}), 0)::float8` })
         .from(aiUse)
-        .where(and(together ? undefined : eq(aiUse.householdId, given.householdId), gte(aiUse.createdAt, sql`date_trunc('month', now())`)));
+        .where(and(eq(aiUse.householdId, given.householdId), gte(aiUse.createdAt, sql`date_trunc('month', now())`)));
       if (spent!.dollars + given.dollars > aiMonthlySpend) throw new SpendingLimit("The monthly limit is reached.");
     }
     const [row] = await tx.insert(aiUse).values(given).returning({ id: aiUse.id });

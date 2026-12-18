@@ -5,7 +5,7 @@ import { database, type Database } from "@/server/platform/database";
 import { files as store } from "@/server/platform/files";
 import { canEncrypt, decrypt, encrypt } from "@/server/platform/secrets";
 import { logFailure } from "@/server/log";
-import { createThing, guarded, type Context } from "@/server/permissions/guard";
+import { createThing, EVERYONE, guarded, type Context } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import type { Share } from "@/server/permissions/sharing";
 import { things } from "@/server/permissions/things";
@@ -75,7 +75,11 @@ export const startUpload = guarded(
     if (now.household + more > limits().householdStorageBytes) throw new NotValid("Your home's storage is full. Put some things away first.");
     if (now.person + more > limits().personStorageBytes) throw new NotValid("Your storage is full. Put some things away first.");
 
-    const id = await createThing(context, input.kind, input.share_with);
+    // Every photo is shared with everyone at home. Other files stay as the person chose.
+    const shareWith = input.kind === "photo" && !input.share_with?.some((share) => share.person === EVERYONE)
+      ? [...(input.share_with ?? []), { person: EVERYONE, can: "see" as const }]
+      : input.share_with;
+    const id = await createThing(context, input.kind, shareWith);
     const file = {
       id,
       householdId: person.household.id,
@@ -172,6 +176,12 @@ export const finishUpload = guarded(
 );
 
 const ready = (id: string) => and(eq(files.id, id), eq(files.state, "ready"));
+
+/** A ready photo this person uploaded, for their own picture. */
+export async function isOwnPhoto(db: Database, ownerId: string, id: string) {
+  const [found] = await db.select({ id: files.id }).from(files).where(and(ready(id), eq(files.ownerId, ownerId), eq(files.kind, "photo")));
+  return Boolean(found);
+}
 
 /** Opens a file. Every view comes through here, so its address alone never opens it. */
 export const openFile = guarded(

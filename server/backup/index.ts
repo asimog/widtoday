@@ -22,7 +22,6 @@ export const startBackup = guarded(
   { name: "back_up", feature: "household", kind: "save", roles: RUNS_HOUSEHOLD },
   async ({ person }) => {
     // It would hold every visitor's copy.
-    if (person.household.sample) throw new NotValid("The sample family can't be backed up.");
     if (!canEncrypt()) throw new NotValid("A backup can't be made safely yet. DATA_KEY needs to be set first.");
     return { household: person.household.id, at: new Date().toISOString() };
   },

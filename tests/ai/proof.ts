@@ -28,7 +28,7 @@ mkdirSync(folder, { recursive: true });
 type Outcome = { proof: string; run: number; ok: boolean; why?: string; seconds: number; trace?: Trace };
 const outcomes: Outcome[] = [];
 
-type Home = { id: string; emma: string; raj: string };
+type Home = { id: string; nora: string; kabir: string };
 
 async function prepare(): Promise<Home[]> {
   const connection = await connect(databaseFolder);
@@ -40,14 +40,14 @@ async function prepare(): Promise<Home[]> {
       currency: "INR",
       timeZone: "Asia/Kolkata",
       people: [
-        { name: "Emma", role: "owner" },
-        { name: "Raj", role: "owner_delegate" },
-        { name: "Aarav", role: "child" },
+        { name: "Nora", role: "owner" },
+        { name: "Kabir", role: "owner_delegate" },
+        { name: "Leo", role: "child" },
       ],
     });
     const secret = async (name: string) =>
       (await signIn(connection.db, home.people.find((person) => person.name === name)!.id, "Proof")).secret;
-    homes.push({ id: home.id, emma: await secret("Emma"), raj: await secret("Raj") });
+    homes.push({ id: home.id, nora: await secret("Nora"), kabir: await secret("Kabir") });
   }
   await connection.close();
   return homes;
@@ -131,45 +131,45 @@ async function fillAndSave(page: Page, words: string) {
 }
 
 async function proveList(home: Home, run: number, open: () => Promise<BrowserContext>) {
-  const emma = await signedIn(open, home.emma);
-  const made = await attempt("1-list", run, emma, async (note) => {
-    const { job, failed } = await ask(emma, "Make a grocery list I share with Raj");
+  const nora = await signedIn(open, home.nora);
+  const made = await attempt("1-list", run, nora, async (note) => {
+    const { job, failed } = await ask(nora, "Make a grocery list I share with Kabir");
     note(job);
     must(!failed, failed ?? "");
-    await fillAndSave(emma, "Milk");
-    await emma.getByRole("checkbox", { name: "Milk" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Milk didn't appear after adding it."));
-    await fillAndSave(emma, "Eggs");
-    await emma.getByRole("checkbox", { name: "Eggs" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Eggs didn't appear."));
-    await emma.getByRole("checkbox", { name: "Milk" }).click();
-    await emma.locator("input[type=checkbox]:checked").first().waitFor({ timeout: WAIT }).catch(() => must(false, "Ticking Milk did nothing."));
-    await addToHome(emma);
-    await emma.reload();
-    await emma.getByRole("checkbox", { name: "Milk", checked: true }).waitFor({ timeout: WAIT }).catch(() => must(false, "Milk wasn't still ticked after reloading."));
+    await fillAndSave(nora, "Milk");
+    await nora.getByRole("checkbox", { name: "Milk" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Milk didn't appear after adding it."));
+    await fillAndSave(nora, "Eggs");
+    await nora.getByRole("checkbox", { name: "Eggs" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Eggs didn't appear."));
+    await nora.getByRole("checkbox", { name: "Milk" }).click();
+    await nora.locator("input[type=checkbox]:checked").first().waitFor({ timeout: WAIT }).catch(() => must(false, "Ticking Milk did nothing."));
+    await addToHome(nora);
+    await nora.reload();
+    await nora.getByRole("checkbox", { name: "Milk", checked: true }).waitFor({ timeout: WAIT }).catch(() => must(false, "Milk wasn't still ticked after reloading."));
 
-    const raj = await signedIn(open, home.raj);
-    await visible(raj, "New from Emma", "Raj's home doesn't show it.");
-    await raj.getByRole("checkbox", { name: "Milk", checked: true }).waitFor({ timeout: WAIT }).catch(() => must(false, "Raj doesn't see the same records."));
-    await fillAndSave(raj, "Bread");
-    await raj.getByRole("checkbox", { name: "Bread" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Raj couldn't add."));
-    await emma.reload();
-    await emma.getByRole("checkbox", { name: "Bread" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Emma doesn't see what Raj added."));
+    const kabir = await signedIn(open, home.kabir);
+    await visible(kabir, "New from Nora", "Kabir's home doesn't show it.");
+    await kabir.getByRole("checkbox", { name: "Milk", checked: true }).waitFor({ timeout: WAIT }).catch(() => must(false, "Kabir doesn't see the same records."));
+    await fillAndSave(kabir, "Bread");
+    await kabir.getByRole("checkbox", { name: "Bread" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Kabir couldn't add."));
+    await nora.reload();
+    await nora.getByRole("checkbox", { name: "Bread" }).waitFor({ timeout: WAIT }).catch(() => must(false, "Nora doesn't see what Kabir added."));
   });
   if (!made) return;
 
-  await attempt("2-change", run, emma, async (note) => {
-    const box = emma.locator(".wt-panel input:not([type=checkbox])").first();
+  await attempt("2-change", run, nora, async (note) => {
+    const box = nora.locator(".wt-panel input:not([type=checkbox])").first();
     await box.fill("half a wo");
     await box.evaluate((element) => void ((element as HTMLElement & { proof?: boolean }).proof = true));
-    const { job, failed } = await ask(emma, "Add a box showing how many are left", true);
+    const { job, failed } = await ask(nora, "Add a box showing how many are left", true);
     note(job);
     must(!failed, failed ?? "");
-    await emma.locator(".wt-stat").first().waitFor({ timeout: WAIT }).catch(() => must(false, "No box with a number appeared."));
+    await nora.locator(".wt-stat").first().waitFor({ timeout: WAIT }).catch(() => must(false, "No box with a number appeared."));
     must((await box.inputValue()) === "half a wo", "The half-typed words were lost.");
     must(await box.evaluate((element) => (element as HTMLElement & { proof?: boolean }).proof === true), "The text box was rebuilt.");
-    const left = () => emma.locator(".wt-stat dd").first().innerText();
+    const left = () => nora.locator(".wt-stat dd").first().innerText();
     must((await left()).includes("2"), `It says "${await left()}" are left, but 2 are.`);
-    await emma.getByRole("checkbox", { name: "Eggs" }).click();
-    await emma.waitForFunction(() => document.querySelector(".wt-stat dd")?.textContent?.includes("1"), null, { timeout: WAIT })
+    await nora.getByRole("checkbox", { name: "Eggs" }).click();
+    await nora.waitForFunction(() => document.querySelector(".wt-stat dd")?.textContent?.includes("1"), null, { timeout: WAIT })
       .catch(() => must(false, "The number didn't change after ticking."));
     const { source } = JSON.parse(readFileSync(path.join(folder, `${job}.json`), "utf8")) as Trace;
     const made = outcomes.find((each) => each.proof === "1-list" && each.run === run)!.trace!.source!;
@@ -180,16 +180,16 @@ async function proveList(home: Home, run: number, open: () => Promise<BrowserCon
 }
 
 async function proveTracker(home: Home, run: number, open: () => Promise<BrowserContext>) {
-  const emma = await signedIn(open, home.emma);
-  await attempt("3-track", run, emma, async (note) => {
-    const { job, failed } = await ask(emma, "Track when I water the plants");
+  const nora = await signedIn(open, home.nora);
+  await attempt("3-track", run, nora, async (note) => {
+    const { job, failed } = await ask(nora, "Track when I water the plants");
     note(job);
     must(!failed, failed ?? "");
-    await fillAndSave(emma, "Fern");
-    await visible(emma, "Fern", "The watering didn't appear after saving it.");
-    await addToHome(emma);
-    await emma.reload();
-    await visible(emma, "Fern", "The watering was gone after reloading.");
+    await fillAndSave(nora, "Fern");
+    await visible(nora, "Fern", "The watering didn't appear after saving it.");
+    await addToHome(nora);
+    await nora.reload();
+    await visible(nora, "Fern", "The watering was gone after reloading.");
   });
 }
 
@@ -203,7 +203,7 @@ async function checkRecords(homes: Home[]) {
   for (const [index, home] of homes.entries()) {
     const run = index + 1;
     const items = await db.select({ name: listItems.name, by: people.name }).from(listItems).innerJoin(people, eq(people.id, listItems.addedBy)).where(eq(people.householdId, home.id));
-    if (!(items.length === 3 && items.some((item) => item.name === "Bread" && item.by === "Raj"))) fail("1-list", run, `Saved items are wrong: ${JSON.stringify(items)}`);
+    if (!(items.length === 3 && items.some((item) => item.name === "Bread" && item.by === "Kabir"))) fail("1-list", run, `Saved items are wrong: ${JSON.stringify(items)}`);
     const entries = await db.select({ values: trackerEntries.values, date: trackerEntries.date, fields: trackers.fields }).from(trackerEntries).innerJoin(trackers, eq(trackers.id, trackerEntries.trackerId)).innerJoin(people, eq(people.id, trackerEntries.addedBy)).where(eq(people.householdId, home.id));
     if (entries.length !== 1 || !Object.values(entries[0]!.values).includes("Fern")) fail("3-track", run, `Saved entries are wrong: ${JSON.stringify(entries)}`);
     else console.log(`records ${run}: ${JSON.stringify(entries[0])}`);

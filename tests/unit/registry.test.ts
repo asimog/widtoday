@@ -1,21 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { offeredFor } from "@/agent/prompt";
-import { offeredIn } from "@/agent/prompt/experience";
 import { libraryFor } from "@/agent/prompt/library";
 import { features } from "@/config/features";
-import { CAPABILITIES, EARLIER_DISCOVER, entryOf, isLegacy, REGISTRY } from "@/components/registry";
+import { CAPABILITIES, entryOf, REGISTRY } from "@/components/registry";
 import { ACCENTS, ICON_NAMES, TONES } from "@/components/tokens";
 import { specs } from "@/server/programs/libraries";
-import { LIFE_IDS, LIVES } from "@/shared/life";
+import { LIFE_IDS } from "@/shared/life";
 
 /*
  * One registry decides what is offered, what a Card may hold and what a new program may not use.
- * These hold that every library agrees with it, and that nothing a saved screen uses was taken away.
+ * These hold that every library agrees with it.
  */
 
 const everyDomain = new Set(features.map((feature) => feature.id));
 const screens = ["module", ...LIFE_IDS] as const;
-const nameOf = (signature: string) => /^(\w+)\(/.exec(signature)?.[1];
 
 describe("the registry", () => {
   it.each(screens)("has an entry for every component the %s library registers", (id) => {
@@ -51,27 +49,6 @@ describe("the registry", () => {
 });
 
 describe("what the AI is offered", () => {
-  it("never includes a legacy component, for any domain, in any screen library", () => {
-    for (const id of screens) {
-      const offer = offeredFor(id, everyDomain);
-      expect(Object.keys(offer.components).filter(isLegacy), id).toEqual([]);
-      for (const { signature } of Object.values(offer.components)) {
-        const inside = signature.slice(signature.indexOf("("));
-        expect([...isLegacyIn(inside)], `${id} ${nameOf(signature)}`).toEqual([]);
-      }
-    }
-  });
-
-  it("never offers Discover's earlier parts, though they still render", () => {
-    expect(Object.keys(offeredIn("discover").components).filter((name) => (EARLIER_DISCOVER as readonly string[]).includes(name))).toEqual([]);
-    for (const name of EARLIER_DISCOVER) expect(specs.discover.components, name).toHaveProperty(name);
-  });
-
-  it("keeps a legacy component in the offer only for a screen being changed that has it", () => {
-    expect(Object.keys(libraryFor(specs.module, everyDomain, new Set(["BillCard"])).components)).toContain("BillCard");
-    expect(Object.keys(libraryFor(specs.module, everyDomain).components)).not.toContain("BillCard");
-  });
-
   it("gives a request the core and only its domains' capabilities", () => {
     const lists = Object.keys(libraryFor(specs.module, new Set(["lists"])).components);
     expect(lists).toEqual(expect.arrayContaining(["Card", "Heading", "Facts", "Amount", "Button", "CheckItem", "Item"]));
@@ -91,17 +68,3 @@ describe("what the AI is offered", () => {
   });
 });
 
-describe("saved screens keep every component they were made with", () => {
-  it.each(LIFE_IDS)("the %s library still registers every part it was first made with", (id) => {
-    for (const name of LIVES[id].parts) expect(specs[id].components, name).toHaveProperty(name);
-    expect(specs[id].root).toBe(LIVES[id].root);
-  });
-
-  it("the everyday library still registers every legacy topic card", () => {
-    for (const [name, entry] of Object.entries(REGISTRY)) if (entry.tier === "legacy") expect(specs.module.components, name).toHaveProperty(name);
-  });
-});
-
-function isLegacyIn(text: string) {
-  return new Set([...text.matchAll(/\b([A-Z][A-Za-z]+)\b/g)].map((found) => found[1]!).filter(isLegacy));
-}

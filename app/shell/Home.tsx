@@ -112,7 +112,8 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
 
       {!home.started && home.mayMake && (describing ? <WhoIsHere onDone={() => setDescribing(false)} /> : <Beginning />)}
 
-      {home.mayMake && home.started && (
+      {/* Asking works while the home is still being built: nothing waits for it. */}
+      {home.mayMake && (
         <div className={styles.ask_bar}>
           <button type="button" disabled={!reached} onClick={() => openAsk()}>Ask for anything<i aria-hidden><ArrowUp /></i></button>
           {home.tryAsking && <button type="button" className={styles.try} disabled={!reached} onClick={() => openAsk({ words: home.tryAsking! })}><Sparkles aria-hidden /><span><small>Try asking</small>{home.tryAsking}</span></button>}

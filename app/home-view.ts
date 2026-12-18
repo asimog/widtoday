@@ -52,6 +52,7 @@ export async function homeView(session: Session): Promise<HomeView> {
     others: here.filter((each) => each.id !== person.id),
     features: [...on],
     cards: cards.filter((card) => mine.some((each) => each.id === card.feature && each.answer !== "off")).map((card) => card.id),
+    photos: Object.fromEntries(here.flatMap(({ name, photo }) => (photo ? [[name.trim().toLowerCase(), photo]] : []))),
     looks: { ...startingLooks(here), ...(await drawnLooks(session, mine.some((each) => each.id === "characters"))) },
     studio: { pictures: await mayUseStudio(db, person, "picture"), narration: await mayUseStudio(db, person, "narration") },
     childMode: person.childMode,

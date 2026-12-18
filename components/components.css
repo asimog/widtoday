@@ -79,6 +79,7 @@
 .wt-item[data-tone="bad"] strong { color: var(--problem); }
 .wt-item-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .wt-face { --size: var(--face, 3rem); position: relative; flex: none; display: block; width: var(--size); height: var(--size); border-radius: 50%; overflow: hidden; background: #cfe6f0; }
+.wt-face img { inline-size: 100%; block-size: 100%; object-fit: cover; }
 .wt-face canvas { --w: calc(var(--size) * var(--wide)); position: absolute; width: var(--w); max-width: none; height: calc(var(--w) * 0.75); left: calc(var(--size) / 2 - var(--w) * var(--x)); top: calc(var(--size) / 2 - var(--w) * 0.75 * var(--y)); }
 .wt-painted { object-fit: cover; animation: wt-arrive 1.2s ease-out; }
 @keyframes wt-arrive { from { opacity: 0; } }

@@ -194,6 +194,4 @@ next = WhatIf("How does a smell cross a room?", @ToAssistant("How does a smell s
 show = FactCard("living thing", "Balaenoptera musculus")
 next = WhatIf("Why do heavy things float?", @ToAssistant("Why do heavy ships float?"))`,
 ];
-/** Never offered for something new. Screens made with them still open and can still be changed. */
-/** Kept so earlier discoveries open, never offered. The registry holds the list. */
-export { EARLIER_DISCOVER as EARLIER } from "@/components/registry";
+

@@ -8,10 +8,9 @@
  * - capability: a general behaviour with its own state, media or flow. Offered when a chosen domain needs it.
  * - surface: the vocabulary of one kind of experience, offered only there.
  * - root: the one component everything on a surface stands in.
- * - legacy: kept registered so saved screens render. Never offered, never accepted in a new program.
  */
 
-export type Tier = "core" | "capability" | "surface" | "root" | "legacy";
+export type Tier = "core" | "capability" | "surface" | "root";
 
 /** General behaviours that any domain can ask for. */
 export const CAPABILITIES = ["records", "charts", "people", "time", "media", "deciding", "simple", "starting", "history", "checkins", "sharing"] as const;
@@ -44,7 +43,6 @@ export type Entry = {
 
 const core = (holds: Holds = "piece", more: Partial<Entry> = {}): Entry => ({ tier: "core", holds, ...more });
 const can = (capability: Capability, holds: Holds = "piece", more: Partial<Entry> = {}): Entry => ({ tier: "capability", capability, holds, ...more });
-const legacy = (safety?: string[]): Entry => ({ tier: "legacy", holds: "card", ...(safety ? { safety } : {}) });
 
 export const SAFETY = {
   dose: "Never suggest a dose. A medicine shows only what was recorded.",
@@ -126,59 +124,17 @@ export const REGISTRY: Record<string, Entry> = {
   AudienceBadge: can("sharing"),
   NewFrom: can("sharing"),
 
-  // Legacy: ready-made topic cards. A composed Card does the same.
-  PersonCard: legacy(),
-  MemoryCard: legacy(),
-  RecipeCard: legacy(),
-  TraditionCard: legacy(),
-  KeepsakeCard: legacy([SAFETY.recipient]),
-  ShareCard: legacy(),
-  DutyCard: legacy(),
-  HandoffCard: legacy(),
-  HomeSystemCard: legacy(),
-  PaperCard: legacy([SAFETY.secret]),
-  WhoKnows: legacy(),
-  KeyCard: legacy([SAFETY.secret]),
-  ContactCard: legacy(),
-  IncomeCard: legacy(),
-  BillCard: legacy(),
-  DebtCard: legacy(),
-  SavingsCard: legacy(),
-  AccountCard: legacy([SAFETY.secret]),
-  SubscriptionCard: legacy(),
-  PolicyCard: legacy(),
-  PensionCard: legacy(),
-  ServiceCard: legacy(),
-  PetCard: legacy(),
-  GoalCard: legacy(),
-  MedicineCard: legacy([SAFETY.dose]),
-  AppointmentCard: legacy(),
-  EmergencyCard: legacy(),
-  RoutineCard: legacy(),
-  PromptCard: legacy(),
-  ChapterCard: legacy(),
-  LetterCard: legacy(),
-  SkillCard: legacy(),
-  BorrowCard: legacy(),
-  GiftCard: legacy(),
-
   // Roots
   Panel: { tier: "root", holds: "root" },
 };
 
-/** Pieces kept only so earlier discoveries open. Never offered again. */
-export const EARLIER_DISCOVER = ["Dial", "EngineInside", "HeartInside", "VolcanoInside", "SolarSystem", "FallingThings", "Body", "Model", "Part", "Stream"] as const;
-
-/** Every component of an experience's own library is that surface's vocabulary, except its root and what it kept for earlier screens. */
+/** Every component of an experience's own library is that surface's vocabulary, except its root. */
 export function entryOf(name: string, root?: string): Entry | undefined {
   if (REGISTRY[name]) return REGISTRY[name];
   if (root && name === root) return { tier: "root", holds: "root" };
-  if ((EARLIER_DISCOVER as readonly string[]).includes(name)) return { tier: "legacy", holds: "piece" };
   return undefined;
 }
 
-export const LEGACY = new Set([...Object.entries(REGISTRY).filter(([, entry]) => entry.tier === "legacy").map(([name]) => name), ...EARLIER_DISCOVER]);
-export const isLegacy = (name: string) => LEGACY.has(name);
 /** Components that draw a card of their own, so a Card may never hold them. */
 export const drawsCard = (name: string) => REGISTRY[name]?.holds === "card";
 export const presses = (name: string) => REGISTRY[name]?.presses === true;

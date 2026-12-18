@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpenCheck, LibraryBig, MessageCircle, Network, Plus } from "lucide-react";
+import { Images, LibraryBig, MessageCircle, Network, Plus } from "lucide-react";
 import { DrawnPicture } from "@/components/art/picture";
 import { KnownLooks } from "@/components/art/scene";
+import { KnownPhotos } from "@/components/basic/face";
 import { coverOf } from "@/components/art/covers";
 import { Face } from "@/components/basic/face";
 import { Player } from "@/components/basic/player";
@@ -57,7 +58,7 @@ export function Family({ faces, news, week, live }: { faces: ChatFace[]; news: N
   return (
     <main className={styles.home}>
       <h1 className={styles.hidden}>Family</h1>
-      <KnownLooks value={home.looks}>
+      <KnownLooks value={home.looks}><KnownPhotos value={home.photos}>
       <nav className={styles.faces} aria-label="Who to talk to">
         <button type="button" onClick={() => router.push("/chat")}>
           <span className={styles.plus}><MessageCircle aria-hidden /></span>
@@ -81,9 +82,9 @@ export function Family({ faces, news, week, live }: { faces: ChatFace[]; news: N
           </button>
         )}
       </nav>
-      </KnownLooks>
+      </KnownPhotos></KnownLooks>
       <nav className={styles.doors} aria-label="The family's own pages">
-            {home.features.includes("information") && <Link href="/family/knows"><BookOpenCheck aria-hidden />What our home knows</Link>}
+            {home.features.includes("memories") && <Link href="/family/photos"><Images aria-hidden />Photos</Link>}
             <Link href="/family/history"><Network aria-hidden />Our family&apos;s history</Link>
             <Link href="/family/storybook"><LibraryBig aria-hidden />The Family Storybook</Link>
       </nav>

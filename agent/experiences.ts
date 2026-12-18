@@ -34,7 +34,7 @@ const wordsOf = (text: string) => new Set(text.toLowerCase().match(/\p{L}{4,}/gu
 /**
  * The family's own memories or treasured things that a request is about, as the person asking may see
  * them. Only those that fit are passed on. `from` are the ones it names, so what is made can always
- * lead back to the original, such as Grandpa's own voice.
+ * lead back to the original, such as Grandad's own voice.
  */
 async function rememberedFor(session: Session, request: string, kind: "memory" | "object") {
   const all = (await creationActions[kind].list(session, {}).catch(() => [])) as unknown as Remembered[];
@@ -92,7 +92,7 @@ export async function makeFromCard(card: CardId, style: string | null, given: Gi
       before ? `THIS IS ON THE SCREEN NOW:\n\`\`\`openui-lang\n${before.source}\n\`\`\`\nWrite only the statements that change or are new, each whole and under the name it has. Everything you don't write stays exactly as it is. To answer something new about it, change root's title and why too.` : "",
       `${person.name} asks: ${request}`,
     ].filter(Boolean).join("\n\n"),
-    checks: { allowed: new Set(Object.keys(offeredIn(card, inUse).components)), mayUse: async (id) => hasAccess(await database(), person, id, "see"), hiddenWords, blocked: (text) => blockedIn(text, safety) },
+    checks: { allowed: new Set(Object.keys(offeredIn(card).components)), mayUse: async (id) => hasAccess(await database(), person, id, "see"), hiddenWords, blocked: (text) => blockedIn(text, safety) },
   });
   const made = before
     ? await saveModuleChange(session, { id: before.id, program }, { basedOn: { [before.id]: before.version }, requestKey: jobId })
