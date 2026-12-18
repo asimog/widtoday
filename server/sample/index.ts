@@ -15,6 +15,7 @@ import { database, type Database } from "@/server/platform/database";
 import { files as store } from "@/server/platform/files";
 import { seal, unseal } from "@/server/platform/secrets";
 import { addDays } from "@/shared/repeat";
+import { realHouseholds, SAMPLE_BESIDE_REAL } from "./apart";
 
 /**
  * An install that shows a made-up family gives every visitor a copy of their own. None of this runs
@@ -151,6 +152,10 @@ async function removeCopy(db: Database, household: string) {
 /** Whether this install shows the made-up family, and one is loaded. */
 export async function showsSample() {
   if (!env().sampleFamily) return false;
+  if ((await realHouseholds(await database())) > 0) {
+    logFailure("Showing the sample family", new Error(SAMPLE_BESIDE_REAL));
+    return false;
+  }
   const [start] = await (await database()).select({ id: households.id }).from(households).where(eq(households.sample, "start")).limit(1);
   return Boolean(start);
 }

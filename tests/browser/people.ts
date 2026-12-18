@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { type Page } from "@playwright/test";
-import { launchBrowser } from "./launch";
+import { askBar, askWidToday, launchBrowser } from "./launch";
 
 const databaseUrl = process.argv[2] ?? `.data/browser/db-${Date.now()}`;
 const PORT = 3109;
@@ -106,11 +106,7 @@ try {
   assert.equal(await trackers.getByLabel("Aarav").inputValue(), "ask");
   step("Emma set trackers to ask first for Aarav");
 
-  const ask = async (page: Page, words: string) => {
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
-    await page.getByRole("dialog").locator("textarea").fill(words);
-    await page.getByRole("button", { name: "Make it" }).click();
-  };
+  const ask = (page: Page, words: string) => askWidToday(page, address, words);
   await aarav.goto(address);
   await ask(aarav, "Track the books I read");
   await aarav.getByText("needs to say yes first").waitFor({ timeout: 60_000 });
@@ -181,8 +177,8 @@ try {
   await emma.waitForTimeout(800);
   await raj.reload();
   await raj.getByRole("heading", { name: "Raj's home" }).waitFor();
-  assert.equal(await raj.getByRole("button", { name: "Ask", exact: true }).count(), 0);
-  step("With making modules turned off, the Ask button is gone");
+  assert.equal(await askBar(raj).count(), 0);
+  step("With making modules turned off, the bar to ask for something is gone");
 
   await emma.getByRole("navigation").getByRole("link", { name: "More" }).click();
   await emma.getByRole("link", { name: "What has happened" }).click();

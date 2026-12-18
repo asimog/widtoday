@@ -1,11 +1,16 @@
 "use client";
 
-import { action, defineComponent, useIsStreaming } from "@openuidev/react-lang";
-import { Banknote, BookOpen, CalendarHeart, CircleAlert, FileText, Gift, HeartPulse, House, Info, KeyRound, PawPrint, Users, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { action, defineComponent } from "@openuidev/react-lang";
+import { Banknote, BookOpen, Quote as QuoteMark, CalendarHeart, Car, CircleAlert, FileText, Gift, GraduationCap, HeartPulse, House, Info, KeyRound, PawPrint, Plane, Stethoscope, Users, Utensils, Wrench, type LucideIcon } from "lucide-react";
 import { z } from "zod/v4";
-import { keyed, shown, usePress } from "@/components/kit";
+import { keyed, shown, useCalm, usePress } from "@/components/kit";
+import { motion } from "motion/react";
+import { DrawnPicture } from "@/components/art/picture";
+import { PLACES } from "@/components/art/doodle/places";
 import { Face } from "./face";
 import { money, who } from "./bits";
+import { ACCENTS, ICON_NAMES, TONES, type IconName } from "@/components/tokens";
 
 /*
  * The small pieces a screen is built from. Each has one job, no outer margin and no background of its
@@ -13,8 +18,8 @@ import { money, who } from "./bits";
  * or remove a prop here, only add at the end.
  */
 
-const tone = z.enum(["normal", "good", "bad"]);
-export const ACCENTS = ["plain", "money", "care", "family", "story", "urgent"] as const;
+const tone = z.enum(TONES);
+export { ACCENTS };
 const ICONS = {
   home: House,
   money: Banknote,
@@ -28,8 +33,13 @@ const ICONS = {
   date: CalendarHeart,
   warning: CircleAlert,
   info: Info,
-} satisfies Record<string, LucideIcon>;
-const ICON_NAMES = Object.keys(ICONS) as [keyof typeof ICONS, ...(keyof typeof ICONS)[]];
+  school: GraduationCap,
+  food: Utensils,
+  car: Car,
+  health: Stethoscope,
+  repairs: Wrench,
+  travel: Plane,
+} satisfies Record<IconName, LucideIcon>;
 
 /** A title, a quiet line under it, and one sign: an icon, a face, or nothing. */
 export const Heading = defineComponent({
@@ -64,7 +74,7 @@ export const Facts = defineComponent({
   description: "Labels with their values, such as Paid by: Sam. `labels` and `values` go together. `people` goes with them too, for a value that is people; give the names for that row and it is shown as faces.",
   props: z.object({
     labels: z.array(z.string().max(80)),
-    values: z.array(z.string().max(240)),
+    values: z.array(z.union([z.string().max(240), z.number()])),
     people: z.array(z.array(z.string())).optional().describe("the names for a row whose value is people"),
     tone: tone.optional(),
   }),
@@ -153,20 +163,95 @@ export function cardOf(leaves: readonly { ref: unknown }[], holders: readonly { 
       tone: tone.optional(),
       accent: z.enum(ACCENTS).optional().describe("what the card is about, for its colour"),
       label: z.string().max(120).optional().describe("what the card opens, for a keyboard and a screen reader"),
+      picture: z.enum(PLACES).optional().describe("a drawn place the card leads with, such as kitchen or garden; leave out for none"),
+      compact: z.boolean().optional().describe("true for a smaller card, for long lists of them"),
     }),
     component: function CardView({ props, renderNode }) {
-      const streaming = useIsStreaming();
       const { press, busy } = usePress(shown(props.label) || "Open", props.action);
+      const calm = useCalm();
       const given = [props.children].flat(3).filter(Boolean);
       if (!given.length) return null;
       const opens = Boolean(props.action) && !shown(props.doing);
       return (
-        <article className="wt-card wt-piece-card" data-kind="composed" data-tone={props.tone ?? "normal"} data-accent={props.accent ?? "plain"} data-opens={opens || undefined} aria-busy={streaming && !given.length ? true : undefined}>
+        <motion.article
+          className="wt-card wt-piece-card" data-kind="composed" data-tone={props.tone ?? "normal"} data-accent={props.accent ?? "plain"} data-opens={opens || undefined} data-compact={props.compact === true || undefined}
+          // Arrives gently, unless the person asked for less movement.
+          initial={calm ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }}
+        >
+          {props.picture && <DrawnPicture className="wt-card-picture" picture={{ style: "storybook", place: props.picture, time: "day", people: [], layer: "both" }} width={600} />}
           {opens && <button type="button" className="wt-card-open" aria-label={shown(props.label) || "Open"} aria-busy={busy} onClick={() => void press()} />}
           <div className="wt-card-in" data-holds>{keyed(props.children, renderNode)}</div>
           {Boolean(props.action) && shown(props.doing) && <button type="button" className="wt-button" data-style="quiet" aria-busy={busy} onClick={() => void press()}>{shown(props.doing)}</button>}
-        </article>
+        </motion.article>
       );
     },
   });
 }
+
+const REAL_DAY = /^\d{4}-\d\d-\d\d$/;
+/** How far a day is from today, in the person's own words: today, tomorrow, in 3 days, 2 days ago. */
+export function sayWhen(day: string, today: Date) {
+  const noon = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const [year, month, date] = day.split("-").map(Number);
+  const away = Math.round((Date.UTC(year!, month! - 1, date!) - noon(today)) / 86_400_000);
+  if (away === 0) return "Today";
+  if (away === 1) return "Tomorrow";
+  if (away === -1) return "Yesterday";
+  return away > 0 ? `In ${away} days` : `${-away} days ago`;
+}
+
+/** A row's day as how soon it is. Worked out on the person's own device, where it is their day. */
+export const Soon = defineComponent({
+  name: "Soon",
+  description: "How soon a day is, such as In 3 days or Tomorrow. Give it a row's `date`; it shows nothing without one.",
+  props: z.object({
+    date: z.string().describe("a row's date, as YYYY-MM-DD"),
+    label: z.string().max(60).optional().describe("what happens then, such as Due"),
+    tone: tone.optional(),
+  }),
+  component: function SoonView({ props }) {
+    const day = shown(props.date);
+    const [today, setToday] = useState<Date | null>(null);
+    useEffect(() => setToday(new Date()), []);
+    if (!REAL_DAY.test(day) || !today) return null;
+    return (
+      <p className="wt-soon" data-tone={props.tone ?? "normal"}>
+        {shown(props.label) && <small>{shown(props.label)}</small>}
+        <b>{sayWhen(day, today)}</b>
+      </p>
+    );
+  },
+});
+
+/** Someone's own words, as they said them. */
+export const Quote = defineComponent({
+  name: "Quote",
+  description: "A short note in someone's own words, with their face. Use a row's words, never words of your own.",
+  props: z.object({
+    text: z.string().max(400),
+    person: z.string().optional().describe("whose words they are"),
+  }),
+  component: ({ props }) =>
+    shown(props.text).trim() ? (
+      <figure className="wt-quote">
+        <blockquote><QuoteMark aria-hidden />{shown(props.text)}</blockquote>
+        {shown(props.person) && <figcaption><Face name={shown(props.person)} />{shown(props.person)}</figcaption>}
+      </figure>
+    ) : null,
+});
+
+/** A few short lines inside a card, such as what to bring. */
+export const Lines = defineComponent({
+  name: "Lines",
+  description: "A short list of lines inside a card, such as what to bring or the steps of a how-to, without ticks. Use CheckItem when they are ticked.",
+  props: z.object({
+    lines: z.array(z.string().max(160)).max(12),
+    numbered: z.boolean().optional().describe("true numbers them, for an order"),
+  }),
+  component: ({ props }) => {
+    const lines = (Array.isArray(props.lines) ? props.lines : []).map(shown).filter(Boolean);
+    if (!lines.length) return null;
+    const List = props.numbered === true ? "ol" : "ul";
+    return <List className="wt-lines">{lines.map((line, index) => <li key={index}>{line}</li>)}</List>;
+  },
+});

@@ -8,13 +8,13 @@ import { followSharing, reachOf, setSharing, type Share } from "@/server/permiss
 import type { ModuleView } from "@/shared/programs";
 import type { LibraryId } from "@/shared/experiences";
 import { blockedIn, safetyFor } from "@/server/safety";
-import { titleOf, wordsIn, type CheckedProgram } from "./check";
+import { rendersToday, titleOf, wordsIn, type CheckedProgram } from "./check";
 import { versionOf } from "./libraries";
 import { pageProgram, readPage, type Placed } from "./page";
 import { index, searchEntries, titlesOf, used } from "@/server/search/entries";
 import { recentUse } from "@/server/search/recent";
 import { storyPages } from "@/server/records/stories/pages";
-import { placements, programs, programVersions } from "./tables";
+import { placements, programs, programVersions, screenProblems } from "./tables";
 
 const feature = "modules";
 const see = async (input: { id: string }) => ({ id: input.id, access: "see" as const });
@@ -197,6 +197,11 @@ export const restoreVersion = guarded(
       .from(programVersions)
       .where(and(eq(programVersions.programId, id), eq(programVersions.version, version)));
     if (!old) throw new NotFound();
+    // It becomes the newest only if today's components can still show it.
+    // A page or an app is arranged by the app itself, in the page library; only a module is checked here.
+    const [program] = await context.db.select({ uses: programs.uses, kind: programs.kind }).from(programs).where(eq(programs.id, id));
+    const problems = program?.kind === "module" ? rendersToday(old.source, program.uses as LibraryId) : [];
+    if (problems.length) throw new NotValid("That version can't be shown any more, so the newest one was kept.");
     await saveVersion(context, id, old.source);
     const [view] = await viewsOf(context, [id]);
     return view ?? null;
@@ -429,4 +434,25 @@ export const arrange = guarded(
     }
     return { id };
   },
+);
+
+/** Counts the renderer's problems for one saved version, by code. Only someone who may see it can report. */
+export const noteScreenProblems = guarded(
+  { name: "note_screen_problems", feature, kind: "save", touches: async (input: { id: string; version: number; codes: string[] }) => ({ id: input.id, access: "see" as const }) },
+  async ({ db }, { id, version, codes }) => {
+    for (const code of [...new Set(codes)].slice(0, limits().screenProblemCodes)) {
+      await db
+        .insert(screenProblems)
+        .values({ programId: id, version, code })
+        .onConflictDoUpdate({ target: [screenProblems.programId, screenProblems.version, screenProblems.code], set: { count: sql`${screenProblems.count} + 1`, lastAt: new Date() } });
+    }
+    return { id };
+  },
+);
+
+/** Every problem the renderer reported for one saved program, newest version first. */
+export const problemsOf = guarded(
+  { name: "see_screen_problems", feature, kind: "read", touches: change },
+  async ({ db }, { id }: { id: string }) =>
+    db.select({ version: screenProblems.version, code: screenProblems.code, count: screenProblems.count }).from(screenProblems).where(eq(screenProblems.programId, id)).orderBy(desc(screenProblems.version)),
 );

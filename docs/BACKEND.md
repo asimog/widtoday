@@ -21,9 +21,9 @@ Server routes remember nothing between requests. Everything that must last is in
 
 | Part | What the code depends on |
 |---|---|
-| App and server | Next.js 16, TypeScript, Node |
+| App and server | Next.js 16, TypeScript 6.0 (Next's lint package doesn't accept 7 yet), Node |
 | Agent | Vercel AI SDK 7. It runs the model and its tools; our own code around it handles who is asking, limits, checking, repair and saving. It is a library and runs on any host |
-| Models | Any OpenAI-compatible address. We use DeepSeek on Nebius for models, and Thesys for repair and web search. Each has its own address and key |
+| Models | Any OpenAI-compatible address. We use gpt-oss-120b on Nebius for testing, and Thesys for repair and web search. Each has its own address and key |
 | Database | Standard Postgres, with Drizzle |
 | Photos, voice, documents | A private folder, or any private store that speaks S3 |
 | Live updates, if turned on | One small module that can be swapped |
@@ -60,6 +60,8 @@ shared/         Zod schemas and tool names; the single source for data shapes
 ```
 
 Data shapes live in `shared/`, not in docs.
+
+Some files are named `tables.ts` but imported through a small file beside them, such as `server/permissions/things.ts`. Those hold no contents and are the only tables other parts may join to.
 
 ## Rules for every part of the server
 
@@ -126,6 +128,16 @@ Each request starts from the saved screen and records, not from a replayed conve
 
 **Tools** are plain functions on our server, each described once with Zod: name, inputs, outputs and the feature it belongs to. The prompt, the checks and the screens all read that one description. Return small, flat rows, as the AI handles them best. The screens use the same ones for loading and saving, so permission lives in one place. Outside services can be added as MCP tools through the AI SDK.
 
+**MCP-ready, served nowhere.** `agent/tools/mcp.ts` gives the same one list in the shape of the Model Context Protocol: each tool's name, input and output schemas, and whether it only reads (`mcpToolList`), and a client in the shape OpenUI's `toolProvider` and the AI SDK accept from an MCP client, which calls a tool as one person through the same guard (`mcpClientFor`). Nothing is served outside the app; it is only the shape, so a tool can later sit behind a real MCP server without changing.
+
+**Where every value on a screen comes from.** A Query, an `@` function, a `$variable` or what the person types. The checker refuses records written into a program and filled starting values, so a failed load never shows made-up rows.
+
+**Read tools for the AI.** While it writes a screen, the AI may call `read_` copies of that request's screen read tools (`agent/run.ts`). Each runs the screen's own tool, as the person asking, with the same guards, and returns only what that tool returns. The prompt says to use them for fields and ids, never to copy rows. Messages, documents and private planning are left out, because they never leave a screen.
+
+**A missing tool fails loudly.** A screen only has the tools it was given, so an unknown one is `tool-not-found`: the screen says "We couldn't load this", and its starting values are empty.
+
+**Counting how screens fail.** Every error code the renderer reports while showing a saved screen is counted once a kind each time it opens, in `screen_problems`, by program, version and code (`note_screen_problems`, read back with `see_screen_problems`).
+
 **Photos are closed by default.** The agent has no photo tool unless the request is about photos. Then the server finds the ones this person may see and passes only those, for that request. If a model must look at a picture, that picture leaves our storage for the model provider, so say so first.
 
 **Memory** is rows in the database: one set for each person, one for the household, one for each group. Each is used only with the people it belongs to.
@@ -149,6 +161,7 @@ Each request starts from the saved screen and records, not from a replayed conve
 
 - A strong model for new apps, experiences, stories and planning screens.
 - A fast model for small changes, finding things and group replies.
+- Deciding what a request means, and describing the family, run with the least thinking the model accepts: `MODEL_QUICK_REASONING`, or `MODEL_REASONING`, or "none". Some models, such as gpt-oss-120b, refuse "none" and need "low".
 - The Owner or OwnerDelegate chooses which models are used, sees what has been spent, and sets a limit. When the limit is reached, say so clearly. Never switch silently to something worse.
 - Members are never charged.
 - Thesys's free models allow about 100 calls a day and may use requests for training, so they are only for trying things out, never for a real family's data.
@@ -161,7 +174,11 @@ Prices are settings. Before each request the most it could cost is held back, th
 
 **The family's own things:** Postgres full-text search, plus recent use. Permission is applied before ranking, so a result never hints at something hidden.
 
-**The web:** a tool that calls `POST https://api.thesys.dev/v1/search/web`. 200 searches a month are free, then about $0.007 each. Picture search has its own 200, then $0.005 each. A child's search is limited to approved sites with `include_domains`.
+**The web:** by default a tool that calls the Search API (`POST https://api.thesys.dev/v1/search/web`). 200 searches a month are free, then about $0.007 each. Picture search has its own 200, then $0.005 each. A child's search is limited to approved sites with `include_domains`.
+
+**Or a web-search MCP server.** With `SEARCH_WITH=mcp`, web pages come from a web-search MCP server instead: its address, key and search tool are settings (`SEARCH_MCP_URL`, `SEARCH_MCP_KEY`, `SEARCH_MCP_TOOL`, and the names of its query, count and sites arguments). The AI SDK's MCP client (`@ai-sdk/mcp`) calls it over HTTP, as the person asking, through the same guard and monthly limit. Its answer is read as pages, structured or as JSON text. Without a sites argument (`SEARCH_MCP_SITES`), it never searches for a child; with one, results are also kept to the approved sites after they arrive. Pictures still come from the Search API. Candidates to compare before choosing (check each one's current terms first): Brave Search, Exa, Tavily and Perplexity, which all publish MCP servers. None has been tried.
+
+**On a screen**, web results come from `web_results`, a screen read tool that gives each result's title, the name of its source, a short passage and when it was published, never an address. Each load counts toward the month's searches.
 
 **Trusted facts:** molecules from PubChem, sun and planets from Astronomy Engine, others added as needed and named on screen.
 
@@ -250,6 +267,12 @@ The sample family, its records, its pictures and any simulated activity live onl
 - App code never imports from `mock/`, checks for a sample person's name, or falls back to sample values. An empty home shows its real empty state.
 - Science simulations follow the same idea: the formulas are real code, but ready-made example screens and starting values for the demo belong in `mock/`.
 - Removing the `mock/` folder must leave the app fully working.
+- `npm run mock` refuses any database that already has a household, and never empties a folder it didn't make: it leaves a mark beside the folder it makes (`<folder>.sample-family`). Its sign-in clean-up and "mark as the starting family" touch only the household it made.
+- `SAMPLE_FAMILY=on` is refused when the server starts (`instrumentation.ts`) if the database holds a real household, and the sample is never shown from such a database.
+- The demo is a deployment and database of its own, with a storage folder of its own.
+- A CI job (`.github/workflows/test.yml`) runs the test that refuses imports of `mock/` first, then the typecheck and every test, on every change.
+- An empty home stays empty: every Query starts empty, components have their own empty states, and nothing falls back to sample records. A test runs a new home's ready screens and finds nothing in them.
+- `npm run check:saved` opens every saved version in a copy of a database folder with today's components. Use it on the sample family's own database, never a real one.
 
 ## One backend, three ways to run it
 
@@ -272,6 +295,8 @@ Two settings choose the parts: `DATABASE_URL` (a folder path for PGlite, or a Po
 ## Testing
 
 - **Start:** `npm install`, then `npm run dev`. No Docker or database install is needed, only a model key.
+- npm skips install scripts unless they are listed in `allowScripts` in `package.json`.
+- A browser always sends the versions it was showing, even when empty. Call guarded functions in tests with `{ basedOn: {} }` too, or a refused save can be missed.
 - The database lives in `.data/db` and files in `.data/files`. Delete the `.data` folder to start clean. It is never committed.
 - `npm run mock` loads the sample family from `mock/`.
 - Automated tests each use a fresh database in memory and the same table changes as deployment.
@@ -289,8 +314,7 @@ Measured on the owner's computer on 16 December 2026: PGlite took under 2 second
 
 ## What has not been proven
 
-- No real-AI test has run since the catalogue, the sixteen family-life libraries and the planner were built. `npm test` passed 344 tests on 17 December 2026, before the last small lint fixes.
-- The repair service has only been tried with a stand-in. A real Autofix key is not set up.
+- No real-AI test has run since the catalogue, the sixteen family-life libraries and the planner were built.
 - Files in an S3 store were tried against a stand-in that doesn't check signatures. Try a real one before deploying.
 - Live updates have not been proven under real use.
 - Nothing has been tried on a real phone.

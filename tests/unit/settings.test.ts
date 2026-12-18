@@ -20,6 +20,7 @@ describe("settings", () => {
       models: null,
       repair: null,
       search: null,
+      searchServer: null,
     });
   });
 

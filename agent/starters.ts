@@ -139,19 +139,22 @@ said = keep.status == "success" ? Text("It's kept.", "good") : null`,
   },
   {
     id: "photos", name: "Family photos", roles: ["grandparent"], features: ["memories"],
-    brief: () => `A module called "Family photos": every photo they may see, in a PhotoAlbum, and a kind line when there are none.`,
-    ready: () => `root = Panel("Family photos", [album])
+    brief: () => `A module called "Family photos": every photo they may see, in a PhotoAlbum, a kind line when there are none, and one button to make a picture book from them.`,
+    ready: () => `root = Panel("Family photos", [nothing, album, book])
 photos = Query("list_photos", {}, {rows: []})
-album = PhotoAlbum(photos.rows.id, photos.rows.caption)`,
+nothing = @Count(photos.rows) == 0 ? Empty("No photos yet. When the family shares one, it shows here.") : null
+album = PhotoAlbum(photos.rows.id, photos.rows.caption)
+book = @Count(photos.rows) > 0 ? Button("Make a picture book from these", @ToAssistant("A picture book from our family photos"), "quiet") : null`,
   },
   {
     id: "day", name: "Your day", roles: ["grandparent"], features: ["events", "reminders"],
-    brief: () => `A module called "Your day" for a grandparent: their reminders, then what is on the calendar in the next 7 days. Calm, with a kind line when there is nothing.`,
-    ready: () => `root = Panel("Your day", [nothing, notes, coming])
+    brief: () => `A module called "Your day" for a grandparent: their reminders, then what is on the calendar in the next 7 days. Calm, with a kind line when there is nothing, and one button to be reminded of something.`,
+    ready: () => `root = Panel("Your day", [nothing, notes, coming, remind])
 reminders = Query("list_reminders", {}, {rows: []})
 events = Query("list_events", {period: "next_7_days"}, {rows: []})
 nothing = @Count(reminders.rows) + @Count(events.rows) == 0 ? Text("Nothing planned. Enjoy your day.") : null
 notes = @Each(reminders.rows, "r", Item(r.text))
-coming = @Each(events.rows, "e", Item(e.name, e.day))`,
+coming = @Each(events.rows, "e", Item(e.name, e.day))
+remind = Button("Remind me of something", @ToAssistant("Remind me of something"), "quiet")`,
   },
 ];

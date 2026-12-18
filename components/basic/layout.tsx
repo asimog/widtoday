@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from "r
 import { action, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import { Check, CircleAlert, CircleCheck, Info, Pause, Play, RotateCcw, Star } from "lucide-react";
 import { z } from "zod/v4";
+import { TONES } from "@/components/tokens";
 import { keyed, listOf, piecesOf, shown, usePress } from "@/components/kit";
 import { DirectionAwareTabs } from "@/vendor/cult-ui/direction-aware-tabs";
 import { Face } from "./face";
@@ -13,7 +14,7 @@ import { cardOf } from "./pieces";
  * Parts that arrange other parts, and a few more things to look at and press. Saved screens store
  * values by position: never reorder or remove a prop here.
  */
-const tone = z.enum(["normal", "good", "bad"]);
+const tone = z.enum(TONES);
 const words = (most: number) => z.string().max(most);
 
 export const Callout = defineComponent({
@@ -142,6 +143,13 @@ export const Countdown = defineComponent({
     const whole = Math.max(1, Math.round((Number(props.minutes) || 1) * 60));
     const [end, setEnd] = useState<number | null>(null);
     const [left, setLeft] = useState(whole);
+    // A change to how long it is starts it again from the new time.
+    const [was, setWas] = useState(whole);
+    if (was !== whole) {
+      setWas(whole);
+      setEnd(null);
+      setLeft(whole);
+    }
     const running = end !== null;
     useEffect(() => {
       if (end === null) return;
@@ -170,12 +178,14 @@ export const PartsChart = defineComponent({
   description: "How a whole splits into up to eight parts, as a ring, such as where money goes. Use BarChart to compare amounts that don't add up to a whole.",
   props: z.object({ title: z.string(), labels: z.array(z.string()), values: z.array(z.number()), middle: words(24).optional().describe("a short total to show in the middle") }),
   component: ({ props }) => {
-    const labels = listOf(props.labels).map(shown);
+    const given = Array.isArray(props.labels) ? props.labels : [];
     const all = listOf(props.values).map((each) => Math.max(0, Number(each) || 0));
     const values = all.length > 8 ? [...all.slice(0, 7), all.slice(7).reduce((sum, each) => sum + each, 0)] : all;
     const total = values.reduce((sum, each) => sum + each, 0);
     if (!total) return <p className="wt-text">Nothing to show yet.</p>;
     const starts = values.map((_, index) => values.slice(0, index).reduce((sum, each) => sum + each, 0) / total);
+    // A part with no label still has a name, for the eye and for a screen reader.
+    const labels = values.map((_, index) => shown(given[index]).trim() || `Part ${index + 1}`);
     return (
       <figure className="wt-parts">
         <figcaption>{shown(props.title)}</figcaption>

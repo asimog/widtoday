@@ -4,13 +4,15 @@ import { useId } from "react";
 import { action, defineComponent, reactive, useIsStreaming, useStateField } from "@openuidev/react-lang";
 import { TrendingUp, TriangleAlert } from "lucide-react";
 import { z } from "zod/v4";
+import { TONES } from "@/components/tokens";
+import { isLegacy } from "@/components/registry";
 import { keyed, listOf, shown, useCalm, usePress } from "@/components/kit";
 import { catalogue, catalogueEveryday, catalogueFamily, catalogueSenior } from "./catalogue";
 import { Face } from "./face";
 import { familyComponents } from "./family";
 import { familyParts } from "./family-parts";
 import { arranging, moreParts } from "./layout";
-import { Amount, Cover, Facts, Heading } from "./pieces";
+import { Amount, Cover, Facts, Heading, Lines, Quote, Soon } from "./pieces";
 import { RollingNumber } from "@/vendor/cult-ui/rolling-number";
 
 /*
@@ -18,7 +20,7 @@ import { RollingNumber } from "@/vendor/cult-ui/rolling-number";
  * add new ones at the end, and give a new required one a default.
  */
 
-const tone = z.enum(["normal", "good", "bad"]);
+const tone = z.enum(TONES);
 
 export const Text = defineComponent({
   name: "Text",
@@ -207,7 +209,7 @@ export const Item = defineComponent({
     title: z.string(),
     detail: z.string().optional(),
     buttons: z.array(Button.ref).max(3).optional(),
-    tone: z.enum(["normal", "good", "bad"]).optional(),
+    tone: tone.optional(),
     person: z.string().optional().describe("a family member's name, to show their face beside it"),
   }),
   component: ({ props, renderNode }) => (
@@ -222,7 +224,7 @@ export const Item = defineComponent({
   ),
 });
 
-const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue] as const;
+const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue, Soon, Quote, Lines] as const;
 /** Everything that holds nothing else. The experience libraries choose from these. */
 export const allParts: readonly (typeof parts)[number][] = parts;
 const { Row, Stack, Card, Section, Tab, Tabs } = arranging(parts);
@@ -242,7 +244,7 @@ export const Panel = defineComponent({
 
 export const basicComponents = [Panel, ...inside, Tab];
 
-/** How the prompt lays the components out. It only organises them: what may be used is checked on the server. */
+/** How the prompt lays the components out, by tier and capability. Only the registry decides what is offered. */
 export const basicGroups = [
   {
     name: "Arranging a screen",
@@ -255,21 +257,29 @@ export const basicGroups = [
   },
   {
     name: "Building one card",
-    components: ["Card", "Heading", "Facts", "Cover", "Amount"],
+    components: ["Card", "Heading", "Facts", "Amount", "Soon", "Quote", "Lines"],
     notes: [
-      "- Compose first. A Card holds pieces, Rows and Stacks. A Row or Stack holds pieces and Cards. Never put a Card inside another Card.",
+      "- Compose every card from pieces. A Card holds pieces, Rows and Stacks. A Row or Stack holds pieces and Cards. Never put a Card inside another Card, and never put anything that draws its own card inside a Card.",
       "- A good card has one focus: the most important thing first, at most one main button, and nothing that repeats the heading.",
-      "- Heading is the title. Facts is labels with values, and a value may be people shown as faces. Cover says who does something and who could step in. Amount is one number that should stand out.",
-      "- Spacing belongs to the Card, so pieces have no outer margin. Leave a piece out and no gap is left.",
+      "- Heading is the title. Facts is labels with values, and a value may be people shown as faces. Amount is one number that should stand out, written with @Money for money. Soon is how far away a row's date is. Quote is someone's own words from a row. Lines is a short list inside a card.",
+      "- Make one card for each record with @Each, and fill it from the row: row.name, row.amount, row.done_by_name. Never write a record yourself.",
       "- With an action on the Card, pressing anywhere opens it, and any Button inside still works by itself. With `doing`, a button at the bottom does it instead.",
       "- Never show a password or code, never suggest a dose, and never say who a treasured thing goes to outside the private planner.",
     ],
   },
-  { name: "Words and numbers", components: ["Text", "Stat", "Callout", "Progress", "Table", "BarChart", "PartsChart", "LineChart", "Sparkline", "Badge", "Empty"], notes: ["- One number: Stat. Several to compare: BarChart. Parts of a whole: PartsChart. Change over time: LineChart. Exact figures side by side: Table."] },
-  { name: "Records in a list", components: ["Item", "CheckItem", "Steps", "PhotoCard", "People", "FamilyFaces"], notes: ["- Only ticked: CheckItem. Has details or its own buttons: Item. In a fixed order: Steps. Has a photo: PhotoCard.", "- Make one for each record with @Each."] },
-  { name: "Things to press and change", components: ["Button", "TextBox", "Choice", "Slider", "Switch", "Rating", "VoteRow", "Countdown", "RecordVoice", "AddPhoto", "StartCard", "DatePicker"], notes: ["- One of a few answers: Choice. On or off: Switch. A number to try out: Slider. A number to record: TextBox with number."] },
-  { name: "Photos, voices and family history", components: ["PhotoAlbum", "FamilyStories", "Recording", "Shelf", "Timeline", "FamilyTree", "Photo"] },
-  { name: "Cards for the family", components: catalogueFamily.map((each) => each.name), notes: ["- A shortcut for a common subject, after the pieces. Use one when it fits exactly; otherwise build the card from pieces. Make one for each record with @Each, and pass a person's name, never their id."] },
-  { name: "Cards for running a home", components: catalogueEveryday.map((each) => each.name), notes: ["- A shortcut for a common subject, after the pieces. Say who can step in. Write amounts with @Money. Never show a code, a password or what a paper says."] },
-  { name: "One large thing at a time", components: catalogueSenior.map((each) => each.name), notes: ["- A shortcut for a common subject. For someone who wants it simple: one BigText, one or two BigChoice, nothing small. Never suggest a dose."] },
+  { name: "Words and numbers", components: ["Text", "Stat", "Badge", "Callout", "Empty"], notes: ["- One number: Stat. Something not to miss: Callout, at most one. Nothing here yet: Empty, with one way to begin."] },
+  { name: "Things to press and change", components: ["Button", "TextBox", "Choice", "Switch", "Slider", "DatePicker", "CheckItem", "Rating"], notes: ["- One of a few answers: Choice. On or off: Switch. A number to try out: Slider. A number to record: TextBox with number. Ticked: CheckItem."] },
+  { name: "Records", components: ["Item", "Steps", "Table", "MoneyRow"], notes: ["- Has details or its own buttons: Item. In a fixed order: Steps. Exact figures side by side: Table. Make one for each record with @Each."] },
+  { name: "Charts", components: ["BarChart", "LineChart", "PartsChart", "Sparkline", "Progress"], notes: ["- Several to compare: BarChart. Parts of a whole: PartsChart. Change over time: LineChart. Only when the request asks for one."] },
+  { name: "People", components: ["People", "FamilyFaces", "Cover", "StandIn", "Relation"], notes: ["- Cover says who does something and who could step in. Pass a person's name, never their id."] },
+  { name: "Time", components: ["Week", "Countdown"] },
+  { name: "Photos and voices", components: ["Photo", "PhotoCard", "PhotoAlbum", "AddPhoto", "RecordVoice", "Recording", "VoiceNote", "PhotoStory", "Timeline"] },
+  { name: "Deciding together", components: ["VoteRow", "VoteCard", "ApprovalCard", "Pending"] },
+  { name: "Simple, large and few", components: ["BigText", "BigChoice", "OneTap", "FaceRow"], notes: ["- For someone who wants it simple: one BigText, one or two BigChoice, nothing small."] },
+  { name: "Starting things", components: ["StartCard", "Shelf"] },
+  { name: "Family history", components: ["FamilyTree", "FamilyStories"] },
+  { name: "Check-ins", components: ["CheckInCard"] },
+  { name: "Who sees it", components: ["AudienceBadge", "NewFrom"] },
+  // Kept so saved screens open. Never offered: a composed Card does the same.
+  { name: "Earlier cards", components: [...catalogueFamily, ...catalogueEveryday, ...catalogueSenior].map((each) => each.name).filter((name) => isLegacy(name)) },
 ];

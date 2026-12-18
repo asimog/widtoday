@@ -1,7 +1,9 @@
 /** Screens the made-up family already has. Written by hand, in the same language the AI writes, and checked the same way. */
 export const modules = {
-  month: (book: string) => `root = Panel("Our money this month", [left, out, chart])
-money = Query("money_summary", {book: "${book}", period: "this_month"}, {income: 0, spent: 0, left: 0, rows: []})
+  month: (book: string) => `root = Panel("Our money this month", [pick, left, out, chart])
+$period = "this_month"
+money = Query("money_summary", {book: "${book}", period: $period}, {income: 0, spent: 0, left: 0, rows: []})
+pick = Choice("Show", $period, ["This week", "This month", "This year"], ["this_week", "this_month", "this_year"])
 left = Stat("Left this month", @Money(money.left), "good")
 out = Text("Coming in " + @Money(money.income) + ", going out " + @Money(money.spent))
 chart = BarChart("Where it goes", money.rows.name, money.rows.amount)`,
@@ -35,9 +37,10 @@ mark = Mutation("mark_dose", {id: $id, date: $date, time: $time, answer: $answer
 empty = @Count(doses.rows) == 0 ? Text("Nothing to take today.") : null
 rows = @Each(doses.rows, "d", Item(d.time + "  " + d.name, d.dose, [Button("Taken", Action([@Set($id, d.id), @Set($date, d.date), @Set($time, d.time), @Set($answer, "taken"), @Run(mark), @Run(doses)])), Button("Skipped", Action([@Set($id, d.id), @Set($date, d.date), @Set($time, d.time), @Set($answer, "skipped"), @Run(mark), @Run(doses)]), "quiet")], d.state == "taken" ? "good" : "normal"))`,
 
-  photos: () => `root = Panel("Family photos", [album])
+  photos: () => `root = Panel("Family photos", [album, book])
 photos = Query("list_photos", {}, {rows: []})
-album = PhotoAlbum(photos.rows.id, photos.rows.caption)`,
+album = PhotoAlbum(photos.rows.id, photos.rows.caption)
+book = Button("Make a picture book from these", @ToAssistant("A picture book from our family photos"), "quiet")`,
 
   memories: () => `root = Panel("My memories", [look])
 memories = Query("list_memories", {}, {rows: []})

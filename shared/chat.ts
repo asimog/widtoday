@@ -34,7 +34,7 @@ export type Shown =
   | { kind: "gone" };
 
 /** What WidToday says when the answer isn't a thing: which one, who has to agree, or what went wrong. */
-export type Reply = Extract<AskEvent, { type: "choose" | "worried" | "asked" | "shared" | "failed" }> | Moved;
+export type Reply = Extract<AskEvent, { type: "choose" | "worried" | "asked" | "shared" | "failed" | "did" }> | Moved;
 /** Asked in a chat that belongs to one thing, but about something else. It has its own chat now, which only this person can open. */
 export type Moved = { type: "moved"; thread: string };
 

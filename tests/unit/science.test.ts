@@ -7,12 +7,12 @@ const at = (name: keyof typeof topics, given: Record<string, number> = {}) => {
   return topic.work({ ...Object.fromEntries(topic.given.map((each) => [each.key, each.start])), ...given });
 };
 
-it("refuses a measurement the AI wrote itself, and keeps one worked out from a dial", async () => {
+it("refuses a measurement the AI wrote itself, and keeps one worked out from a slider", async () => {
   const checks = { tools: [], mayUse: async () => true, trackerFields: new Map(), hiddenWords: [] };
   const whale = (fact: string) => `root = Discovery("How big is a blue whale?", show, "It is huge.", next, [dial, big])
 $years = 10
 show = FactCard("living thing", "Balaenoptera musculus")
-dial = Dial("How old", $years, 1, 80)
+dial = Slider("How old", $years, 1, 80)
 big = ${fact}
 next = WhatIf("What does it eat?", @ToAssistant("What does a blue whale eat?"))`;
   const made = await checkProgram(whale('Fact("How long it can grow", "About 30 metres")'), checks, "discover");

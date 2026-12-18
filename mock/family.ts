@@ -6,8 +6,8 @@
  *
  * With SAMPLE_FAMILY=on, every visitor then gets their own copy of it, without a link.
  */
-import { rmSync } from "node:fs";
-import { eq } from "drizzle-orm";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { env } from "@/config/env";
 import { connect, isPostgresAddress, setConnection } from "@/server/platform/database";
@@ -17,6 +17,7 @@ import { newCode } from "@/server/people/join";
 import { personOf } from "@/server/people";
 import { finishUpload, receiveUpload, startUpload } from "@/server/files";
 import { checkProgram } from "@/server/programs/check";
+import { LEGACY } from "@/components/registry";
 import { addToHome, makeApp, recentMade, saveNewModule } from "@/server/programs";
 import { toolsFor } from "@/agent/tools";
 import { checkIn, planCheckin } from "@/server/records/checkins";
@@ -44,14 +45,25 @@ import { setFeature } from "@/server/permissions/settings";
 import { creations, discoveries, modules, packing, planet, told, watch, week } from "./programs";
 
 const address = process.argv[2] ?? ".data/mock";
-if (!isPostgresAddress(address)) rmSync(address, { recursive: true, force: true });
+// A folder is emptied only when this loader made it: it leaves a mark beside it. Any other folder is left alone.
+const mark = `${address.replace(/[\\/]+$/, "")}.sample-family`;
+if (!isPostgresAddress(address) && existsSync(address)) {
+  if (!existsSync(mark)) throw new Error(`${address} was not made by this loader, so it is left alone. Choose a new folder.`);
+  rmSync(address, { recursive: true, force: true });
+}
 const connection = await connect(address);
 await connection.migrate();
 setConnection(connection);
 const { db } = connection;
+if (!isPostgresAddress(address)) writeFileSync(mark, "The folder beside this one holds the made-up sample family. npm run mock may empty it.\n");
+// Never beside a real family: the loader refuses any database that already has a household.
+if ((await db.select({ id: households.id }).from(households)).length > 0) {
+  await connection.close();
+  throw new Error("This database already has a household. The sample family needs an empty database of its own.");
+}
 
 const zone = "Asia/Kolkata";
-const { people } = await createHousehold(db, {
+const { id: sampleHome, people } = await createHousehold(db, {
   name: "Emma's home", currency: "INR", timeZone: zone,
   people: [{ name: "Emma", role: "owner" }, { name: "Raj", role: "owner_delegate" }, { name: "Aarav", role: "child" }, { name: "Grandpa", role: "grandparent" }],
 });
@@ -66,7 +78,8 @@ const firstOfMonth = `${today.slice(0, 8)}01`;
 async function make(session: Session, source: string, library: LibraryId = "module", shareWith: Share[] = [], place = true) {
   const person = (await personOf(db, session))!;
   const tools = library === "module" ? await toolsFor(db, person, "screen") : [];
-  const { program, problems } = await checkProgram(source, { tools, mayUse: async () => true, trackerFields: new Map(), hiddenWords: [] }, library);
+  // These stand for screens the family made before the earlier parts were retired, so a saved screen keeps them.
+  const { program, problems } = await checkProgram(source, { tools, mayUse: async () => true, trackerFields: new Map(), hiddenWords: [], kept: LEGACY }, library);
   if (!program) throw new Error(`${source.slice(0, 60)}\n${problems.map((each) => each.message).join("\n")}`);
   const made = await saveNewModule(session, { program, library, shareWith });
   if (place) await addToHome(session, { id: made.id });
@@ -238,9 +251,9 @@ await react(grandpa, { post, emoji: "❤️" });
 await addComment(grandpa, { post, text: "Just like me, and I hope he stays out of the river." });
 
 // The sign-ins used to fill the home belong to nobody.
-await db.delete(signIns);
-// Every visitor's copy starts from this one.
-await db.update(households).set({ sample: "start" });
+await db.delete(signIns).where(inArray(signIns.personId, people.map((each) => each.id)));
+// Every visitor's copy starts from this one, and only from this one.
+await db.update(households).set({ sample: "start" }).where(eq(households.id, sampleHome));
 
 console.log("\nThe sample family is ready. Each link works once:\n");
 for (const each of people) console.log(`  ${each.name.padEnd(8)} ${env().appAddress}/join/${(await newCode(db, each.id, id("Emma"))).code}`);

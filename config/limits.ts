@@ -41,6 +41,8 @@ const definitions = {
   linkHours: limit("LINK_HOURS", 72, whole),
   approvalHours: limit("APPROVAL_HOURS", 24, whole),
   itemsPerPage: limit("ITEMS_PER_PAGE", 30, whole),
+  /** How many kinds of renderer problem one report may count. */
+  screenProblemCodes: limit("SCREEN_PROBLEM_CODES", 8, whole),
   // A screen counts and adds up the rows it loads, so it needs them all, within reason.
   rowsPerQuery: limit("ROWS_PER_QUERY", 500, whole),
   daysToKeepDeleted: limit("DAYS_TO_KEEP_DELETED", 30, whole),

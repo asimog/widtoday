@@ -4,13 +4,13 @@ import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { DrawnPicture } from "@/components/art/picture";
 import type { PlaceName } from "@/components/art/doodle/places";
-import { allParts } from "@/components/basic/components";
+import { allParts, basicGroups } from "@/components/basic/components";
 import { arranging } from "@/components/basic/layout";
 import { keyed, shown } from "@/components/kit";
 import { screenExtras } from "@/components/library";
 import { LIVES, partsOf, type Life, type LifeId } from "@/shared/life";
 
-/** Builds one side of family life from the catalogue: its own root and look, and only the parts that belong there. */
+/** Builds one side of family life: its own root, picture and colour, the core, its capabilities, and what its saved screens were made with. */
 function build(id: LifeId, currency?: string) {
   const life: Life = LIVES[id];
   const wanted = new Set(partsOf(id));
@@ -38,8 +38,9 @@ function build(id: LifeId, currency?: string) {
     root: life.root,
     components: [Root, ...inside, Tab],
     componentGroups: [
-      { name: life.root, components: [life.root, ...life.parts], notes: [`- ${life.note}`, "- Compose first: a Card with a Heading and only the pieces this subject needs, or a ready-made card when it fits exactly. Make one for each record with @Each. Pass names, such as row.done_by_name, never ids."] },
-      { name: "Plain parts", components: [...partsOf(id).filter((name) => !life.parts.includes(name)), "Card", "Row", "Stack", "Section", "Tabs", "Tab"], notes: ["- Everything has to read well on a phone. Empty says what belongs here when there is nothing yet.", "- A Card holds pieces, Rows and Stacks. Never put a Card inside another Card."] },
+      { name: life.root, components: [life.root], notes: [`- ${life.note}`, "- Compose every card from pieces: a Card with a Heading and only the pieces this subject needs. Make one for each record with @Each, and fill it from the row. Pass names, such as row.done_by_name, never ids."] },
+      // The same groups as the everyday library, holding only what this side of life has.
+      ...basicGroups.map((group) => ({ ...group, components: group.components.filter((name) => name !== "Panel" && (wanted.has(name) || ["Card", "Row", "Stack", "Section", "Tabs", "Tab"].includes(name))) })).filter((group) => group.components.length),
     ],
     ...screenExtras(currency),
   });

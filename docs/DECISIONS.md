@@ -53,9 +53,9 @@ Only the owner decides product questions. Add new decisions here with the date. 
 - Blocked subjects, age bands, and how long deleted things and old versions are kept are set by the Owner. (16 Dec 2026)
 - The owner is designing the Will Planner separately, including the EstatePlan summary. (16 Dec 2026)
 - The first Owner joins by a one-time link printed by a command. (16 Dec 2026)
-- OpenUI's inlineMode is on everywhere. Text around a screen never reaches a person, except a story's narrative. (16 Dec 2026)
+- OpenUI's inlineMode is off for every program the AI writes. The AI writes only the program; a story's narrative is written inside its components. (18 Dec 2026, replaces "inlineMode is on everywhere" of 16 Dec)
 - Testing spends at most $5 on AI, held as a setting and never in code. (16 Dec 2026)
-- Testing uses DeepSeek 4.1 Flash on Nebius, through an OpenAI-compatible address. The code must work with any such model. (16 Dec 2026)
+- Testing uses gpt-oss-120b on Nebius, through an OpenAI-compatible address: the fastest of the cheapest models that wrote a passing screen when they were compared. The code must work with any such model. (18 Dec 2026, replaces DeepSeek 4.1 Flash)
 - When a screen fails our own checks, the AI is asked once more, with the reasons. Every error, rate limit and failure is shown to the person, with exactly what went wrong. Nothing fails silently. (16 Dec 2026)
 - Children start with every experience feature, and with no tasks, money, planners or other everyday features. The Owner or OwnerDelegate chooses what each child can use. Children never have the private planning tools. (16 Dec 2026)
 - A parent can give a child a chore, and each person sees only their own part of a chore list. (16 Dec 2026)
@@ -66,7 +66,7 @@ Only the owner decides product questions. Add new decisions here with the date. 
 
 **Decided on 17 Dec 2026: the chat**
 
-- The rule is that the AI never answers with a lot of text. Every reply is a screen, inside the chat. This replaces "the AI never answers with chat".
+- The reply rule in the invariants of `AGENTS.md` replaces "the AI never answers with chat".
 - OpenUI's Agent Interface is the base of the app. This replaces "we don't use OpenUI's ready-made chat screen".
 - Chat is its own page. The Ask button in the middle is gone, and so is the fixed row of buttons under everything.
 - Apps and modules live inside their own chat. Never three panes. The toolbar can be hidden on a wide screen.
@@ -82,13 +82,22 @@ Only the owner decides product questions. Add new decisions here with the date. 
 
 - We provide components. The AI builds the cards and screens by combining them in OpenUI Lang. It never writes code and never defines a component. There is no ready-made card for each topic. (17 Dec 2026)
 - Screens and experiments stream straight from the AI. Nothing is run or judged before someone sees it. The language and safety checks, Autofix and the one rewrite all happen after the stream ends. (17 Dec 2026)
-- No tests with the real AI until all the app code is finished. (17 Dec 2026)
+- Real-AI tests run during the work, with the testing model and inside the testing spending limit. Nothing is claimed about real generation from stand-in tests. (18 Dec 2026, replaces "no tests with the real AI until all the app code is finished")
 - The Will Planner is never a form: no page of fields, no steps, no Save button, and never more than one box on the screen. (17 Dec 2026)
 - No speech, AI pictures or reading voice for now. (17 Dec 2026)
 - simulation-lab and hololab are rival entries; moi is under the Elastic License. Ideas may be taken from all three, never code. OpenUI's examples are MIT. (17 Dec 2026)
 - A saved screen stores values by position: never reorder or remove a prop, only add at the end. (17 Dec 2026)
 - Every answer from the AI is OpenUI Lang rendered by the OpenUI renderer, with a root component and at least one action. A short line, prose or a single card is not an answer. A line, card or picker is the app's own way of asking, confirming or reporting something. (17 Dec 2026)
 - Documentation comes first, and every doc describes the code as it is. (17 Dec 2026)
+
+**Decided on 18 Dec 2026: OpenUI-first, by domain and capability**
+
+- The work follows `IMPROVEMENT-PLAN.md`, built from `AUDIT-REPORT.md`. Every component has one entry in one registry, in one tier: core, capability, surface, root or legacy. Domains grow out of the feature list in `config/features.ts`. A request gets the core parts plus the capabilities of the domains it needs.
+- The ready-made topic cards are legacy. They stay registered so saved screens open, and are never offered to the AI or accepted in a new program. Their safety rules (no dose, no recipient, no codes or what a paper says) move into the tools and the checker.
+- A "do" request answers with the app's own card, built from what the tool did, with Open and Undo. The AI's own words are never the answer.
+- The sixteen sides of family life keep their own root, picture and colour as each domain's frame. Their parts come from the core and the capabilities, not topic cards.
+- The AI may read records while it writes, through read-only copies of the screen's read tools, run as the person asking with the same guards. It never writes records into a program, and a Query's starting values stay empty.
+- Tools are kept MCP-ready: one list with names, schemas and guards. Nothing is served outside the app. Web search may also come from a web-search MCP server chosen in `config/env.ts`, beside the Search API.
 
 ## Accepted as recommended, can still change
 
@@ -125,7 +134,6 @@ The owner reviewed these on 16 Dec 2026 and kept them.
 
 - Chosen while building the chat, for the owner to confirm: in the household's chat and in groups WidToday answers only when asked with "@WidToday"; a shared app's chat is seen by everyone who may use the app; a shared app's chat shows someone new only what comes after they first could open it.
 
-- **Whether the ready-made topic cards are still offered to the AI.** They are offered now, after the pieces. The owner will decide once composed cards have been looked at.
 - **Whether the planner stays a page with a box under More, or becomes a chat for each of the two,** as `PLAN.md` describes. It is a page today.
 - **Whether stand-ins chosen in the planner stay private.** A stand-in is an acting decision and can already be marked "only me"; whether every stand-in should start that way is not decided.
 - **What the two write about their plans in an ordinary chat.** Today it is saved as plain text in the chat. The options, for the owner to choose before anything changes:
@@ -152,6 +160,12 @@ The owner reviewed these on 16 Dec 2026 and kept them.
   - A yes from an adult that hasn't been used: 24 hours for now. (`approvals.expires_at`)
 - Whether lists and trackers count as everyday features for children. They are in the everyday doc, so children start without them for now and the Owner can turn them on.
 - Which websites a child's search may reach. None for now, so a child's search doesn't run even when it is turned on.
+
+- **Chosen while building on 18 Dec 2026, for the owner to confirm:**
+  - The AI's `read_` tools leave out messages, documents and private planning, which already never stay in a browser. Decision 5 says "read-only copies of the screen's read tools"; these three are held back so a family's private words and papers never go to the model provider while it writes. Options: a) keep them out (as built), b) add documents' where-it-is rows but not messages, c) give it every screen read tool.
+  - A change to a saved screen must still end with at least one action, as a new one must.
+  - Kinship words (Grandpa, Grandma, Mum, Dad, Nani, Dada) may appear in prompts and examples; the sample family's own names never do.
+- **For the owner: the testing model.** On 18 Dec 2026, with the same prompt and checks, gpt-oss-120b passed 11 of 28 general requests and 20 of 26 domain requests; DeepSeek 4.1 Flash passed 27 of 28 and 26 of 26, and cost a little less per request (about $0.007 against $0.009 in the domain runs). gpt-oss was much faster: a median request took 4.5 to 5 seconds against DeepSeek's 12.5 to 24, and DeepSeek's slowest tenth took up to 80 seconds. gpt-oss mostly broke the language itself (named arguments, statements inside lists). It also needs `MODEL_REASONING=low`, because it refuses "none". Options: a) test with DeepSeek 4.1 Flash again: right far more often, slower; b) keep gpt-oss-120b: fast, but about a quarter to a half of requests fail or need a rewrite; c) measure both again on more requests first. Recommended: a), since a wrong screen costs the person more than a slow one.
 
 ## Not proven yet
 

@@ -132,7 +132,7 @@ describe("a request", () => {
 
   it("that fails our checks is tried once more with the reasons, and says so", async () => {
     const { saved, events, trace } = await run(
-      scripted([{ text: block('root = Panel("Try", [s])\n$a = 1\ns = Slider("Coins", 5, 0, 10)') }], undefined, {}, block('root = Panel("Try", [s])\n$a = 1\ns = Slider("Coins", $a, 0, 10)')),
+      scripted([{ text: block('root = Panel("Try", [s, b])\n$a = 1\ns = Slider("Coins", 5, 0, 10)\nb = Button("Start again", @Reset($a))') }], undefined, {}, block('root = Panel("Try", [s, b])\n$a = 1\ns = Slider("Coins", $a, 0, 10)\nb = Button("Start again", @Reset($a))')),
       "Something to try",
     );
     expect(saved).toMatchObject({ title: "Try" });

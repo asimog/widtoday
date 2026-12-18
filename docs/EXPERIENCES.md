@@ -33,7 +33,7 @@ Explore shows a card for each experience that suits the person: Story, Story wit
 
 1. Tapping a card opens one sheet: one box to type in, and the styles as buttons with one already chosen. It is a single step, not a wizard.
 2. "Make it" sends the card's name, the idea and the style. It never sends rules.
-3. The server looks up the card and takes the component library, rules, example, tools and limits from its own list. It checks that this person may use that experience, as for any request.
+3. The server looks up the card and takes the component library, rules, examples (at least two of different shapes, each passing the checker), tools and limits from its own list. It checks that this person may use that experience, as for any request.
 4. Someone who just types, without a card, gets the same result: WidToday sorts the request into one of the same cards first.
 
 ## Making your own app
@@ -188,4 +188,3 @@ Everything else in this doc works in 2D.
 - Small pieces and live values go a long way. A model given seven simple components built a planets screen nobody had planned, and worked out each planet's speed from the length of its year.
 - 3D earns its place when seeing the thing move helps you understand it.
 - A salt crystal was once listed as a molecule by mistake. Facts need a trusted source, even small ones.
-- A screen can be correct and still look wrong. Open it at phone size and use it.

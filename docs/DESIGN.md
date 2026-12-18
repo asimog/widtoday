@@ -36,8 +36,10 @@ Screens are composed from small pieces, not from a ready-made card for every sub
 - A heading, a few facts, who does what and an amount are enough. Leave out what isn't there: a missing piece leaves no gap.
 - Spacing belongs to the card or section that holds the pieces. A piece has no outer margin and no background of its own unless that is its job.
 - A card may hold pieces, a Row or a Stack. Two cards go beside each other in a Row, and under each other in a Stack. Never a card inside a card.
-- Colour is one of six named accents: plain, money, care, family, story or urgent. Icons are one of a short named list. There are no free colours, sizes or CSS.
-- On a phone, facts put their labels above their values, and two cards in a Row go under each other. At desktop width, a Row keeps two to four things beside each other.
+- Colour is one of six named accents: plain, money, care, family, story or urgent. Each is a colour token in `app/globals.css` (`--accent-money` and the rest), so a domain or a person's home recolours through tokens, never through new components. Icons are one of a short named list, now with school, food, car, health, repairs and travel. There are no free colours, sizes or CSS.
+- A card reads at a glance: the accent as a clear sign beside a strong heading over a quiet line, money in large figures that keep their width, facts with quiet labels. The checker refuses a second main button in a card.
+- A card may lead with a drawn picture of a place, or be compact for a long list. These are props at the end of `Card`, not new components.
+- An empty place may show a drawn picture of where the thing belongs, with one way to begin.
 
 ## Motion
 
@@ -46,7 +48,8 @@ Motion shows what changed.
 - Things arrive in the order they matter.
 - A changed number counts, a changed bar grows, a moved card slides.
 - Each main screen has one moment worth showing someone: a book page turning, a planet swinging past, a tracker star lighting up.
-- With reduced motion on, changes are simple fades and nothing important is lost.
+- A card arrives with a short fade and rise (Motion), a tick lands with a small bounce, and a changed number rolls.
+- With reduced motion on, nothing moves and nothing important is lost.
 
 ## Sound and voice
 
@@ -82,7 +85,9 @@ Motion shows what changed.
 
 The redesigned Home, Family, More, the sixteen family-life libraries, the catalogue and the simulator were opened in a browser at 390 px, and some at desktop width, on 17 December 2026. The planner was looked at while it was being built.
 
-The composable pieces were shown in a temporary gallery at 390 px and desktop width: each alone, in every holder, with long words, with parts missing, half streamed, ten cards made only from pieces, and the old cards beside them. The gallery was then deleted. Nothing made by the real AI with the present components has been looked at.
+The composable pieces were shown in a temporary gallery at 390 px and desktop width: each alone, in every holder, with long words, with parts missing, half streamed, ten cards made only from pieces, and the old cards beside them. The gallery was then deleted.
+
+On 18 December 2026 a second temporary gallery showed Soon, Quote and Lines, a card led by a drawn kitchen, compact cards, an empty list with a drawn kitchen, and every domain example (bills, spending with a choice of period, people's cards, who does what, what is coming up, medicines) at 390 px and 1280 px. Everything fit both widths. A screen whose tool was missing showed "We couldn't load this" with nothing made up. It was compared with the reference: white rounded cards on the warm background, navy text, the blue action colour, Plus Jakarta Sans and drawn faces. The gallery was deleted. Screens the real AI made in the app itself have not been looked at since these pieces were added.
 
 ## Lesson
 

@@ -192,6 +192,19 @@ export const searchWebTool = defineTool({
   }),
 });
 
+/** The same search, for a screen. A screen shows the source's name and never an address. */
+export const webResultsTool = defineTool({
+  name: "web_results",
+  description: "What the web says about something, for a screen: each result's title, the name of its source, a short passage and when it was published. Show the source's name beside what it says. Each load counts toward the month's searches.",
+  feature: "web",
+  kind: "read",
+  usedBy: "screen",
+  input: z.object({ query: z.string().min(2).max(300) }),
+  output: z.object({
+    rows: z.array(z.object({ title: z.string(), source: z.string(), text: z.string(), published: z.string().nullable() })),
+  }),
+});
+
 export const rememberTool = defineTool({
   name: "remember",
   description: "Remember something only when the person asks for that, such as \"remember I'm vegetarian\".",

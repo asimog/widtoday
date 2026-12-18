@@ -1,5 +1,7 @@
 import { generateSystemPrompt } from "@openuidev/lang-core";
-import { EARLIER, LAB_EXAMPLES } from "@/agent/prompt/lab-examples";
+import { LAB_EXAMPLES } from "@/agent/prompt/lab-examples";
+import { cleanPrompt } from "@/agent/prompt/clean";
+import { EARLIER_DISCOVER } from "@/components/registry";
 import { without } from "@/agent/prompt/library";
 import { lengthRule } from "@/server/programs/lengths";
 import { specs } from "@/server/programs/libraries";
@@ -19,6 +21,12 @@ p1 = BookPage("Pip found a canoe by the river. It had a hole the size of an acor
 s1 = Scene("river", "morning", [Animal("otter", "surprised", "left", "Pip"), Thing("🛶", "right", "large")], "Pip the otter finds a canoe on the river bank")
 p2 = BookPage("Grandpa Joe looked at the hole, and then at his sandwich. \\"I have an idea,\\" he said.", s2)
 s2 = Scene("river", "day", [Person("Grandpa Joe", "elder", "right", "think", "calm", "left"), Animal("otter", "happy", "left", "Pip"), Thing("🥪", "middle", "small", "table")], "Grandpa Joe thinks about a sandwich while Pip waits")`,
+      `root = SketchbookStory("The snow day", [p1, p2, p3])
+p1 = BookPage("Nobody went to school. The snow came up to the door handle.", s1)
+s1 = Scene("snow", "morning", [Person("Lila", "child", "left", "cheer", "happy", "right"), Thing("⛄", "right", "large")], "Lila cheering beside a snowman in deep snow")
+p2 = PhotoPage("This is the real snowman, before the sun found him.", "00000000-0000-4000-8000-0000000000f1")
+p3 = BookPage("By tea time he was only a carrot and a scarf. Lila kept both.", s3)
+s3 = Scene("kitchen", "evening", [Person("Lila", "child", "middle", "reach", "calm"), Thing("🥕", "left", "small", "table"), Thing("🧣", "right", "small", "table")], "Lila at the kitchen table with a carrot and a scarf")`,
     ],
   },
   slides: {
@@ -27,9 +35,16 @@ s2 = Scene("river", "day", [Person("Grandpa Joe", "elder", "right", "think", "ca
     examples: [
       `root = SlideStory("The day the lights went out", [a, b])
 a = StorySlide("Click", "Every light in the house went dark at once.", s1, "fade")
-s1 = Scene("living room", "night", [Person("Emma", "adult", "left", "stand", "surprised"), Person("Aarav", "child", "right", "stand", "worried", "left")], "Emma and Aarav in the dark living room")
+s1 = Scene("living room", "night", [Person("Mum", "adult", "left", "stand", "surprised"), Person("Theo", "child", "right", "stand", "worried", "left")], "Mum and Theo in the dark living room")
 b = StorySlide("A hundred candles", "So they lit every candle they could find, and nobody wanted the lights back.", s2, "slide")
-s2 = Scene("living room", "night", [Person("Emma", "adult", "left", "wave", "happy"), Person("Aarav", "child", "right", "cheer", "happy"), Thing("🕯️", "middle", "medium", "table")], "Emma and Aarav laughing by candlelight")`,
+s2 = Scene("living room", "night", [Person("Mum", "adult", "left", "wave", "happy"), Person("Theo", "child", "right", "cheer", "happy"), Thing("🕯️", "middle", "medium", "table")], "Mum and Theo laughing by candlelight")`,
+      `root = SlideStory("Our first train", [one, two, three])
+one = StorySlide("Platform 4", "The tickets were bigger than Ruby's hands.", a, "fade")
+a = Scene("train", "morning", [Person("Ruby", "child", "left", "stand", "surprised", "right"), Person("Dad", "adult", "right", "wave", "happy")], "Ruby and Dad on a busy platform")
+two = StorySlide("Fields", "Cows, then more cows, then the sea.", b, "slide")
+b = Scene("farm", "day", [Animal("cow", "calm", "left"), Animal("cow", "happy", "right", null, "small")], "Cows in a green field seen from a train")
+three = StorySlide("Sand", "Dad said the train was the best part. Ruby said it was the sand.", c, "fade")
+c = Scene("beach", "day", [Person("Ruby", "child", "middle", "cheer", "happy"), Thing("🏰", "right", "medium")], "Ruby beside a sandcastle")`,
     ],
   },
   dream: {
@@ -40,6 +55,12 @@ s2 = Scene("living room", "night", [Person("Emma", "adult", "left", "wave", "hap
 a = Moment("The rain remembered every roof it had ever touched.", s1)
 s1 = Scene("street", "evening", [Person("Mira", "child", "left", "stand", "calm"), Thing("🌧️", "right", "large", "air")], "A child looks up at the rain in a quiet street")
 b = DustMoment("It kept one drop for you.", "💧")`,
+      `root = DreamStory("The night garden", [a, b, c])
+a = DustMoment("The moon came down to water the beans.", "🌙")
+b = Moment("Every leaf turned silver, and listened.", s1)
+s1 = Scene("garden", "night", [Animal("fox", "calm", "right", null, "small"), Thing("🌱", "left", "medium", "ground")], "A small fox in a silver garden at night")
+c = Moment("In the morning, the beans were taller than the fence.", s2)
+s2 = Scene("garden", "morning", [Person("Sami", "child", "middle", "reach", "surprised"), Thing("🫘", "right", "large", "ground")], "A child reaching up to very tall bean plants")`,
     ],
   },
   guided: {
@@ -68,6 +89,11 @@ title = TitlePiece("Happy birthday, Grandma!")
 garden = PicturePiece("garden", "morning", "Your garden, all in flower", "Grandma", "elder", "wave", "happy")
 note = NotePiece("Thank you for teaching me to plant tomatoes.", "mint")
 cake = StickerPiece("🎂")`,
+      `root = Creation("Our summer tune", "night", [title, ticket, beat, pad])
+title = TitlePiece("The beach song")
+ticket = TicketPiece("Day trip to the sea", "Return")
+beat = BeatMaker(96, ["C4", "E4", "G4", "E4"])
+pad = DrawingPad("Draw what you heard at the beach")`,
     ],
   },
   treasure: {
@@ -96,13 +122,17 @@ back = Solid("disc", "dark wood", [19, 0.6, 19], [0, 0, -2.2], [90, 0, 0])`,
   },
 };
 
+/** Each experience's examples, so a test can hold that every one passes the checker. */
+export const experienceExamples = (library: Experience) => KITS[library].examples;
+export const EXPERIENCES = Object.keys(KITS) as Experience[];
+
 /** What a request may use: everything in the library but the pieces kept for screens made earlier. A screen that has one keeps it. */
-export const offeredIn = (library: Experience, inUse: ReadonlySet<string> = new Set()) => (library === "discover" ? without(specs.discover, new Set(EARLIER.filter((name) => !inUse.has(name)))) : specs[library]);
+export const offeredIn = (library: Experience, inUse: ReadonlySet<string> = new Set()) => (library === "discover" ? without(specs.discover, new Set(EARLIER_DISCOVER.filter((name) => !inUse.has(name)))) : specs[library]);
 
 /** The prompt for one experience. It holds that experience's components and no others. */
 export function experiencePrompt(library: Experience, { reading, inUse }: { reading?: string; inUse?: ReadonlySet<string> } = {}) {
   const { preamble, examples, bindings } = KITS[library];
-  return generateSystemPrompt({
+  return cleanPrompt(generateSystemPrompt({
     library: offeredIn(library, inUse),
     promptOptions: {
       preamble,
@@ -120,5 +150,5 @@ export function experiencePrompt(library: Experience, { reading, inUse }: { read
         ...(reading ? [`This is ${reading}.`] : []),
       ],
     },
-  });
+  }));
 }

@@ -108,6 +108,8 @@
 .card[data-trouble="true"] { background: #fde7e4; color: #5e120e; }
 .card ul { padding-inline-start: 1.25rem; list-style: disc; }
 .answers { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.quiet { margin: 0; color: var(--quiet); font-size: 0.9375rem; }
+.card[data-done] { background: color-mix(in srgb, var(--done) 9%, #fff); }
 .working { display: flex; align-items: center; gap: 0.625rem; color: var(--quiet); font-weight: 600; }
 .working::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--private); animation: breathe 1.4s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.25; transform: scale(0.7); } }

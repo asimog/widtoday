@@ -143,8 +143,10 @@ export async function POST(request: Request) {
         else if (event.type === "story" || event.type === "app") await show(event.id, null, null);
         else if (event.type === "open") await show(event.moduleId, null, null);
         // Something done in the records leaves a thing's own chat where it is.
-        else if (event.type === "did" && about!.about) await show(about!.about.id, event.message, null);
-        else if (event.type === "did") await show(event.moduleId, event.message, event.moduleId ? null : { type: "shared", message: event.message });
+        // Something done in the records is answered with the app's own card: what each tool did, with Open and Undo.
+        // The screen that shows it is refreshed where it is; the AI's own words are never the answer.
+        // A thing's own chat shows that thing again, with the card above it.
+        else if (event.type === "did") await show(about!.about?.id ?? event.moduleId, null, event);
         else if (["choose", "worried", "asked", "shared", "failed"].includes(event.type)) await show(null, null, event as Reply);
       })
       .catch(async (error) => {

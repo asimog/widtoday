@@ -86,7 +86,8 @@ export type AskEvent =
   | { type: "open"; moduleId: string }
   | { type: "shared"; message: string }
   /** Something was added, ticked or changed in what they already have. The screen that shows it, if there is one. */
-  | { type: "did"; message: string; moduleId: string | null }
+  /** Done in the records. The words are the app's own, built from what each tool did. `undo` takes all of it back, or is null when it can't be. */
+  | { type: "did"; message: string; moduleId: string | null; undo: UndoCall[] | null }
   /** It could mean more than one thing, so they pick. The AI never asks in words. */
   | {
       type: "choose";
@@ -99,3 +100,6 @@ export type AskEvent =
   | { type: "asked"; message: string }
   /** `details` says exactly what went wrong. */
   | { type: "failed"; message: string; details: string[] };
+
+/** A save that takes back one the app made for someone, run through the same tool route as any screen's. */
+export type UndoCall = { tool: string; input: Record<string, unknown> };

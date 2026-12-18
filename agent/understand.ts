@@ -86,7 +86,7 @@ export async function understand(
     maxOutputTokens: 1500,
     temperature: 0,
     // A quick sort, not a puzzle. Left to think, the model can use up its whole answer without giving one.
-    reasoning: "none",
+    reasoning: model.quickReasoning ?? "none",
     maxRetries: 2,
     abortSignal,
   }));

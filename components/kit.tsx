@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTriggerAction } from "@openuidev/react-lang";
 
 /** Small helpers every component library shares. */
@@ -16,13 +16,22 @@ export const piecesOf = (value: unknown, name?: string): Piece[] =>
 
 export type ActionPlan = Parameters<ReturnType<typeof useTriggerAction>>[2];
 
-/** Runs an action, and ignores more presses until it has finished. */
+/**
+ * True while a screen is arriving or changing and hasn't passed its checks. Nothing in it may act then:
+ * an unchecked program could otherwise run a save. Every component that presses goes through usePress,
+ * so this one rule covers them all.
+ */
+export const Unchecked = createContext(false);
+export const useUnchecked = () => useContext(Unchecked);
+
+/** Runs an action, and ignores more presses until it has finished. Does nothing while the screen is unchecked. */
 export function usePress(label: unknown, plan: unknown) {
   const trigger = useTriggerAction();
+  const unchecked = useContext(Unchecked);
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const press = async () => {
-    if (running.current) return;
+    if (unchecked || running.current) return;
     running.current = true;
     setBusy(true);
     try {

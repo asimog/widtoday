@@ -37,7 +37,7 @@ Judges open the sample family without signing in. A "Start again" button restore
 
 **How it works**
 
-- `npm run mock -- <database address>` loads the starting family. `SAMPLE_FAMILY=on` then gives every visitor a copy. Both are needed, and a real family's home has neither.
+- `npm run mock -- <database address>` loads the starting family into an empty database only. It refuses one that already has a household, and empties only a folder it made itself. `SAMPLE_FAMILY=on` then gives every visitor a copy. Both are needed, and a real family's home has neither: the server refuses to start with `SAMPLE_FAMILY=on` beside a real household.
 - A copy gets new ids, and its days move on, so a visit "tomorrow" is still tomorrow whenever someone looks.
 - A copy is made only by a real browser, so a link preview makes none.
 - Limits, all settings: new copies in a day, requests to the AI from each copy in a day, and how long an unused copy is kept. The monthly AI limit covers all visitors together.

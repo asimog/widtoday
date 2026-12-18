@@ -7,6 +7,7 @@ import { isLife, type LifeId } from "@/shared/life";
 import type { Look } from "@/shared/looks";
 import { KnownLooks } from "./art/scene";
 import { moduleLibrary } from "./library";
+import { Unchecked } from "./kit";
 
 export type Tools = Record<string, (input: Record<string, unknown>) => Promise<unknown>>;
 type Library = ReturnType<typeof moduleLibrary>;
@@ -64,6 +65,8 @@ type Props = {
   onChoose?: (pick: "first" | "second") => void;
   /** People the family has described, so they look the same everywhere. */
   looks?: Record<string, Look>;
+  /** The renderer's own error codes, each kind once while this screen is open, so problems can be counted. */
+  onProblems?: (codes: string[]) => void;
 };
 
 /** Loads every query again without rebuilding the screen. */
@@ -99,25 +102,38 @@ function Connected({ library, tools, children }: { library: LibraryId; tools: To
 
 /** Shows one saved program. It never fetches or saves by itself; the app gives it its tools. */
 export function ProgramView({
-  source, library: id = "module", streaming = false, changing = false, currency, tools, refresh = 0, values, onValues, onAsk, onOpenModule, onChoose, looks = noLooks,
+  source, library: id = "module", streaming = false, changing = false, currency, tools, refresh = 0, values, onValues, onAsk, onOpenModule, onChoose, looks = noLooks, onProblems,
 }: Props) {
+  const reported = useRef(new Set<string>());
+  const report = useRef(onProblems);
+  useEffect(() => {
+    report.current = onProblems;
+  });
   const library = useLibrary(id, currency);
   const [startingValues] = useState(values);
   const [problem, setProblem] = useState<"load" | "show" | null>(null);
 
   const onError = useCallback((errors: OpenUIError[]) => {
     const real = errors.filter((error) => error.severity !== "warning");
+    // A saved screen's problems are counted once a kind, not while it is still arriving.
+    const fresh = streaming || changing ? [] : [...new Set(real.map((error) => error.code))].filter((code) => !reported.current.has(code));
+    if (fresh.length) {
+      fresh.forEach((code) => reported.current.add(code));
+      report.current?.(fresh);
+    }
     // A failed save is announced by the app, with the server's own words.
     if (real.some((error) => error.source === "query")) setProblem("load");
     else if (real.some((error) => error.source !== "mutation")) setProblem("show");
     else setProblem(null);
-  }, []);
+  }, [streaming, changing]);
   const known = useMemo(() => looks, [looks]);
 
   if (library === "failed") return <p className="wt-notice" role="alert">We couldn&apos;t load this. Check your connection and open it again.</p>;
   if (!library) return <p className="wt-waiting">Getting it ready…</p>;
   return (
     <KnownLooks value={known}>
+      {/* While it arrives or changes it hasn't passed its checks, so nothing in it may act. */}
+      <Unchecked value={streaming || changing}>
       <Connected library={id} tools={tools}>
         <Renderer
           library={library}
@@ -146,6 +162,7 @@ export function ProgramView({
           )}
         </Renderer>
       </Connected>
+      </Unchecked>
       {problem === "show" && !changing && (
         <p className="wt-notice" role="alert">
           Part of this couldn&apos;t be shown. Your records are safe.

@@ -234,51 +234,37 @@ const Stat = defineComponent({
 
 ## The prompt
 
-`openui generate <library file> --spec` writes the component library to a file the server can read without React. Run it before `dev`, `build` and tests, so the prompt always matches the code. The server then builds the prompt for each request with `generateSystemPrompt`. Turn on `toolCalls`, `bindings`, `editMode` and `inlineMode`, pass the tools this job may use, and give `toolExamples` that cover the language, not one pattern.
+`openui generate <library file> --spec` writes the component library to a file the server can read without React. Run it before `dev`, `build` and tests, so the prompt always matches the code. The server then builds the prompt for each request with `generateSystemPrompt`. Turn on `toolCalls`, `bindings` and `editMode`, and leave `inlineMode` off, pass the tools this job may use, and give `toolExamples` that cover the language, not one pattern.
 
 Don't use `cloud: true` to make screens. It drops queries, saves, `$variables` and edits. Autofix is the one place that needs it.
 
-**inlineMode** is on everywhere, as the owner decided. It lets the AI write text around a fenced `openui-lang` block. The server keeps only the block and drops the text before it reaches anyone, except the narrative of a story. OpenUI's own inlineMode wording also tells the AI to answer a question with text and no code, so our rules must say the opposite, and an answer with no block fails.
+**inlineMode** is off for every program the AI writes, as the owner decided on 18 December (`agent/prompt/index.ts`, `agent/prompt/experience.ts`). The AI writes only the program.
 
-We add only a few lines:
+### Cleaning OpenUI's generated text
 
-```text
-You are the WidToday household agent. Answer every request with a working screen.
-- Always include one openui-lang block with a root and at least one action. A short line, prose or a single card is not an answer.
-- Write root first, then one statement per line.
-- Keep anything the person may want to try in a $variable, and give them a control for it.
-- Use the @ functions and tools for numbers and facts. Never work them out yourself.
-- Use 2D unless seeing it move in space helps.
-- If a similar module already exists, change that one.
-```
+`generateSystemPrompt` writes a general prompt for any app. Some of its lines contradict WidToday's contract or name components we don't register. `agent/prompt/clean.ts` rewrites them by section, right after it runs, for every screen, family-life and experience prompt:
 
-Each job also gets a smaller set of components and short **recipes**: what this kind of thing is for, which records it uses, who may use it, and one good example. A recipe improves common requests. The AI can still make something that has no recipe.
+- the inline section is dropped
+- the Query section says starting values are always empty, and drops the repeating time
+- the Data Workflow is rewritten: no "use the real data as condensed Query defaults", no "call the most relevant tool first". The AI may call a `read_` tool to learn fields and ids, never to copy rows
+- "use realistic mock data" becomes: make a screen with a `$variable`, or call a `create_` tool
+- "choose components that best represent the content" becomes: the fewest components that do what was asked
+- the filter and form sections, which name `Select`, `FormControl`, `Input` and `Form`, become one section about `Choice`; `TextContent` becomes `Text`
+- `@OpenUrl` is removed from the steps; the checker refuses web addresses anyway
 
-The groups now tell the AI to **compose first**. It is shown the pieces for building one card before the ready-made cards, and is told that a good card has one focus, the most important thing first, and at most one main button. Two short recipes show a card made from pieces and two cards under each other. The ready-made cards stay after them for now.
+A test fails if any of these phrases come back after an upgrade, for every library, and another fails if OpenUI's raw text stops containing them, so a renamed section is noticed.
 
-Two examples of the shape, with neutral content:
+### The contract comes first
 
-```text
-root = Panel("A bill", [bill])
-bill = Card([head, facts, cover, amount], @ToAssistant("Who could pay this if Sam is away?"), null, "normal", "money", "Electricity bill")
-head = Heading("Electricity", "Due on the 4th", "home")
-facts = Facts(["Paid by", "Account"], ["Sam", "Household"], null)
-cover = Cover("Sam", null, "pays it", "could step in")
-amount = Amount(@Money(4200), "This month", "bad")
-```
+The opening lines of every screen prompt are the contract: one ```openui-lang block and nothing else; a root and at least one meaningful action; records only through Query and Mutation, with empty starting values; never a record, a made-up value or a made-up person; share nothing unasked; one statement per line; arguments by position, never by name. The last two were added after gpt-oss-120b wrote named arguments and statements inside lists. The rules after the generated text are short reminders.
 
-```text
-root = Panel("This week", [two])
-two = Stack([care, money])
-care = Card([careHead, careRow], null, null, "normal", "care")
-careHead = Heading("Care", "Who could step in", "care")
-careRow = Row([Stat("Done", 3), Stat("Left", 1)])
-money = Card([moneyHead, moneyAmount], null, null, "normal", "money")
-moneyHead = Heading("Money", "This month", "money")
-moneyAmount = Amount(@Money(26000), "Left over", "good", "large")
-```
+### Examples
+
+Each everyday domain the plan names has an example that loads through a Query (`agent/recipes`): records as cards with `@Each` (bills), a summary with `@Sum` and a choice of period, a person's card with their face, a duty with who could step in, what is coming up with `Soon`, and medicines as recorded with Taken and Skipped. No example writes a record. Each passes the checker in a test. A family-life prompt gets only the examples whose components it is offered. Every experience has at least two examples of different shapes, and each passes the checker. No prompt names anyone in the sample family; a test reads `mock/` and checks.
 
 The prompt is part of the product. Limits that matter belong in every prompt that needs them, or better, in the component.
+
+The AI copies and adds to what it is shown. The rule about sharing is in both the prompt and the tool.
 
 ## Checking what the AI wrote
 
@@ -301,14 +287,33 @@ Then our own checks:
 - `Query` and `Mutation` are statements of their own, and have no repeating time
 - rows and tracker entries are only asked for fields they have, and every id is something this person may use
 - every tool it calls is one this person may use
-- it has a root and at least one action, not only a paragraph. The checker has the root and "something to use" today; it does not yet refuse a screen with no action. That gap is recorded in `PROGRESS.md`
+- on a screen, at least one meaningful action: a Button, a CheckItem, an action given to any component, a Card with an action, a control bound to a `$variable`, or a part that acts by itself when pressed (`no-action`)
+- nothing that draws its own card inside a Card, through any holder (`card-in-card`)
+- a Query's starting values are empty: `[]`, `""`, `0`, `false` or null, all the way down (`filled-start`)
+- no legacy component in a new program; a screen being changed keeps the ones it had (`legacy`)
+- lists that go together, such as labels and values, are as long as each other when written out (`uneven-lists`)
+- a number written into `Amount` goes through `@Money` (`bare-money`)
+- at most one main button in a Card (`two-main-buttons`)
+- no dose suggestion, no code or password, and no recipient for a treasured thing, in words the AI wrote (`unsafe-words`)
 - no outside web addresses
 - for someone who isn't the Owner or OwnerDelegate, no tool or word that belongs to private planning
 - in planning screens, no claim that something is a valid or binding will
 
-A screen can also fail quietly: if a tool isn't found, `Query` keeps showing its default value. Always pass `onError`, and treat a missing tool as a failure.
+A screen can also fail quietly: if a tool isn't found, `Query` keeps showing its starting value. That value is always empty, so nothing made up shows, and `ProgramView` shows "We couldn't load this" with a way to try again. Every problem the renderer reports for a saved screen is counted by code, once a kind each time it is opened, in `screen_problems`.
+
+A restored version becomes the newest only if today's components can still show it (`rendersToday`).
+
+### Nothing acts until it is checked
+
+OpenUI 1.3.0 doesn't load queries or register saves while a screen streams. A press could still send words to WidToday or open a module, so `usePress` refuses while a screen is arriving or changing. Every component that presses goes through it; the two choices of a story check the same rule.
+
+### "Do" requests and refusals
+
+A request to do something in the records, with nothing on screen, is answered with the app's own card, built from what each tool did ("Added item “Milk”."), with Open and Undo. Undo runs the opposite save through the same screen tool, as the same person; a save that can't be taken back says so. The AI's own words are never the answer. A refusal is the app's card with the tool's own reason.
 
 Give the parser the root name as well: `createParser(spec.schema, spec.root)`.
+
+The checker refuses a `Fact` that isn't worked out from a `Dial`.
 
 If it fails: the everyday screen path sends it once to Autofix, with the same library, through `server/platform/repair`. It returns the whole program, not a patch, so join a change first and compare every untouched line afterwards. The AI is then asked once more with the reasons. If it still fails, the last working version stays and the person is told.
 
@@ -356,9 +361,10 @@ Store the program and its on-screen values together with `buildMessage`, and rea
 - Nested modules, shared lists that differ per person, adding, reordering and removing modules all worked with the real renderer, using hand-written programs.
 - A screen can have zero errors and still look wrong. Look at screens; don't only check for errors.
 
+- On 18 December 2026, with the cleaned prompt, the contract and the new checker, the same fourteen requests as above: DeepSeek 4.1 Flash passed 27 of 28 (26 first time); gpt-oss-120b passed 11 of 28. The thirteen domain requests in `tests/ai/domains.ts`, twice each: DeepSeek 26 of 26 (17 first time), gpt-oss 20 of 26. gpt-oss's failures were mostly the language itself: named arguments, statements inside lists, `Query` inside a list, and no action until reminded. gpt-oss's median request took 4.5 to 5 seconds; DeepSeek's took 12.5 to 24, and its slowest tenth up to 80.
+
 ## What has not been tried
 
-- Since the catalogue, the sixteen family-life libraries and the planner were built, nothing has been checked with the real AI. The last real-AI runs were before those were in place.
 - Streaming a change into an open screen has not been tried with the real AI.
 - The repair service has only been tried with a stand-in. A real Autofix key is not set up in this build.
-- The results above are from 16 and 17 December, with the components and prompts as they were then. They are kept because they say what to look for, not because they prove the present build.
+- The private planner has not been run with the real AI since 17 December. On 18 December gpt-oss-120b made all eight kinds of experience through the request loop and an 8-bit adventure was read to its end; 2 of 10 story requests failed. They were not looked at in a browser, and no change was asked for.

@@ -14,7 +14,7 @@ import { applyEdit, programIn } from "@/agent/edit";
 import { checksFor, gather } from "@/agent/context";
 import { COULD_NOT, failureFrom, SAFE, Stopped, type Failure } from "@/agent/failures";
 import { offeredFor, promptVersion, systemPrompt } from "@/agent/prompt";
-import { runTool } from "@/agent/tools";
+import { READ_PREFIX, readableByAI, runTool } from "@/agent/tools";
 import { patiently } from "@/agent/patience";
 import { understand, type Understood } from "@/agent/understand";
 import { showEarly } from "@/agent/early";
@@ -294,7 +294,7 @@ async function work(
         const using = records.length ? `\n\nWHAT IS ON THE SCREEN SHOWS THE RECORDS WITH THESE IDS, so use one of them if it fits: ${records.join(", ")}` : "";
         const done = await operate({ session, jobId, request, said: said + using, all, tools, model: strong, signal, spend: (usage) => spend(strong, usage), onSaved: () => void (changed.yes = true) });
         const shows = done.moduleId ?? understood.modules[0] ?? (focus?.kind === "module" ? focus.id : null);
-        return { type: "did", message: done.message, moduleId: shows };
+        return { type: "did", message: done.message, moduleId: shows, undo: done.undo };
       }
       if (app.for && "id" in app.for && !understood.inside && !selected) {
         // An app keeps to its subject. Anything else is made on its own, and the app isn't touched.
@@ -364,8 +364,30 @@ async function work(
     const shares: Share[] = [];
     let askFirst: AskFirst | undefined;
     const twice = new Map<string, unknown>();
-    const tools: ToolSet = Object.fromEntries(
-      agentTools.map((each) => [
+    // Read-only copies of this request's screen reads, so the AI can see fields and ids. Never their contents in the program.
+    const reads: ToolSet = Object.fromEntries(
+      screenTools.filter(readableByAI).map((each) => [
+        `${READ_PREFIX}${each.name}`,
+        aiTool({
+          description: `Read-only. ${each.description} Shows you what the screen's Query("${each.name}") would load, as ${all.person.name} sees it. Use it to choose fields and ids, never to copy into the program.`,
+          inputSchema: each.input,
+          execute: async (toolInput: Record<string, unknown>) => {
+            const used = { name: `${READ_PREFIX}${each.name}`, input: toolInput, ok: false };
+            trace.steps.at(-1)?.tools.push(used);
+            try {
+              const { result } = await runTool(session, "screen", each.name, toolInput);
+              used.ok = true;
+              return result;
+            } catch (error) {
+              return { error: failureFrom(error).message };
+            }
+          },
+        }),
+      ]),
+    );
+    const tools: ToolSet = Object.fromEntries([
+      ...Object.entries(reads),
+      ...agentTools.map((each) => [
         each.name,
         aiTool({
           description: each.description,
@@ -400,7 +422,7 @@ async function work(
           },
         }),
       ]),
-    );
+    ]);
 
     called = true;
     const { result, answer, cutOff } = await patiently(signal, async (signal, heard) => {
@@ -459,7 +481,7 @@ async function work(
     // 4. Check it. Autofix mends the language once. Then the model gets one more try, with the reasons.
     await setJob(session, { id: jobId, state: "checking" });
     send({ type: "state", state: "checking" });
-    const checks = { ...(await checksFor(session, screenTools)), allowed: new Set(Object.keys(spec.components)), blocked: (text: string) => blockedIn(text, all.safety) };
+    const checks = { ...(await checksFor(session, screenTools)), allowed: new Set(Object.keys(spec.components)), kept: inUse, blocked: (text: string) => blockedIn(text, all.safety) };
 
     const first = await judge(answer, before, checks, library);
     trace.firstSource = first.source;
@@ -492,7 +514,7 @@ async function work(
         ...(await result.responseMessages),
         {
           role: "user",
-          content: `That can't be used, for these reasons:\n${reasons(checked.problems, "\n")}\n\nWrite it again with only these things put right, as ${
+          content: `That can't be used, for these reasons:\n${reasons(checked.problems, "\n")}${signaturesFor(checked.problems, spec)}\n\nWrite it again with only these things put right, as ${
             before ? "only the statements that change or are new" : "the whole program"
           }, in one \`\`\`openui-lang block.`,
         },
@@ -589,6 +611,21 @@ async function judge(answer: string, before: ModuleView | null, checks: CheckWit
   // Saving the same screen again would look like success while doing nothing.
   if (!changed.length && !added.length && !gone.length) return ours("no-change", "The answer changed nothing on the screen.");
   return check(edit.source, checks, library);
+}
+
+/**
+ * The exact signatures of the components a problem names, so a second try puts arguments in their
+ * places instead of naming them. A name the program used but never defined is often an argument it named.
+ */
+export function signaturesFor(problems: Problem[], spec: { components: Record<string, { signature: string }> }) {
+  const named = new Set<string>();
+  for (const { message } of problems) {
+    for (const found of message.matchAll(/\b([A-Z][A-Za-z]+)(?:'s "| takes| can't hold)/g)) if (spec.components[found[1]!]) named.add(found[1]!);
+  }
+  const argumentsNamed = problems.some(({ code, message }) => code === "unresolved" && /"(action|tone|doing|label|accent|style|value|size|icon|person|under)"/.test(message));
+  if (!named.size && !argumentsNamed) return "";
+  const lines = [...named].map((name) => `- ${spec.components[name]!.signature}`);
+  return `\n\nArguments go by position, never by name.${lines.length ? ` The signatures:\n${lines.join("\n")}` : " Write null for one you leave out."}`;
 }
 
 const reasons = (problems: Problem[], between = " ") =>

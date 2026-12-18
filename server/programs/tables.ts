@@ -115,3 +115,20 @@ export const savedPoints = pgTable(
   },
   (table) => [index("saved_points_progress").on(table.progressId, table.at)],
 ).enableRLS();
+
+/**
+ * How often the renderer reported each kind of problem while showing a saved version, as OpenUI
+ * describes measuring reliability. It belongs to a home through its program.
+ */
+export const screenProblems = pgTable(
+  "screen_problems",
+  {
+    programId: uuid("program_id").notNull().references(() => programs.id),
+    version: integer().notNull(),
+    /** The renderer's own error code, such as tool-not-found. */
+    code: text().notNull(),
+    count: integer().notNull().default(1),
+    lastAt: when("last_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.programId, table.version, table.code] })],
+).enableRLS();

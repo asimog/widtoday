@@ -151,6 +151,7 @@ export const toolWork: Work[] = [
   work(tools.listDutiesTool, listDuties, rows),
 
   work(tools.searchWebTool, lookUp, rows),
+  work(tools.webResultsTool, lookUp, rows),
   work(tools.rememberTool, remember),
 ];
 
@@ -204,6 +205,15 @@ function withoutBlanks(input: unknown): unknown {
   });
   return { ...(input as object), details: Object.fromEntries(kept) };
 }
+
+/**
+ * The screen read tools the AI may call while it writes, to see what the records look like. Each is a
+ * read-only copy: it runs the screen's own tool, as the person asking, with the same guards, and returns
+ * only what that tool returns. Messages, documents and private planning are left out: they never leave
+ * a screen.
+ */
+export const READ_PREFIX = "read_";
+export const readableByAI = (tool: Tool) => tool.usedBy === "screen" && tool.kind === "read" && !NEVER_KEPT.includes(tool.feature);
 
 /** Runs a tool by name for whoever the session belongs to. Every check happens inside. */
 export async function runTool(

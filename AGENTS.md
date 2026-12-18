@@ -2,8 +2,6 @@
 
 **You are working on WidToday**, a generative family home built on OpenUI for the "Burn the Chat" hackathon, Application track.
 
-**Do not remove or reduce scope without the owner confirming it.**
-
 ## Invariants
 
 These are always true. No doc repeats them, and nothing may contradict them.
@@ -41,6 +39,7 @@ Read this file and `PROGRESS.md`, then only the docs your task needs. Each one s
 | Roles, joining, children's safety and mode, what must stay hidden | `docs/PERMISSIONS.md` |
 | Sample family, view switcher, video, submission | `docs/DEMO.md` |
 | What's decided, assumed or still open | `docs/DECISIONS.md` |
+| The owner's working plan for this stage (not in git; the docs win if they disagree) | `PLAN.md` |
 
 Never open `archive/`. It holds replaced docs that contradict these.
 

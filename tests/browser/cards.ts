@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { type Page } from "@playwright/test";
-import { launchBrowser } from "./launch";
+import { answered, askWidToday, launchBrowser } from "./launch";
 
 const only = process.argv[2] ?? "";
 const PORT = 3113;
@@ -130,15 +130,15 @@ try {
 
   const emma = await enter("Emma");
   const ask = async (page: Page, words: string) => {
-    await page.goto(address);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
-    await page.getByRole("dialog").locator("textarea").fill(words);
-    await page.getByRole("button", { name: "Make it" }).click();
+    await askWidToday(page, address, words);
     // It may first offer something the family already has. Both answers are right.
-    const anew = page.getByRole("dialog").getByRole("button", { name: "Make a new one" });
-    await Promise.race([page.waitForURL(/\/(open|story)\//, { timeout: 120_000 }), anew.waitFor({ timeout: 120_000 })]);
-    if (await anew.count()) await anew.click();
-    await page.waitForURL(/\/(open|story)\//, { timeout: 120_000 });
+    const anew = page.getByRole("button", { name: "Make a new one" });
+    await Promise.race([answered(page), anew.waitFor({ timeout: 240_000 })]);
+    if (await anew.count()) {
+      await anew.click();
+      await answered(page);
+    }
+    await page.locator(".wt-panel, [data-story]").last().waitFor({ timeout: 30_000 });
   };
   await step(emma, "module-vote", () => ask(emma, "A vote for where we go on holiday: Goa, Kerala or the mountains, shared with everyone"));
   await step(emma, "module-dream", () => ask(emma, "Saving for a trip to Japan, with how far along we are and the steps to take"));
@@ -146,10 +146,11 @@ try {
   await step(emma, "chat-ask", async () => {
     await emma.goto(`${address}/family`);
     await emma.getByLabel("Who to talk to").getByRole("button", { name: "Sunday lunch" }).click();
-    await emma.getByRole("button", { name: "Ask WidToday to make something here" }).click();
-    await emma.getByRole("dialog").locator("textarea").fill("A shopping list for Sunday lunch");
-    await emma.getByRole("button", { name: "Make it" }).click();
-    await emma.getByText("WidToday", { exact: true }).waitFor({ timeout: 120_000 });
+    // In a group, WidToday answers only when asked by name.
+    await emma.getByRole("textbox", { name: "Message" }).fill("@WidToday A shopping list for Sunday lunch");
+    await emma.getByRole("button", { name: "Send", exact: true }).click();
+    await answered(emma);
+    await emma.locator(".wt-panel").last().waitFor({ timeout: 30_000 });
   });
 } finally {
   await browser.close();

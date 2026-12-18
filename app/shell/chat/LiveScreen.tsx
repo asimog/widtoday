@@ -146,6 +146,7 @@ export function LiveScreen({ module, fresh = false, draft }: { module: ModuleVie
           values={values} onValues={keep}
           onAsk={(words) => ask({ request: words, how: library === "discover" ? { card: "discover" } : undefined })}
           onOpenModule={(other) => router.push(`/open/${other}`)}
+          onProblems={(codes) => void appAction("screen_problems", { id, version: module.version, codes })}
         />
       ) : (
         <p className="wt-waiting">Getting it ready…</p>

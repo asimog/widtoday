@@ -8,6 +8,7 @@ import { readyPages } from "@/agent/ready";
 
 export const EXAMPLE_LIST = "00000000-0000-4000-8000-000000000001";
 export const EXAMPLE_TRACKER = "00000000-0000-4000-8000-000000000002";
+export const EXAMPLE_BOOK = "00000000-0000-4000-8000-000000000003";
 
 export const recipes: Recipe[] = [
   {
@@ -113,29 +114,68 @@ months = Stat("Months to save " + @Money($price), needed, needed > 12 ? "bad" : 
 warning = needed > 12 && $monthly < 2000 ? Text("Saving a little more each month makes a big difference.") : null`,
   },
   {
-    name: "One card built from pieces, which opens when pressed",
-    request: "A card for the electricity bill",
-    feature: null,
-    program: `root = Panel("A bill", [bill])
-bill = Card([head, facts, cover, amount], @ToAssistant("Who could pay this if Sam is away?"), null, "normal", "money", "Electricity bill")
-head = Heading("Electricity", "Due on the 4th", "home")
-facts = Facts(["Paid by", "Account"], ["Sam", "Household"], null)
-cover = Cover("Sam", null, "pays it", "could step in")
-amount = Amount(@Money(4200), "This month", "bad")`,
+    name: "Records as cards, one for each row, built from pieces",
+    request: "Our bills this month",
+    feature: "expenses",
+    program: `root = Panel("Bills this month", [empty, cards])
+money = Query("list_money", {book: "${EXAMPLE_BOOK}", period: "this_month"}, {rows: []})
+bills = @Filter(money.rows, "kind", "==", "bill")
+empty = @Count(bills) == 0 ? Empty("No bills this month yet.", @ToAssistant("Add a bill"), "Add a bill") : null
+cards = Stack([@Each(bills, "b", Card([Heading(b.name, b.day, "money"), Facts(["Paid by", "Shared by"], [b.paid_by, b.shared_by]), Amount(@Money(b.amount), b.category)], @ToAssistant("Who could pay " + b.name + " if they're away?"), null, "normal", "money", b.name))])`,
   },
   {
-    name: "Two cards under each other, each with a different focus",
-    request: "This week at home",
-    feature: null,
-    program: `root = Panel("This week", [two])
-two = Stack([care, money])
-care = Card([careHead, careRow, careButton], null, null, "normal", "care")
-careHead = Heading("Care", "Who could step in", "care")
-careRow = Row([Stat("Done", 3), Stat("Left", 1)])
-careButton = Button("Change who could step in", @ToAssistant("Change who could step in"))
-money = Card([moneyHead, moneyAmount], null, null, "normal", "money")
-moneyHead = Heading("Money", "This month", "money")
-moneyAmount = Amount(@Money(26000), "Left over", "good", "large")`,
+    name: "A summary worked out with @Sum, and a choice of what to see",
+    request: "How much have we spent?",
+    feature: "expenses",
+    program: `root = Panel("What we spent", [pick, total])
+$period = "this_month"
+money = Query("list_money", {book: "${EXAMPLE_BOOK}", period: $period}, {rows: []})
+spent = @Filter(money.rows, "kind", "==", "spending")
+pick = Choice("Show", $period, ["This week", "This month", "This year"], ["this_week", "this_month", "this_year"])
+total = Card([Heading("Spent", @Count(spent) + " amounts", "money"), Amount(@Money(@Sum(spent.amount)), "So far", "normal", "large")], null, null, "normal", "money")`,
+  },
+  {
+    name: "A person's card with their face, from what they chose to share",
+    request: "Cards about each of us",
+    feature: "information",
+    program: `root = Panel("About us", [empty, cards])
+people = Query("list_people_cards", {}, {rows: []})
+empty = @Count(people.rows) == 0 ? Empty("Nobody has shared anything about themselves yet.", @ToAssistant("Add a card about me"), "Add mine") : null
+cards = Stack([@Each(people.rows, "p", Card([Heading(p.person_name, p.birthday, null, p.person_name), Facts(["Doctor", "Allergies"], [p.doctor, p.allergies])], @ToAssistant("Change the card about " + p.person_name), null, "normal", "family", p.person_name))])`,
+  },
+  {
+    name: "A duty with who does it and who could step in",
+    request: "Who does what at home, and who could step in?",
+    feature: "information",
+    program: `root = Panel("Who does what", [empty, cards])
+duties = Query("list_duties", {}, {rows: []})
+empty = @Count(duties.rows) == 0 ? Empty("No jobs written down yet.", @ToAssistant("Add a job someone does"), "Add one") : null
+cards = Stack([@Each(duties.rows, "d", Card([Heading(d.what, d.next, "care"), Cover(d.done_by, d.stand_in, "does it", "could step in")], @ToAssistant("Who else could step in for " + d.what + "?"), null, "normal", "care", d.what))])`,
+  },
+  {
+    name: "What is coming up, with how soon each day is",
+    request: "What's coming up?",
+    feature: "events",
+    program: `root = Panel("Coming up", [pick, empty, cards])
+$days = "next_7_days"
+events = Query("list_events", {period: $days}, {rows: []})
+pick = Choice("Show", $days, ["Next 7 days", "Next 30 days"], ["next_7_days", "next_30_days"])
+empty = @Count(events.rows) == 0 ? Empty("Nothing on the calendar.", @ToAssistant("Add something to the calendar"), "Add something") : null
+cards = Stack([@Each(events.rows, "e", Card([Heading(e.name, e.place, "date"), Soon(e.date, e.day)], null, null, "normal", "family"))])`,
+  },
+  {
+    name: "Medicines as they were recorded, with Taken and Skipped",
+    request: "My medicines today",
+    feature: "medicines",
+    program: `root = Panel("Medicines today", [empty, cards])
+$id = ""
+$date = ""
+$time = ""
+$answer = ""
+doses = Query("doses_today", {}, {rows: []})
+mark = Mutation("mark_dose", {id: $id, date: $date, time: $time, answer: $answer})
+empty = @Count(doses.rows) == 0 ? Empty("No medicines today.") : null
+cards = Stack([@Each(doses.rows, "m", Card([Heading(m.name, m.time, "health"), Facts(["How much", "How"], [m.dose, m.how]), Row([Button("Taken", Action([@Set($id, m.id), @Set($date, m.date), @Set($time, m.time), @Set($answer, "taken"), @Run(mark), @Run(doses)])), Button("Skipped", Action([@Set($id, m.id), @Set($date, m.date), @Set($time, m.time), @Set($answer, "skipped"), @Run(mark), @Run(doses)]), "quiet")])], null, null, m.state == "taken" ? "good" : "normal", "care"))])`,
   },
 ];
 

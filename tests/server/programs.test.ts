@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createParser } from "@openuidev/lang-core";
-import { recipes, EXAMPLE_LIST, EXAMPLE_TRACKER } from "@/agent/recipes";
+import { recipes, EXAMPLE_BOOK, EXAMPLE_LIST, EXAMPLE_TRACKER } from "@/agent/recipes";
+import { createMoneyBook } from "@/server/records/expenses";
 import { applyEdit, programIn } from "@/agent/edit";
 import { checksFor, gather } from "@/agent/context";
 import { createList } from "@/server/records/lists";
 import { addEntry, createTracker, entriesOfTracker } from "@/server/records/trackers";
 import { addToHome, myHome, openModule, saveModuleChange, saveNewModule } from "@/server/programs";
-import { checkModule, librarySpec, type CheckWith } from "@/server/programs/check";
+import { checkModule, componentsIn, librarySpec, rendersToday, type CheckWith } from "@/server/programs/check";
 import { startOf } from "@/shared/days";
 import { freshHome, type TestHome } from "./home";
 
@@ -14,6 +15,7 @@ let home: TestHome;
 let checks: CheckWith;
 let list: string;
 let tracker: string;
+let book: string;
 beforeAll(async () => {
   home = await freshHome();
   list = (await createList(home.mother, { name: "Groceries", share_with: [{ person: home.id("Father"), can: "add" }] })).id;
@@ -27,6 +29,7 @@ beforeAll(async () => {
       ],
     })
   ).id;
+  book = (await createMoneyBook(home.mother, { name: "Home", share_with: [] })).id;
   checks = await checksFor(home.mother, (await gather(home.mother)).screenTools);
 });
 afterAll(() => home.connection.close());
@@ -36,7 +39,7 @@ const codes = async (source: string) => (await checkModule(source, checks)).prob
 
 describe("checking a program", () => {
   it.each(recipes.map((recipe) => [recipe.name, recipe.program]))("passes the example: %s", async (_, program) => {
-    expect(await codes(program.replaceAll(EXAMPLE_LIST, list).replaceAll(EXAMPLE_TRACKER, tracker))).toEqual([]);
+    expect(await codes(program.replaceAll(EXAMPLE_LIST, list).replaceAll(EXAMPLE_TRACKER, tracker).replaceAll(EXAMPLE_BOOK, book))).toEqual([]);
   });
 
   const swap = (from: string, to: string) => {
@@ -65,11 +68,11 @@ describe("checking a program", () => {
 
 describe("pieces, Cards and nesting", () => {
   const pieces = `root = Panel("A bill", [bill])
-bill = Card([head, facts, cover, amount, stats], null, null, "normal", "money")
+bill = Card([head, facts, cover, amount, stats], @ToAssistant("Who could pay this?"), null, "normal", "money")
 head = Heading("Electricity", "Due on the 4th", "home")
 facts = Facts(["Paid by", "Account"], ["Sam", "Household"], null)
 cover = Cover("Sam", null, "pays it", "could step in")
-amount = Amount(4200, "This month", "bad")
+amount = Amount(@Money(4200), "This month", "bad")
 stats = Row([Stat("Done", 2), Stat("Left", 3)])`;
 
   it("lets a Card hold pieces, a Row and a Stack", async () => {
@@ -97,13 +100,18 @@ five = Stat("Five", 5)`;
     expect(await codes(five)).toContain("wrong-value");
   });
 
-  it("still passes screens made with the old ready-made cards", async () => {
+  it("still shows screens made with the old ready-made cards, and lets them be changed", async () => {
     const old = `root = Panel("A home", [bill, duty, keep, account])
 bill = BillCard("Rent", 22000, "1st", "Sam", null)
 duty = DutyCard("School run", null, "Aarav", "Sam", "Weekdays", null)
 keep = KeepsakeCard("The watch", "It still runs.", "Grandpa")
 account = AccountCard("Bank", "Current", null, null, null)`;
-    expect(await codes(old)).toEqual([]);
+    // Today's components still show it as it was saved.
+    expect(rendersToday(old, "module")).toEqual([]);
+    // A change to it keeps the cards it already had.
+    const changed = `${old.replace('[bill, duty, keep, account]', '[bill, duty, keep, account, more]')}\nmore = Button("Tidy this up", @ToAssistant("Tidy this up"))`;
+    expect(await codes(changed)).toContain("legacy");
+    expect((await checkModule(changed, { ...checks, kept: componentsIn(old) })).problems).toEqual([]);
   });
 
   it("draws while it is still arriving, after any line", () => {

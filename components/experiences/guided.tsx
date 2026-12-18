@@ -5,7 +5,7 @@ import { createLibrary, defineAction, defineComponent, useTriggerAction } from "
 import { animate, stagger, steps } from "animejs";
 import { z } from "zod/v4";
 import { artComponents, artGroup, Enter, Scene, SceneStyle } from "@/components/art/scene";
-import { shown, useCalm } from "@/components/kit";
+import { shown, useCalm, useUnchecked } from "@/components/kit";
 import { Button as PixelButton } from "@/vendor/8bitcn/button";
 import { ActionButton, CardDouble } from "@/vendor/sacred";
 import { GuidedLook, Open } from "./guided-context";
@@ -33,13 +33,14 @@ export const TwoChoices = defineComponent({
     const look = useContext(GuidedLook);
     const open = useContext(Open);
     const trigger = useTriggerAction();
+    const unchecked = useUnchecked();
     return (
       <div className="wt-two" role="group" aria-label="What happens next?">
         {(["first", "second"] as const).map((pick) => {
           const why = open[pick];
           const label = shown(props[pick]);
-          const press = () => void trigger(label, undefined, { type: "Choose", params: { pick } } as never);
-          const stopped = Boolean(why) || open.busy;
+          const press = () => void (!unchecked && trigger(label, undefined, { type: "Choose", params: { pick } } as never));
+          const stopped = Boolean(why) || open.busy || unchecked;
           return (
             <div key={pick}>
               {look === "console" ? (

@@ -1,4 +1,5 @@
 import { ACTION_STEPS, createParser, parseExpression, split, tokenize, type ASTNode } from "@openuidev/lang-core";
+import { drawsCard, isLegacy, presses, REGISTRY } from "@/components/registry";
 import { isScreen, type LibraryId } from "@/shared/experiences";
 import type { Tool } from "@/shared/tools";
 import { specs, versionOf } from "./libraries";
@@ -26,6 +27,11 @@ export type CheckWith = {
   allowed?: ReadonlySet<string>;
   /** The blocked subjects found in some words, for a child. */
   blocked?: (text: string) => string[];
+  /**
+   * Components the program already had before this change. A legacy component is accepted only here,
+   * so a saved screen that has one can still be changed. A new program never has any.
+   */
+  kept?: ReadonlySet<string>;
 };
 
 export const librarySpec = specs.module;
@@ -237,7 +243,62 @@ function follows(node: ASTNode, byName: Map<string, ASTNode>, seen = new Set<str
   return partsOf(node).some((each) => follows(each, byName, seen));
 }
 
-export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, allowed, blocked }: CheckWith, id: LibraryId): Promise<Checked> {
+/** A Query's starting values: empty lists, empty words, zero, false or nothing, all the way down. */
+function isEmptyStart(node: ASTNode): boolean {
+  if (node.k === "Null") return true;
+  if (node.k === "Arr") return node.els.length === 0;
+  if (node.k === "Str") return node.v === "";
+  if (node.k === "Num") return node.v === 0;
+  if (node.k === "Bool") return node.v === false;
+  if (node.k === "Obj") return node.entries.every(([, value]) => isEmptyStart(value));
+  return false;
+}
+
+/** It does something: a press it was given, or a control bound to a $variable. */
+function doesSomething(call: Comp, { propsOf }: Library): boolean {
+  if (presses(call.name)) return true;
+  return (propsOf.get(call.name) ?? []).some((prop, index) => {
+    const given = call.args[index];
+    if (!given || given.k === "Null") return false;
+    return prop.action || (prop.joined && given.k === "StateRef");
+  });
+}
+
+/** Lists that go together, such as labels and values, must be as long as each other when they are written out. */
+function unevenLists(call: Comp, { propsOf }: Library): string[] {
+  const pairs = REGISTRY[call.name]?.pairs ?? [];
+  const props = propsOf.get(call.name) ?? [];
+  const wrong: string[] = [];
+  for (const together of pairs) {
+    const lengths = together
+      .map((prop) => ({ prop, node: call.args[props.findIndex((each) => each.name === prop)] }))
+      .filter((each): each is { prop: string; node: Extract<ASTNode, { k: "Arr" }> } => each.node?.k === "Arr" && !each.node.els.some((one) => one.k === "Comp" && one.name === "Each"));
+    if (new Set(lengths.map(({ node }) => node.els.length)).size > 1) {
+      wrong.push(`${call.name}'s ${lengths.map(({ prop, node }) => `"${prop}" has ${node.els.length}`).join(" and ")}. They go together, so give one of each for every row.`);
+    }
+  }
+  return wrong;
+}
+
+const DOSE = /\b(take|give|try|increase|double|reduce|lower|raise|add|skip)\b[^.!?\n]{0,40}?\b\d+(\.\d+)?\s?(mg|mcg|µg|ml|g|units?|tablets?|pills?|capsules?|drops?|puffs?|spoons?)\b|\b(extra|double|half|another|bigger|smaller)\s+(dose|tablet|pill|capsule)\b/i;
+const SECRET = /\b(password|passcode|pin|otp|combination|security code|safe code|alarm code)\b\s*(is|:|=|-)\s*\S/i;
+const RECIPIENT = /\b(will go to|goes to|is left to|will be left to|leave it to|inherits?|inherited by|bequeath\w*|is promised to|is meant for)\b/i;
+
+/**
+ * Three rules that hold for any card, whatever it is built from: no dose suggestion, no code or what a
+ * paper says, and no recipient for a treasured thing outside the private planner. The tools never
+ * return these; this catches words the AI wrote itself.
+ */
+function unsafeWords(words: string[], source: string): string[] {
+  const found: string[] = [];
+  if (words.some((each) => DOSE.test(each))) found.push("Never suggest a dose. Show a medicine's dose only as it was recorded, from its row.");
+  if (words.some((each) => SECRET.test(each))) found.push("Never show a code, a password or a number that opens something.");
+  const treasured = /"list_treasured_objects"|KeepsakeCard/.test(source);
+  if (treasured && words.some((each) => RECIPIENT.test(each))) found.push("Never say who a treasured thing goes to. That stays in the private planner.");
+  return found;
+}
+
+export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, allowed, blocked, kept }: CheckWith, id: LibraryId): Promise<Checked> {
   const library = libraryOf(id);
   const { components, root: ROOT } = library;
   const problems: Problem[] = [];
@@ -277,6 +338,9 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
       continue;
     }
     if (!saves && node.args[3]) ours("timed-query", "Query must not have a repeating time.", name);
+    if (!saves && node.args[2] && !isEmptyStart(node.args[2])) {
+      ours("filled-start", "A Query's starting values must be empty, such as {rows: []}. Never write records there: a failed load would keep showing them.", name);
+    }
 
     const given = node.args[1]?.k === "Obj" ? new Map(node.args[1].entries) : new Map<string, ASTNode>();
     const shape = tool.input.shape as Record<string, { safeParse: (value: unknown) => { success: boolean } }>;
@@ -355,6 +419,8 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
 
   // Every experience has pages to turn or something to try. Only a module could be nothing but words.
   let hasSomethingToUse = !isScreen(id);
+  // A screen's answer has at least one thing that does something: a press, or a control bound to a $variable.
+  let hasAction = !isScreen(id);
   const WORDS_ONLY = new Set(["Text", "Callout", "Section", "Row", "Tabs", "Tab", "Stack", "Divider", "Badge", "BigText", ROOT]);
   for (const { name, node } of statements) {
     checkFields(node, name, new Map());
@@ -372,6 +438,14 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
       }
       if (!components.has(each.name)) return;
       if (allowed && !allowed.has(each.name)) ours("not-offered", `${each.name} isn't one of the components for this request. Use another.`, name);
+      else if (isLegacy(each.name) && !kept?.has(each.name) && !allowed?.has(each.name)) {
+        ours("legacy", `${each.name} is kept only so screens made earlier still open. ${REGISTRY[each.name] ? "Build it from Card, Heading, Facts and the other pieces instead." : "Use one of the components offered instead."}`, name);
+      }
+      if (!hasAction && doesSomething(each, library)) hasAction = true;
+      if (each.name === "Amount" && each.args[0] && written(each.args[0]) !== undefined && typeof written(each.args[0]) === "number") {
+        ours("bare-money", "Amount shows money, so write it with @Money, such as Amount(@Money(row.amount)).", name);
+      }
+      for (const message of unevenLists(each, library)) ours("uneven-lists", message, name);
       for (const message of wrongValues(each, byName, library)) ours("wrong-value", message, name);
       if (!WORDS_ONLY.has(each.name)) hasSomethingToUse = true;
       if (id === "discover" && each.name === "Fact" && each.args[1] && !follows(each.args[1], byName)) {
@@ -391,22 +465,65 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
     }
     const here = node.k === "Comp" && node.name === "Card";
     if (here && inCard) ours("card-in-card", "A Card can't hold another Card. Use a Stack or a Row between them, with the other card beside it.", statement);
+    else if (inCard && node.k === "Comp" && drawsCard(node.name)) {
+      ours("card-in-card", `A Card can't hold a ${node.name}, which draws a card of its own. Put it beside the Card in a Stack, or build it from pieces.`, statement);
+    }
     const within = inCard || here;
     for (const part of partsOf(node)) nestedCard(part, within, statement, seen);
   };
   for (const { name, node } of statements) nestedCard(node, false, name);
 
+  // A card has one focus, so at most one main button. A button is main unless its style says quiet.
+  const mainButtons = (node: ASTNode, seen = new Set<string>()): number => {
+    if (node.k === "Ref") {
+      const next = byName.get(node.n);
+      return next && !seen.has(node.n) ? mainButtons(next, new Set(seen).add(node.n)) : 0;
+    }
+    if (node.k === "Comp" && node.name === "Each") return 0;
+    if (node.k === "Ternary") return Math.max(mainButtons(node.then, seen), mainButtons(node.else, seen));
+    const own = node.k === "Comp" && node.name === "Button" && written(node.args[2]) !== "quiet" ? 1 : 0;
+    // Another card's buttons are its own.
+    if (node.k === "Comp" && node.name === "Card") return own;
+    return own + partsOf(node).reduce((sum, part) => sum + mainButtons(part, seen), 0);
+  };
+  for (const { name, node } of statements) {
+    everyNode(node, components, (each) => {
+      if (each.k === "Comp" && each.name === "Card" && each.args[0] && mainButtons(each.args[0]) > 1) {
+        ours("two-main-buttons", "A Card has at most one main button. Make the others quiet, with \"quiet\" as the Button's style.", name);
+      }
+    });
+  }
+
   if (!hasSomethingToUse) ours("only-words", "The screen has nothing to do or look at, only words.");
+  else if (!hasAction) ours("no-action", "The screen has nothing to press or change. Add at least one action: a Button, a CheckItem, an action given to a Card, or a control bound to a $variable.");
+  if (isScreen(id)) for (const message of unsafeWords(strings(statements), source)) ours("unsafe-words", message);
 
   for (const id of ids) {
     if (!(await mayUse(id))) ours("no-such-thing", `There is nothing with the id ${id}.`);
   }
   const words = source.toLowerCase();
   if (hiddenWords.some((word) => words.includes(word.toLowerCase()))) ours("not-offered", "This isn't something WidToday offers.");
-  const kept = blocked?.(strings(statements).join(" ")) ?? [];
-  if (kept.length) ours("blocked-subject", `This is for a child, so leave these out completely: ${kept.join(", ")}.`);
+  const notForChildren = blocked?.(strings(statements).join(" ")) ?? [];
+  if (notForChildren.length) ours("blocked-subject", `This is for a child, so leave these out completely: ${notForChildren.join(", ")}.`);
 
   return problems.length ? { program: null, problems } : { program: source as CheckedProgram, problems: [] };
+}
+
+/**
+ * Whether a saved version can still be shown with today's components: it parses, its root is right,
+ * and every component it names is still registered with the props it uses. Restoring an old version
+ * checks this before it becomes the newest.
+ */
+export function rendersToday(source: string, id: LibraryId): Problem[] {
+  if (!(id in specs)) return [];
+  const library = libraryOf(id);
+  const parsed = library.parser.parse(source);
+  const problems: Problem[] = [];
+  if (!parsed.root && !parsed.rootExpression) problems.push({ from: "language", code: "no-root", message: "There is no root statement to show." });
+  if (parsed.root && parsed.root.typeName !== library.root) problems.push({ from: "ours", code: "wrong-root", message: `root must be a ${library.root}.` });
+  for (const error of parsed.meta.errors) problems.push({ from: "language", code: error.code, message: error.message, statement: error.statementId });
+  for (const name of parsed.meta.unresolved) problems.push({ from: "language", code: "unresolved", message: `"${name}" is used but never defined.`, statement: name });
+  return problems;
 }
 
 /** Statements in the old program that are gone or different in the new one. */

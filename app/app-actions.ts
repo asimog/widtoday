@@ -7,7 +7,7 @@ import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { awayThings, bringBack, putAway, sharingOf } from "@/server/permissions/sharing";
 import type { Call } from "@/server/permissions/guard";
 import { answerOffer, offerForPage, pagesToOffer, seenOffer } from "@/server/programs/offers";
-import { addToApp, arrange, looseModules, madeHere, makeApp, myApps, myThings, openApp, openModule, restoreVersion, screensShowing, shareThing, versionsOf } from "@/server/programs";
+import { addToApp, arrange, looseModules, madeHere, makeApp, myApps, myThings, noteScreenProblems, openApp, openModule, problemsOf, restoreVersion, screensShowing, shareThing, versionsOf } from "@/server/programs";
 import { homeVersion, resetHome, tidyAway } from "@/server/programs/starts";
 import { recordFamily } from "@/server/records/history";
 import { dropReady, keepReady } from "@/app/ready-view";
@@ -73,6 +73,8 @@ const actions: Record<string, AppAction> = {
   loose_modules: on(z.object({}), looseModules),
   versions: on(id, versionsOf),
   restore_version: on(id.extend({ version: z.number().int() }), restoreVersion),
+  screen_problems: on(id.extend({ version: z.number().int().positive(), codes: z.array(z.string().max(60)).min(1).max(20) }), noteScreenProblems),
+  see_screen_problems: on(id, problemsOf),
   app: on(id, openApp),
   apps: on(z.object({}), myApps),
   add_to_app: on(z.object({ app: z.uuid(), thing: z.uuid() }), addToApp),

@@ -32,6 +32,14 @@
   --line: #e3deef;
   --edge: #8a89a6;
   --warm: #8a4b00;
+  /* What a card is about. A domain or a person's home recolours through these, never through new components. */
+  --accent-plain: var(--action);
+  --accent-money: #0b7285;
+  --accent-care: var(--done);
+  --accent-family: #b8306a;
+  --accent-story: var(--private);
+  --accent-urgent: var(--problem);
+  --accent-food: #a84f00;
 }
 
 body {

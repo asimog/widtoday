@@ -7,7 +7,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { type Page } from "@playwright/test";
-import { launchBrowser } from "./launch";
+import { answered, askWidToday, launchBrowser } from "./launch";
 
 const only = process.argv[2] ?? "";
 const PORT = 3114;
@@ -58,12 +58,11 @@ const built = async (page: Page) => {
   await page.getByRole("button", { name: /^Try asking/ }).waitFor({ timeout: 180_000 });
   return (await page.locator("article .wt-panel > h2").allInnerTexts()).join(", ");
 };
+/** Asks in a new chat. The answer stays in the chat; `to` says what it should be: a screen or a story. */
 const ask = async (page: Page, words: string, to: RegExp) => {
-  await page.goto(address);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await page.getByRole("dialog").locator("textarea").fill(words);
-  await page.getByRole("button", { name: "Make it" }).click();
-  await page.waitForURL(to, { timeout: 200_000 });
+  await askWidToday(page, address, words);
+  await answered(page);
+  await page.locator(to.source.includes("story") ? "[data-story], .wt-book, .wt-panel" : ".wt-panel, .wt-discovery, canvas").last().waitFor({ timeout: 30_000 });
 };
 const more = async (page: Page, does: string) => {
   await page.getByRole("button", { name: "More to do with this story" }).click();

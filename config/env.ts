@@ -56,6 +56,8 @@ const schema = z.object({
   MODEL_FAST_PRICE: price.optional(),
   /** How much the model thinks first. Left out, the provider decides. */
   MODEL_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).optional(),
+  /** For quick sorts, such as what a request means. Some models refuse "none"; then set the lowest they accept. */
+  MODEL_QUICK_REASONING: z.enum(["none", "minimal", "low", "medium", "high"]).optional(),
   REPAIR_BASE_URL: httpAddress.optional(),
   REPAIR_API_KEY: z.string().optional(),
   /** US dollars for one repair. */
@@ -76,6 +78,16 @@ const schema = z.object({
   AI_RUNS_FOLDER: z.string().optional(),
   SEARCH_BASE_URL: httpAddress.optional(),
   SEARCH_API_KEY: z.string().optional(),
+  /** Where web search comes from: the Search API above, or a web-search MCP server below. */
+  SEARCH_WITH: z.enum(["api", "mcp"]).default("api"),
+  SEARCH_MCP_URL: httpAddress.optional(),
+  SEARCH_MCP_KEY: z.string().optional(),
+  /** The MCP server's search tool, and the names of its arguments. */
+  SEARCH_MCP_TOOL: z.string().optional(),
+  SEARCH_MCP_QUERY: z.string().default("query"),
+  SEARCH_MCP_COUNT: z.string().optional(),
+  /** The argument that limits a search to some sites. Without one, a child's search never uses this server. */
+  SEARCH_MCP_SITES: z.string().optional(),
   PICTURE_BASE_URL: httpAddress.optional(),
   PICTURE_API_KEY: z.string().optional(),
   PICTURE_MODEL: z.string().optional(),
@@ -123,6 +135,7 @@ export function parseEnv(source: Source) {
               ? { id: s.MODEL_FAST, price: s.MODEL_FAST_PRICE }
               : { id: s.MODEL_STRONG, price: s.MODEL_STRONG_PRICE },
             reasoning: s.MODEL_REASONING,
+            quickReasoning: s.MODEL_QUICK_REASONING ?? s.MODEL_REASONING ?? "none",
           }
         : null,
     repair:
@@ -132,6 +145,11 @@ export function parseEnv(source: Source) {
     search:
       s.SEARCH_BASE_URL && s.SEARCH_API_KEY
         ? { baseUrl: s.SEARCH_BASE_URL, apiKey: s.SEARCH_API_KEY }
+        : null,
+    // Web pages from a web-search MCP server instead of the Search API. Pictures still come from the API.
+    searchServer:
+      s.SEARCH_WITH === "mcp" && s.SEARCH_MCP_URL && s.SEARCH_MCP_TOOL
+        ? { url: s.SEARCH_MCP_URL, key: s.SEARCH_MCP_KEY ?? null, tool: s.SEARCH_MCP_TOOL, query: s.SEARCH_MCP_QUERY, count: s.SEARCH_MCP_COUNT ?? null, sites: s.SEARCH_MCP_SITES ?? null }
         : null,
     pictures:
       s.PICTURE_BASE_URL && s.PICTURE_API_KEY && s.PICTURE_MODEL

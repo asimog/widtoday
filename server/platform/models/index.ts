@@ -8,6 +8,8 @@ export type ChosenModel = {
   model: LanguageModel;
   price: Price;
   reasoning?: "none" | "minimal" | "low" | "medium" | "high";
+  /** For a quick sort. Some models refuse "none", so it is a setting. */
+  quickReasoning?: "none" | "minimal" | "low" | "medium" | "high";
 };
 
 export class ModelsOff extends Error {}
@@ -24,7 +26,7 @@ export function chooseModel(kind: "strong" | "fast"): ChosenModel {
     apiKey: models.apiKey,
     includeUsage: true,
   });
-  return { id, price, model: provider.chatModel(id), reasoning: models.reasoning };
+  return { id, price, model: provider.chatModel(id), reasoning: models.reasoning, quickReasoning: models.quickReasoning };
 }
 
 const MILLION = 1_000_000;

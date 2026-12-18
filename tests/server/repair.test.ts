@@ -40,7 +40,7 @@ function modelOf(texts: string[]): ChosenModel {
 }
 
 const broken = 'root = Panel("A", [x])\nx = FancyBox("hi")';
-const fixed = 'root = Panel("A", [x])\nx = Stat("A", 1)';
+const fixed = 'root = Panel("A", [x, y])\nx = Stat("A", 1)\ny = Button("More", @ToAssistant("Tell me more"))';
 const checks = {
   tools: [],
   trackerFields: new Map(),

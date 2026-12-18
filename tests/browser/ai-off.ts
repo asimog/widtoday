@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { launchBrowser } from "./launch";
+import { askWidToday, launchBrowser } from "./launch";
 import { eq } from "drizzle-orm";
 import { signIn } from "@/server/people";
 import { people } from "@/server/people/tables";
@@ -44,9 +44,7 @@ async function visit(name: string, settings: Record<string, string>, secret: str
     await page.getByRole("checkbox", { name: "Bread", checked: !before }).waitFor();
     console.log(`ok  ${name}: a saved screen opened, loaded its records and saved a tick`);
 
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
-    await page.locator("dialog textarea").fill("A list of films");
-    await page.getByRole("button", { name: "Make it" }).click();
+    await askWidToday(page, address, "A list of films");
     const notice = page.getByRole("alert").filter({ hasText: expected });
     await notice.waitFor({ timeout: 60_000 });
     await notice.getByText("What went wrong").click();

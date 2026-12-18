@@ -112,8 +112,8 @@ try {
         if ((await page.getByLabel("In this home, Grandpa is").inputValue()) !== "adult") problems.push("emma-role: Grandpa's role didn't change");
       }
       if (!only || "emma-ask".includes(only)) {
-        await page.goto(address);
-        await page.getByRole("button", { name: "Ask", exact: true }).click();
+        await page.goto(`${address}/chat/new`);
+        await page.getByRole("textbox", { name: "Message" }).waitFor();
         await look(page, "emma-ask", 1500);
       }
       if (!only || "emma-tidy".includes(only)) {
@@ -199,9 +199,10 @@ try {
         await look(page, "emma-arrange");
       }
       if (!only || "emma-planning-result".includes(only)) {
+        // The planner is one living picture and one box, never a form.
         await page.goto(`${address}/more/planning`);
-        await page.getByRole("button", { name: "Show what would be left" }).click();
-        await page.getByRole("heading", { name: /What would be left|Nothing would be left/ }).waitFor();
+        await page.getByRole("textbox", { name: "Say it in your own words" }).waitFor();
+        if ((await page.locator("main form, main input:not([type=hidden])").count()) > 1) problems.push("emma-planning-result: the planner shows more than one box");
         await look(page, "emma-planning-result");
       }
     }

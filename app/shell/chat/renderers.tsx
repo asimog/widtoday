@@ -46,6 +46,8 @@ function Shown({ answer }: { answer: Answer }) {
   const { shown, line, reply, id } = answer;
   const thing = idOf(shown);
   const words = line && <p className={styles.line}>{line}</p>;
+  // Something done in the records: the app's own card, then the screen that shows it, refreshed.
+  if (reply?.type === "did") return <><ReplyCard id={id} reply={reply} />{shown && shown.kind !== "gone" && (!thing || lastShowing(messages, thing) === id) && <Showing answer={answer} />}</>;
   if (reply) return <ReplyCard id={id} reply={reply} />;
   if (!shown || shown.kind === "gone") return <p className={styles.gone}>{line ? `${line} ` : ""}Something that was here isn&apos;t there any more.</p>;
   // The same thing further down is the live one. Two of it would fight over what is typed, and two 3D scenes would slow a phone.

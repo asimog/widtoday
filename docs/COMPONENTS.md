@@ -2,7 +2,21 @@
 
 The owner agreed how components are divided and which open source they use. The exact list is in the code, one file for each library, and `npm run generate` writes it out for the prompts.
 
-## What the AI is offered today
+## One registry
+
+Every component WidToday registers with OpenUI has one entry in `components/registry.ts`. It says the component's tier, the capability it gives, whether it holds others or draws a card of its own, whether it acts by itself when pressed, which of its lists go together, and its safety rules. What the AI is offered, what a Card may hold and what a new program may not use are worked out from there, never written twice. The file has no React in it, so the server and the checker read it too.
+
+| Tier | What | Offered to the AI |
+|---|---|---|
+| **Core** | Layout (`Section`, `Row`, `Stack`, `Tabs`, `Tab`, `Card`), words and values (`Heading`, `Facts`, `Amount`, `Soon`, `Quote`, `Lines`, `Text`, `Stat`, `Badge`, `Callout`, `Empty`, `Divider`), presses and inputs (`Button`, `TextBox`, `Choice`, `Switch`, `Slider`, `DatePicker`, `CheckItem`, `Rating`) | Always |
+| **Capability** | A general behaviour with its own state, media or flow: records, charts, people, time, media, deciding together, simple mode, starting things, family history, check-ins, who sees it | When a domain in the request needs it |
+| **Surface** | The vocabulary of one kind of experience (story, Discover, Make, treasure, page, planner) | Only on that surface |
+| **Root** | `Panel`, the sixteen family-life roots, and each experience's root | Its surface only |
+| **Legacy** | The 34 ready-made topic cards, and Discover's earlier parts | Never |
+
+`tone` (`normal`, `good`, `bad`), `accent` and the icon names are defined once in `components/tokens.ts`.
+
+## The libraries
 
 | Library | Root | Where it is |
 |---|---|---|
@@ -17,26 +31,36 @@ The owner agreed how components are divided and which open source they use. The 
 | Treasured object | `TreasuredObject` | `components/experiences/treasure` |
 | The private planner | `PlanHome` | `components/plan`, loaded only by the planner's own page |
 
+Each library has two outputs:
+
+- **The render library** holds everything, legacy included, so every saved screen opens. The renderer still knows every component with its props in the same order.
+- **The offer** has no legacy, and only the core and the capabilities of the domains the request needs (`agent/prompt/library.ts`). It feeds the prompt and the checker's `allowed` set. A screen being changed is also offered what it already has, so a change never takes anything from it.
+
+Each side of family life keeps its own root, picture and colour. Its library holds the core, its own capabilities (`capabilities` in `shared/life.ts`) and every part it was first made with, so its saved screens open. Its offer drops the ready-made cards among those parts.
+
 ## Compose first
 
 The AI builds a card or a screen by combining pieces. It never writes code and never defines a component.
 
 | Piece | What it is for |
 |---|---|
-| `Card` | One card that holds pieces, Rows and Stacks, with an optional action |
+| `Card` | One card that holds pieces, Rows and Stacks, with an optional action. It may lead with a drawn `picture` of a place, or be `compact` for long lists |
 | `Heading` | A title, a quiet line under it, and one sign: a named icon, a person's face, or nothing |
-| `Facts` | Labels with their values. A value can be people, shown as their faces |
-| `Cover` | Who does something and who could step in. An empty place says **Nobody** |
-| `Amount` | One amount that should stand out, with a quiet label |
+| `Facts` | Labels with their values, words or numbers. A value can be people, shown as their faces |
+| `Amount` | One amount that should stand out, with a quiet label. Money is written with `@Money` |
+| `Soon` | How far away a row's date is: Today, Tomorrow, In 3 days, 2 days ago. Worked out on the person's own device |
+| `Quote` | Someone's own words, from a row, with their face |
+| `Lines` | A short list of lines inside a card, numbered or not, without ticks |
+| `Cover` | Who does something and who could step in. An empty place says **Nobody**. It is the people capability |
 
-A good card has one focus. The most important thing comes first, and there is at most one main button. A piece that is empty draws nothing, so leaving one out leaves no gap.
+A piece that is empty draws nothing, so leaving one out leaves no gap.
 
 ### The same names and order everywhere
 
 - A piece says what it is about first, then what it means, then its tone, then its action.
 - `tone` is `normal`, `good` or `bad`.
 - `accent` is `plain`, `money`, `care`, `family`, `story` or `urgent`. There are no free colours.
-- `icon` is one of `home`, `money`, `care`, `family`, `paper`, `key`, `pet`, `gift`, `story`, `date`, `warning` or `info`. There are no free icons.
+- `icon` is one of `home`, `money`, `care`, `family`, `paper`, `key`, `pet`, `gift`, `story`, `date`, `warning`, `info`, `school`, `food`, `car`, `health`, `repairs` or `travel`. There are no free icons.
 - Only a short list of sizes exists: `normal` and `large` on `Amount`.
 - Every prop name keeps its meaning from one piece to the next.
 
@@ -49,10 +73,10 @@ A good card has one focus. The most important thing comes first, and there is at
 | `Tab` | The same as a Section |
 | `Row` | Two to four pieces or Cards, side by side |
 | `Stack` | Pieces or Cards, under each other |
-| `Card` | Pieces, Rows and Stacks |
+| `Card` | Pieces, Rows and Stacks, never anything that draws its own card |
 | A piece | Nothing |
 
-A Card may never sit inside another Card. The shape stops it directly, and the server checks it again through a Row or Stack. A general Card takes its own line in a Panel, Section or Stack; two go beside each other in a Row.
+A Card may never sit inside another Card, and never holds a part that draws a card of its own (such as `StartCard`, `VoteCard` or a ready-made card), directly or through any Row or Stack. The registry says which parts draw their own card; the checker enforces it on every new program. The renderer's own shapes stay wide so saved screens open. In the prompt, a Row or Stack names `Card` among what it holds, never `any`. A general Card takes its own line in a Panel, Section or Stack; two go beside each other in a Row. A card has at most one main button; the checker counts them.
 
 ### Pressing a card
 
@@ -65,7 +89,8 @@ A Card may never sit inside another Card. The shape stops it directly, and the s
 
 - A piece with nothing to say draws nothing.
 - A Card with no children yet draws nothing. Once one piece arrives, it draws, and the pieces after it are added in place.
-- Nothing blinks, and nothing is pressed until the screen has passed its checks.
+- Nothing blinks, and nothing acts until the screen has passed its checks. `usePress` refuses while the screen is arriving or changing, so every part that presses obeys one rule.
+- A Card arrives with a short fade and rise, with Motion. A tick lands with a small bounce. Nothing moves for someone who asked their device for less movement.
 
 ### Size
 
@@ -73,14 +98,13 @@ Layout follows the space a holder has, by container queries, from 390 px to desk
 
 ## The catalogue as it stands
 
-`components/basic` holds one React component for each part. The parts are grouped into:
+`components/basic` holds one React component for each part.
 
-- **Plain pieces:** Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Choice, Table, Panel, Section, Row, Stack, Tabs, Divider, Badge, Empty, Photo, Sparkline, DatePicker, Callout, PhotoCard, People, Switch, Rating, Steps, Countdown, PartsChart, Heading, Facts, Cover, Amount, Card.
-- **Family parts:** FamilyFaces, FamilyTree, FamilyStories, PhotoAlbum, Recording, RecordVoice, AddPhoto, StartCard, VoteRow, Shelf, Timeline.
-- **Ready-made cards:** one for each common subject, such as BillCard, PetCard, KeepsakeCard, MedicineCard, DutyCard, GiftCard and ChapterCard. They are still offered after the pieces, and are a shortcut when one fits exactly. Their insides keep their old look, so a saved screen opens exactly as it was. No new topic cards are added.
-- **Layout:** `Stack`, `Row`, `Section`, `Tabs` and `Tab` are built once in `components/basic/layout.tsx`. The same builder makes the Card for each library, so a side of family life can only compose with its own parts.
-
-`components/basic/pieces.tsx` holds the composable pieces. The old `Card` helper and the ready-made cards are in `catalogue.tsx`, and their shared bits are in `bits.tsx`.
+- `pieces.tsx` holds the composable pieces: Card, Heading, Facts, Cover, Amount, Soon, Quote and Lines.
+- `layout.tsx` builds Stack, Row, Section, Tabs and Tab once, and the Card for each library.
+- `components.tsx`, `family.tsx`, `family-parts.tsx` and `catalogue.tsx` hold the rest. `components.tsx` groups them for the prompt by tier and capability.
+- **Ready-made topic cards are legacy** (BillCard, PetCard, KeepsakeCard, MedicineCard, DutyCard, GiftCard, ChapterCard and the rest, 34 in all). They stay registered with their props in order and their old look, so a saved screen opens exactly as it was. They are never offered, and the checker refuses them in a new program unless the screen being changed already had them. No topic card is added.
+- `Empty` may show a drawn `picture` of a place above its words.
 
 ## What every component must do
 
@@ -97,15 +121,19 @@ Layout follows the space a holder has, by container queries, from 390 px to desk
 
 Saved screens store values by position. Never reorder or remove a prop. Add a new one at the end, and give a new required one a default.
 
-## Safety in the pieces and the prompt
+## Safety for any card
 
-- Never show a password, a code or what a paper says.
-- Never suggest a dose. A medicine shows only what was recorded.
-- Never say who a treasured thing goes to outside the private planner. The family libraries hold no recipient.
+The three rules that lived in topic cards now hold for any card, whatever it is built from:
+
+- Never show a password, a code or what a paper says. No tool a screen or the AI can read returns one.
+- Never suggest a dose. A medicine shows only what was recorded, from its row.
+- Never say who a treasured thing goes to outside the private planner. No tool outside the planner returns a recipient.
+
+Each is enforced in the tools' outputs, which a test reads field by field, and checked again by the checker where the AI writes words (`unsafe-words`).
 
 ## Using open source
 
-Build on strong libraries for solved problems and spend the effort on what makes WidToday special. This includes the shell: don't write layout, bars, sheets or dragging ourselves. Checked as maintained: shadcn/ui, Motion, Victory, 8bitcn/ui (retro stories), react-insta-stories (self-playing stories), wavesurfer.js, Yet Another React Lightbox, Schedule-X, rrule, d3-force, Tone.js, DiceBear, Astronomy Engine, Rapier. Keep licence notices with any code that is copied.
+Build on strong libraries for solved problems and spend the effort on what makes WidToday special. This includes the shell: don't write layout, bars, sheets or dragging ourselves. Checked as maintained: shadcn/ui, Motion, Victory, 8bitcn/ui (retro stories), react-insta-stories (self-playing stories), wavesurfer.js, Yet Another React Lightbox, Schedule-X, rrule, d3-force, Tone.js, DiceBear, Astronomy Engine, Rapier. Keep licence notices with any code that is copied. `vendor/` holds copied open source with its licences. Canvas UI may be used inside an app but not sold as a library.
 
 Spectacle has been removed. The slideshow is built on Motion, and saved slideshows keep working because the component names and their order are unchanged.
 
@@ -133,9 +161,10 @@ Told stories and adventures print from the same program. Inside `Printing`, each
 ## What has been looked at, and what has not
 
 - Every ready-made card, all sixteen life libraries and the simulator were opened in a browser at 390 px, and some at desktop width, on 17 December 2026.
-- The new pieces were shown in a temporary gallery outside `(rooms)`: each alone, in every holder, with long words, with parts missing, half streamed, ten cards made only from pieces, and the old cards beside them. They were looked at at 390 px and desktop width, and the gallery was deleted.
-- The tests now hold the nesting rules, that a Card inside a Card is refused, that a program cut off after any line still parses, and that screens made with the old ready-made cards still pass. `npm test` passed 351 tests on 17 December 2026.
-- **Nothing has been tried with the real AI since the pieces were added.** The AI has not yet been seen composing a card from them.
+- On 18 December 2026 a temporary gallery showed the new pieces (Soon, Quote, Lines), a Card with a picture, compact cards, an Empty with a picture, and every domain example, at 390 px and 1280 px. Everything fit both widths. It was deleted.
+- Every legacy topic card, each of the sixteen roots with every part it was first made with, and Discover's earlier parts are written into a saved program and drawn through OpenUI's Renderer in `tests/unit/saved-screens.test.tsx`.
+- `tests/unit/runtime.test.tsx` presses a screen in a test DOM: nothing acts while it arrives or changes, and typed words stay through a change.
+- The real AI composed cards from the pieces on 18 December 2026; the counts are in `PROGRESS.md`.
 - There is no test of how the pieces look. They were looked at.
 
 ## Lessons from the first components
@@ -153,3 +182,7 @@ Told stories and adventures print from the same program. Inside `Printing`, each
 - A 3D canvas sometimes stayed blank until it measured itself again after the page settled.
 - HTML labels over a scene caused an error when the screen was replaced.
 - A new Cover reused an old `wt-cover` class name and was drawn over the whole page. A new part must not borrow a class name that an older part already uses.
+- A list says it's empty for a moment while it loads, because OpenUI shows the default value first.
+- To look at every card at once, make a page outside `(rooms)` that gives `ProgramView` a program for each, and delete it afterwards.
+- OpenUI 1.3.0 doesn't load queries or register saves while a screen streams. A press in an arriving screen could still ask WidToday something or open a module, which is why `usePress` refuses too.
+- A test DOM can't finish Motion's web animations, so the DOM tests ask for less movement.

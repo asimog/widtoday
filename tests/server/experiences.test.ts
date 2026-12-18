@@ -1,3 +1,4 @@
+import { isLegacy } from "@/components/registry";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import { recipes } from "@/agent/recipes";
@@ -350,18 +351,17 @@ it("the same seed always gives the same numbers, for good", () => {
 });
 
 it("the AI is told only about the components a request needs", () => {
-  const science = features.find((feature) => feature.id === "science")!;
-  science.components = ["Slider", "BarChart"];
-  try {
-    const small = libraryFor(librarySpec, new Set(["lists"]));
-    expect(Object.keys(small.components)).not.toContain("Slider");
-    expect(small.components.Panel!.signature).not.toMatch(/Slider|BarChart/);
-    expect(small.components.Panel!.signature).toMatch(/Text \| Stat/);
-    expect(generateSystemPrompt({ library: small })).not.toMatch(/Slider\(/);
-    expect(libraryFor(librarySpec, new Set(features.map((feature) => feature.id)))).toBe(librarySpec);
-  } finally {
-    delete science.components;
-  }
+  // Lists need records, not charts, so a grocery list is never offered a chart.
+  const small = libraryFor(librarySpec, new Set(["lists"]));
+  expect(Object.keys(small.components)).not.toContain("BarChart");
+  expect(Object.keys(small.components)).toContain("CheckItem");
+  expect(small.components.Panel!.signature).not.toMatch(/BarChart|LineChart/);
+  expect(small.components.Panel!.signature).toMatch(/Text \| Stat/);
+  expect(generateSystemPrompt({ library: small })).not.toMatch(/BarChart\(/);
+  // Every domain at once still offers no ready-made topic card.
+  const all = libraryFor(librarySpec, new Set(features.map((feature) => feature.id)));
+  expect(Object.keys(all.components).filter((name) => isLegacy(name))).toEqual([]);
+  expect(Object.keys(all.components)).toContain("BarChart");
 });
 
 it("a tool answers only with what its description promises", async () => {
