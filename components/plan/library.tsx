@@ -35,7 +35,7 @@ export const Acting = defineComponent({
   name: "Acting", description: "Who should do something for someone, or step in.",
   props: z.object({
     does: z.enum(Object.keys(PARTS) as [keyof typeof PARTS, ...(keyof typeof PARTS)[]]), who: person, for: name.optional().describe("the person, duty or thing it is about. Leave out for the writer"), instead: person.optional().describe("who, if the first can't"),
-    begins_when: z.string().optional().describe("who says that it begins, as it was said, such as Dr Shah and Raj agree"),
+    begins_when: z.string().optional().describe("who says that it begins, as it was said, such as Dr Shah and my sister agree"),
   }),
   component: nothing,
 });

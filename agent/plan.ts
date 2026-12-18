@@ -39,6 +39,7 @@ root = PlanHome([PaperReach()])`,
 ];
 let system: string | null = null;
 const instructions = () => (system ??= `${generateSystemPrompt({ library: planSpec as unknown as LibrarySpec, promptOptions: { preamble: PREAMBLE, additionalRules: RULES } })}\n\n## Examples\n\n${EXAMPLES.join("\n\n")}`);
+export const planPrompt = instructions;
 
 const spec = planSpec as unknown as Spec;
 const parser = createParser(spec.schema, "PlanHome");

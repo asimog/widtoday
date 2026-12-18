@@ -5,7 +5,7 @@ import { action, defineComponent, reactive, useStateField } from "@openuidev/rea
 import { Check, CircleAlert, CircleCheck, Info, Pause, Play, RotateCcw, Star } from "lucide-react";
 import { z } from "zod/v4";
 import { TONES } from "@/components/tokens";
-import { keyed, listOf, piecesOf, shown, usePress } from "@/components/kit";
+import { keyed, listOf, piecesOf, shown, usePress, useUnchecked } from "@/components/kit";
 import { DirectionAwareTabs } from "@/vendor/cult-ui/direction-aware-tabs";
 import { Face } from "./face";
 import { cardOf } from "./pieces";
@@ -101,6 +101,7 @@ export const Steps = defineComponent({
     "Steps in order, with the next one picked out, such as a project, a recipe or a how-to. `done` has true or false for each. To tick one, bind `step` to a $variable, which then holds its place from 0, and give the action that saves it.",
   props: z.object({ names: z.array(z.string()), done: z.array(z.boolean()).optional(), step: reactive(z.number().optional()), action: action().optional() }),
   component: function StepsView({ props }) {
+    const unchecked = useUnchecked();
     const field = useStateField<number>("step", props.step as unknown as number);
     const { press, busy } = usePress("step", props.action);
     const waiting = useRef(false);
@@ -114,6 +115,7 @@ export const Steps = defineComponent({
       void press();
     });
     const tick = (at: number) => {
+      if (unchecked) return;
       waiting.current = true;
       if (field.value === at) {
         waiting.current = false;
@@ -124,7 +126,7 @@ export const Steps = defineComponent({
       <ol className="wt-steps" aria-busy={busy}>
         {names.map((name, index) => (
           <li key={index} data-done={done[index] === true} aria-current={index === next && done.length > 0 ? "step" : undefined}>
-            {props.action ? <button type="button" aria-pressed={done[index] === true} aria-label={`${name}, ${done[index] === true ? "done" : "not done"}`} onClick={() => tick(index)}>{done[index] === true ? <Check aria-hidden /> : index + 1}</button> : <i aria-hidden>{done[index] === true ? <Check /> : index + 1}</i>}
+            {props.action ? <button type="button" disabled={unchecked} aria-pressed={done[index] === true} aria-label={`${name}, ${done[index] === true ? "done" : "not done"}`} onClick={() => tick(index)}>{done[index] === true ? <Check aria-hidden /> : index + 1}</button> : <i aria-hidden>{done[index] === true ? <Check /> : index + 1}</i>}
             <span>{name}</span>
           </li>
         ))}

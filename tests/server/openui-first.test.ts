@@ -6,20 +6,24 @@ import { createQueryManager, ToolNotFoundError } from "@openuidev/lang-core";
 import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { checksFor, gather } from "@/agent/context";
+import { gather } from "@/agent/context";
+import { checksFor } from "@/agent/context";
 import { ask } from "@/agent/run";
 import { readyPages } from "@/agent/ready";
 import { starters } from "@/agent/starters";
-import { runTool, toolWork } from "@/agent/tools";
+import { mayBeKept, readableByAI, readableFor, runAIRead, runTool, toolWork } from "@/agent/tools";
 import { mcpClientFor, mcpToolList } from "@/agent/tools/mcp";
+import { sendMessage, startGroup, makePost } from "@/server/family";
 import { households } from "@/server/people/tables";
 import { setConnection } from "@/server/platform/database";
 import type { ChosenModel } from "@/server/platform/models";
-import { pagesFrom } from "@/server/platform/search";
+import { allowedSite, pagesFrom } from "@/server/platform/search";
 import { openModule, restoreVersion, saveModuleChange, saveNewModule } from "@/server/programs";
 import { checkModule, statementsOf, type CheckedProgram, type CheckWith } from "@/server/programs/check";
 import { programVersions } from "@/server/programs/tables";
+import { creationActions } from "@/server/records/creations";
 import { createList, itemsOfList } from "@/server/records/lists";
+import { setChoice } from "@/server/safety";
 import { refuseSampleBesideReal, SAMPLE_BESIDE_REAL } from "@/server/sample/apart";
 import type { AskEvent } from "@/shared/programs";
 import { freshHome, type TestHome } from "./home";
@@ -257,13 +261,21 @@ describe("the checker's other new rules", () => {
     ["two main buttons in one card", card('Button("Pay", @ToAssistant("Pay")), Button("Remind", @ToAssistant("Remind"))'), "two-main-buttons"],
     ["a dose suggestion", card('Text("Take 2 tablets extra if it hurts")'), "unsafe-words"],
     ["a code", card('Text("The alarm code is 4512")'), "unsafe-words"],
+    ["a code inside Facts", card('Facts(["Alarm code"], ["4512"])'), "unsafe-words"],
+    ["a PIN inside Table", card('Table(["Account", "PIN"], [["Bank"], ["1234"]])'), "unsafe-words"],
+    ["an inheritance phrase without KeepsakeCard", card('Text("Grandpa watch will be left to Kiran")'), "unsafe-words"],
   ])("refuses %s", async (_, source, code) => {
     expect(await codes(source)).toContain(code);
   });
 
-  it("refuses saying who a treasured thing goes to", async () => {
+  it("allows saying where a password book is kept in Facts", async () => {
+    expect(await codes(card('Facts(["Where kept"], ["Password book, top drawer"])'))).toEqual([]);
+  });
+
+  it("refuses saying who a treasured thing goes to via KeepsakeCard or family_timeline", async () => {
     const source = 'root = Panel("Treasures", [rows, b])\nthings = Query("list_treasured_objects", {}, {rows: []})\nrows = @Each(things.rows, "t", Text(t.name + " will go to Kiran"))\nb = Button("Add one", @ToAssistant("Add a treasured thing"))';
     expect(await codes(source)).toContain("unsafe-words");
+    expect(await codes(source.replace("list_treasured_objects", "family_timeline"))).toContain("unsafe-words");
   });
 
   it("lets a card have one main button and a quiet one, and money through @Money", async () => {
@@ -279,5 +291,83 @@ describe("treasured things, codes and papers never leave the tools", () => {
       const fields = [...Object.keys(tool.output.shape), ...Object.keys(rows ?? {})];
       expect(fields.filter((field) => FORBIDDEN.test(field)), tool.name).toEqual([]);
     }
+  });
+});
+
+describe("MCP search domain boundary", () => {
+  it("allows exact or subdomain matches, refuses suffix lookalikes and malformed URLs", () => {
+    expect(allowedSite("https://www.khanacademy.org/math", ["khanacademy.org"])).toBe(true);
+    expect(allowedSite("https://es.khanacademy.org/science", ["khanacademy.org"])).toBe(true);
+    expect(allowedSite("https://evil-khanacademy.org/phish", ["khanacademy.org"])).toBe(false);
+    expect(allowedSite("not a url", ["khanacademy.org"])).toBe(false);
+  });
+});
+
+describe("Option 2: safe AI reads for documents metadata and messages with strict boundaries", () => {
+  const toolByName = (name: string) => toolWork.find(({ tool }) => tool.name === name)!.tool;
+
+  it("keeps browser offline cache excluded for family, documents and planning", () => {
+    expect(mayBeKept("messages_with")).toBe(false);
+    expect(mayBeKept("list_document_records")).toBe(false);
+    expect(mayBeKept("see_plan")).toBe(false);
+    expect(mayBeKept("list_items")).toBe(true);
+  });
+
+  it("never exposes planning to AI reads, exposes documents metadata, and gates messages_with by context", () => {
+    expect(readableByAI(toolByName("list_document_records"))).toBe(true);
+    expect(readableByAI(toolByName("family_news"))).toBe(true);
+    expect(readableByAI(toolByName("messages_with"))).toBe(true);
+    // Planning stays exclusively in its own private surface.
+    expect(toolWork.filter(({ tool }) => tool.feature === "planning" && readableByAI(tool))).toEqual([]);
+
+    // messages_with is offered only when chat === null and the request asks about messages (or changing one that uses it).
+    expect(readableFor(toolByName("messages_with"), { chat: null, request: "Show our grocery list" })).toBe(false);
+    expect(readableFor(toolByName("messages_with"), { chat: null, request: "Show my messages with Grandpa" })).toBe(true);
+    expect(readableFor(toolByName("messages_with"), { chat: { group: crypto.randomUUID() }, request: "Show my messages with Grandpa" })).toBe(false);
+  });
+
+  it("enforces 1:1 privacy, group-chat intersection, child safety, and hidden words at execution", async () => {
+    const docSecret = await creationActions.document_record.make(home.mother, { name: "Private will note", details: { type: "will", kept_at: "Top drawer", who_knows: [home.id("Mother")] }, share_with: [] });
+    const docShared = await creationActions.document_record.make(home.mother, { name: "House insurance", details: { type: "insurance", kept_at: "Blue folder", who_knows: [home.id("Mother"), home.id("Father")] }, share_with: [{ person: home.id("Father"), can: "see" }] });
+    const privateList = await createList(home.mother, { name: "Mother only" });
+
+    // Private 1:1 messages between Mother and Grandfather.
+    await sendMessage(home.mother, { chat: { person: home.id("Grandfather") }, text: "See you at 5pm" });
+    await sendMessage(home.grandfather, { chat: { person: home.id("Mother") }, text: "Bring the will planner notes please" });
+    // Messages between Son and Grandfather, one with a child-blocked word ("casino" is a starting blocked subject).
+    await sendMessage(home.son, { chat: { person: home.id("Grandfather") }, text: "Let's bake cookies" });
+    await sendMessage(home.grandfather, { chat: { person: home.id("Son") }, text: "Not a casino game, let's play chess" });
+    await setChoice(home.mother, { name: "subjects", person: home.id("Son"), value: { allowed: [], added: ["casino"] } });
+
+    const { id: group } = await startGroup(home.mother, { name: "Parents", people: [home.id("Father")] });
+    await makePost(home.mother, { text: "Shared news", people: ["everyone"] });
+    await makePost(home.mother, { text: "Private news", people: [home.id("Mother")] });
+
+    // In a personal chat, Mother can read documents metadata (no contents) and her own messages with Grandfather.
+    const docsMine = (await runAIRead(home.mother, toolByName("list_document_records"), {}, { chat: null, safety: null, hiddenWords: [] })) as { rows: { id: string }[] };
+    expect(docsMine.rows.map((row) => row.id)).toEqual(expect.arrayContaining([docSecret.id, docShared.id]));
+    const msgsMother = (await runAIRead(home.mother, toolByName("messages_with"), { person: home.id("Grandfather") }, { chat: null, safety: null, hiddenWords: [] })) as { rows: { text: string }[] };
+    expect(msgsMother.rows.map((row) => row.text)).toContain("See you at 5pm");
+
+    // A non-OwnerDelegate (Grandfather) reading messages has private planning words filtered out.
+    const msgsGrandfather = (await runAIRead(home.grandfather, toolByName("messages_with"), { person: home.id("Mother") }, { chat: null, safety: null, hiddenWords: ["will planner"] })) as { rows: { text: string }[] };
+    expect(msgsGrandfather.rows.map((row) => row.text)).toEqual(["See you at 5pm"]);
+
+    // Child safety filters out blocked subjects when reading messages.
+    const msgsSon = (await runAIRead(home.son, toolByName("messages_with"), { person: home.id("Grandfather") }, { chat: null, safety: { reading: "young", blocked: [{ id: "casino", name: "Gambling", words: ["casino"] }] }, hiddenWords: ["will planner"] })) as { rows: { text: string }[] };
+    expect(msgsSon.rows.map((row) => row.text)).toEqual(["Let's bake cookies"]);
+
+    // In a shared group chat: messages_with is refused, private lists are refused, and documents/posts filter to what everyone in the group can see.
+    await expect(runAIRead(home.mother, toolByName("messages_with"), { person: home.id("Grandfather") }, { chat: { group }, safety: null, hiddenWords: [] })).rejects.toThrow("not_found");
+    await expect(runAIRead(home.mother, toolByName("list_items"), { list: privateList.id }, { chat: { group }, safety: null, hiddenWords: [] })).rejects.toThrow("not_found");
+    await expect(runAIRead(home.mother, toolByName("shared_with_person"), { person: home.id("Grandfather") }, { chat: { group }, safety: null, hiddenWords: [] })).rejects.toThrow("not_found");
+
+    const docsGroup = (await runAIRead(home.mother, toolByName("list_document_records"), {}, { chat: { group }, safety: null, hiddenWords: [] })) as { rows: { id: string }[] };
+    expect(docsGroup.rows.map((row) => row.id)).toContain(docShared.id);
+    expect(docsGroup.rows.map((row) => row.id)).not.toContain(docSecret.id);
+
+    const postsGroup = (await runAIRead(home.mother, toolByName("family_news"), {}, { chat: { group }, safety: null, hiddenWords: [] })) as { rows: { text: string }[] };
+    expect(postsGroup.rows.map((row) => row.text)).toContain("Shared news");
+    expect(postsGroup.rows.map((row) => row.text)).not.toContain("Private news");
   });
 });

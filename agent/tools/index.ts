@@ -1,12 +1,13 @@
 import type { z } from "zod/v4";
+import { limits } from "@/config/limits";
 import { myFiles } from "@/server/files";
-import type { Person, Session } from "@/server/people";
+import { householdPeople, personOf, type Person, type Session } from "@/server/people";
 import { listHousehold } from "@/server/people/manage";
-import type { Database } from "@/server/platform/database";
-import { featuresFor, type Action, type Call } from "@/server/permissions/guard";
+import { database, type Database } from "@/server/platform/database";
+import { featuresFor, hasAccess, type Action, type Call } from "@/server/permissions/guard";
 import { NotFound, NotValid } from "@/server/permissions/refusals";
 import { putAway } from "@/server/permissions/sharing";
-import { castVote, familyStorybook, feed, makeVote, messagesWith, seeVote, sharedBetween } from "@/server/family";
+import { castVote, familyStorybook, feed, makeVote, messagesWith, peopleInChat, seeVote, sharedBetween, type ChatWith } from "@/server/family";
 import { myThings } from "@/server/programs";
 import { addRelative, familyTimeline, familyTree, recordFamily, relatePeople } from "@/server/records/history";
 import { checkIn, planCheckin, seeCheckins } from "@/server/records/checkins";
@@ -23,6 +24,7 @@ import { remember } from "@/server/records/memory";
 import { myStories, startStory } from "@/server/records/stories";
 import * as tasks from "@/server/records/tasks";
 import * as trackers from "@/server/records/trackers";
+import { blockedIn, type Safety } from "@/server/safety";
 import { lookUp } from "@/server/search/web";
 import { KINDS } from "@/shared/creations";
 import * as tools from "@/shared/tools";
@@ -209,11 +211,130 @@ function withoutBlanks(input: unknown): unknown {
 /**
  * The screen read tools the AI may call while it writes, to see what the records look like. Each is a
  * read-only copy: it runs the screen's own tool, as the person asking, with the same guards, and returns
- * only what that tool returns. Messages, documents and private planning are left out: they never leave
- * a screen.
+ * only what that tool returns.
+ *
+ * Separation & boundaries:
+ * - Browser offline storage (`mayBeKept`) still excludes `family`, `documents` and `planning`.
+ * - `planning` is never readable by the AI's general `read_` tools.
+ * - `documents` metadata (`list_document_records`, never file contents) and non-message `family` reads
+ *   are allowed, and filtered to what everyone in `chat` may see when asked in a shared chat.
+ * - `messages_with` (1:1 messages) and strictly personal reads (`my_tasks`, `doses_today`) are never
+ *   available inside a shared chat (`chat !== null`), and `messages_with` is offered only when asked
+ *   about messages or updating a screen that already uses it.
  */
 export const READ_PREFIX = "read_";
-export const readableByAI = (tool: Tool) => tool.usedBy === "screen" && tool.kind === "read" && !NEVER_KEPT.includes(tool.feature);
+const NEVER_AI_READ = new Set(["planning"]);
+const PERSONAL_ONLY_READS = new Set(["messages_with", "my_tasks", "doses_today"]);
+const ABOUT_MESSAGES = /\b(messages?|chat(s|ted|ting)?|texted|said to|talked to|wrote to|between me and|between us|conversation)\b/i;
+const THING_ROW_READS = new Set([
+  "family_news",
+  "family_storybook",
+  "shared_with_person",
+  "list_events",
+  "list_reminders",
+  "list_medicines",
+  "list_photos",
+  "list_stories",
+  "my_things",
+  "see_checkins",
+  "household_knows",
+  ...Object.values(tools.creationTools).map((each) => each.list.name),
+]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const readableByAI = (tool: Tool) => tool.usedBy === "screen" && tool.kind === "read" && !NEVER_AI_READ.has(tool.feature);
+
+export function readableFor(tool: Tool, { chat, request, beforeSource }: { chat: ChatWith | null; request: string; beforeSource?: string }): boolean {
+  if (!readableByAI(tool)) return false;
+  if (chat && PERSONAL_ONLY_READS.has(tool.name)) return false;
+  if (tool.name === "messages_with") {
+    return ABOUT_MESSAGES.test(request) || Boolean(beforeSource?.includes(`"${tool.name}"`));
+  }
+  return true;
+}
+
+/** Runs a screen read tool for the AI while enforcing shared-chat intersection, child safety, and hidden words. */
+export async function runAIRead(
+  session: Session,
+  tool: Tool,
+  input: Record<string, unknown>,
+  options: { chat: ChatWith | null; safety: Safety | null; hiddenWords: string[] },
+): Promise<unknown> {
+  if (!readableByAI(tool)) throw new NotFound();
+  if (options.chat && PERSONAL_ONLY_READS.has(tool.name)) throw new NotFound();
+
+  const hidden = options.hiddenWords.map((word) => word.toLowerCase()).filter(Boolean);
+  const textSafe = (value: unknown) => {
+    const text = typeof value === "string" ? value : JSON.stringify(value ?? "");
+    if (blockedIn(text, options.safety).length) return false;
+    const lower = text.toLowerCase();
+    return !hidden.some((word) => lower.includes(word));
+  };
+
+  let allSee: ((id: string) => Promise<boolean>) | null = null;
+  if (options.chat) {
+    const db = await database();
+    const person = await personOf(db, session);
+    if (!person) throw new NotFound();
+    const chatIds = await peopleInChat(session, { chat: options.chat });
+    const everyone = await householdPeople(db, person.household.id);
+    const others = everyone.filter((each) => chatIds.includes(each.id) && each.id !== person.id).map((each) => ({ ...person, ...each }));
+    allSee = async (id: string) => {
+      if (!UUID_RE.test(id)) return false;
+      return (await Promise.all(others.map((other) => hasAccess(db, other, id, "see")))).every(Boolean);
+    };
+    if (tool.name === "shared_with_person" && (typeof input.person !== "string" || !chatIds.includes(input.person))) {
+      throw new NotFound();
+    }
+    for (const key of ["id", "list", "book", "tracker", "routine"] as const) {
+      const value = input[key];
+      if (typeof value === "string" && UUID_RE.test(value) && !(await allSee(value))) throw new NotFound();
+    }
+  }
+
+  const { result } = await runTool(session, "screen", tool.name, input);
+  if (!result || typeof result !== "object") return result;
+
+  const record = result as Record<string, unknown>;
+  const { rows, ...rest } = record;
+  if (Object.keys(rest).length && !textSafe(rest)) throw new NotFound();
+  if (!Array.isArray(rows)) return result;
+
+  const safeRows: unknown[] = [];
+  for (const row of rows) {
+    if (!textSafe(row)) continue;
+    if (allSee && row && typeof row === "object") {
+      const item = row as { id?: unknown; kind?: unknown };
+      if (THING_ROW_READS.has(tool.name)) {
+        const baseId = typeof item.id === "string" ? item.id.split(":")[0]! : "";
+        if (!baseId || !(await allSee(baseId))) continue;
+      } else if (tool.name === "family_timeline" && item.kind !== "birth") {
+        if (typeof item.id !== "string" || !(await allSee(item.id))) continue;
+      } else if (tool.name === "list_duties") {
+        if (!["care", "pet", "home"].includes(String(item.kind ?? "")) || typeof item.id !== "string" || !(await allSee(item.id))) continue;
+      }
+      // Strip attached file/recording ids that not everyone in the chat may see.
+      const cleaned = { ...(row as Record<string, unknown>) };
+      for (const field of ["file", "recording"] as const) {
+        const id = cleaned[field];
+        if (typeof id === "string" && UUID_RE.test(id) && !(await allSee(id))) delete cleaned[field];
+      }
+      safeRows.push(cleaned);
+      continue;
+    }
+    safeRows.push(row);
+  }
+
+  if (tool.name === "messages_with") {
+    const { aiReadMessages, aiReadMessageCharacters } = limits();
+    const bounded = safeRows.slice(-aiReadMessages).map((row) => {
+      const item = row as { id: string; by: string; mine: boolean; text: string };
+      return { ...item, text: item.text.slice(0, aiReadMessageCharacters) };
+    });
+    return { ...rest, rows: bounded };
+  }
+  return { ...rest, rows: safeRows };
+}
 
 /** Runs a tool by name for whoever the session belongs to. Every check happens inside. */
 export async function runTool(

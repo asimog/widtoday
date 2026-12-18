@@ -29,7 +29,7 @@ export type Action<Input> = {
   begins?: {
     /** Left out when every use of the action starts something new. */
     when?: (input: Input) => boolean;
-    /** What an adult reads: "Aarav would like to …" */
+    /** What an adult reads: "Leo would like to …" */
     what: (input: Input) => string;
     /** The other people it would reach. */
     affects?: (input: Input) => string[];

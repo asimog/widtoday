@@ -2,7 +2,7 @@
  * Prints a link that signs the Owner in, once. Use it to set up a new install, or if the Owner has
  * lost every device. Only someone with this computer or its settings can run it.
  *
- *   npm run owner-link -- Emma --currency INR [--time-zone Asia/Kolkata]
+ *   npm run owner-link -- Nora --currency INR [--time-zone Asia/Kolkata]
  */
 import { parseArgs } from "node:util";
 import { env } from "@/config/env";
@@ -35,7 +35,7 @@ try {
   if (!isPostgresAddress(databaseUrl)) await connection.migrate();
   const link = await ownerLink(connection.db, name && currency ? { name, currency, timeZone } : undefined);
   if (!link) {
-    console.error("This is a new install. Say who the Owner is, for example: npm run owner-link -- Emma --currency INR");
+    console.error("This is a new install. Say who the Owner is, for example: npm run owner-link -- Nora --currency INR");
     process.exitCode = 1;
   } else {
     console.log(`\n${link.name}'s link. It works once, until ${link.expiresAt.toLocaleString()}:\n\n  ${appAddress}/join/${link.code}\n`);

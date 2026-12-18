@@ -282,19 +282,66 @@ function unevenLists(call: Comp, { propsOf }: Library): string[] {
 
 const DOSE = /\b(take|give|try|increase|double|reduce|lower|raise|add|skip)\b[^.!?\n]{0,40}?\b\d+(\.\d+)?\s?(mg|mcg|µg|ml|g|units?|tablets?|pills?|capsules?|drops?|puffs?|spoons?)\b|\b(extra|double|half|another|bigger|smaller)\s+(dose|tablet|pill|capsule)\b/i;
 const SECRET = /\b(password|passcode|pin|otp|combination|security code|safe code|alarm code)\b\s*(is|:|=|-)\s*\S/i;
+const SECRET_LABEL = /\b(password|passcode|pin|otp|security code|safe code|alarm code|combination)\b/i;
+const SECRET_PLACE = /\b(book|drawer|folder|shelf|cabinet|box|bank|with|ask|kept|unknown|none)\b/i;
 const RECIPIENT = /\b(will go to|goes to|is left to|will be left to|leave it to|inherits?|inherited by|bequeath\w*|is promised to|is meant for)\b/i;
+const STRONG_RECIPIENT = /\b(will be left to|leave it to|inherits?|inherited by|bequeath\w*|is promised to)\b/i;
+
+function looksLikeSecret(value: unknown): boolean {
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value !== "string") return false;
+  const text = value.trim();
+  if (!text || text === "-" || text === "—" || SECRET_PLACE.test(text)) return false;
+  return /\d/.test(text) || /^[^\s]{3,32}$/.test(text);
+}
+
+/** Checks paired labels/values in Facts and Table for literal secret values beside code/password labels. */
+function secretInPairs(statements: Statement[], byName: Map<string, ASTNode>): boolean {
+  const resolve = (node: ASTNode | undefined, depth = 0): ASTNode | undefined =>
+    node?.k === "Ref" && depth < 10 ? resolve(byName.get(node.n), depth + 1) : node;
+  const literalList = (node: ASTNode | undefined): unknown[] | null => {
+    const resolved = resolve(node);
+    return resolved?.k === "Arr" ? resolved.els.map((each) => written(resolve(each))) : null;
+  };
+  let found = false;
+  for (const { node } of statements) {
+    everyNode(node, new Set(), (each) => {
+      if (found || each.k !== "Comp") return;
+      if (each.name === "Facts") {
+        const labels = literalList(each.args[0]);
+        const values = literalList(each.args[1]);
+        if (labels && values && labels.some((label, index) => typeof label === "string" && SECRET_LABEL.test(label) && looksLikeSecret(values[index]))) {
+          found = true;
+        }
+      } else if (each.name === "Table") {
+        const headings = literalList(each.args[0]);
+        const columns = resolve(each.args[1]);
+        if (headings && columns?.k === "Arr") {
+          for (const [index, heading] of headings.entries()) {
+            if (typeof heading !== "string" || !SECRET_LABEL.test(heading)) continue;
+            const column = literalList(columns.els[index]);
+            if (column?.some(looksLikeSecret)) found = true;
+          }
+        }
+      }
+    });
+  }
+  return found;
+}
 
 /**
  * Three rules that hold for any card, whatever it is built from: no dose suggestion, no code or what a
  * paper says, and no recipient for a treasured thing outside the private planner. The tools never
  * return these; this catches words the AI wrote itself.
  */
-function unsafeWords(words: string[], source: string): string[] {
+function unsafeWords(words: string[], source: string, statements: Statement[], byName: Map<string, ASTNode>): string[] {
   const found: string[] = [];
   if (words.some((each) => DOSE.test(each))) found.push("Never suggest a dose. Show a medicine's dose only as it was recorded, from its row.");
-  if (words.some((each) => SECRET.test(each))) found.push("Never show a code, a password or a number that opens something.");
-  const treasured = /"list_treasured_objects"|KeepsakeCard/.test(source);
-  if (treasured && words.some((each) => RECIPIENT.test(each))) found.push("Never say who a treasured thing goes to. That stays in the private planner.");
+  if (words.some((each) => SECRET.test(each)) || secretInPairs(statements, byName)) found.push("Never show a code, a password or a number that opens something.");
+  const treasured = /"list_treasured_objects"|"family_timeline"|KeepsakeCard|\b(treasured|keepsake|heirloom)\b/i.test(source);
+  if (words.some((each) => STRONG_RECIPIENT.test(each) || (treasured && RECIPIENT.test(each)))) {
+    found.push("Never say who a treasured thing goes to. That stays in the private planner.");
+  }
   return found;
 }
 
@@ -496,7 +543,7 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
 
   if (!hasSomethingToUse) ours("only-words", "The screen has nothing to do or look at, only words.");
   else if (!hasAction) ours("no-action", "The screen has nothing to press or change. Add at least one action: a Button, a CheckItem, an action given to a Card, or a control bound to a $variable.");
-  if (isScreen(id)) for (const message of unsafeWords(strings(statements), source)) ours("unsafe-words", message);
+  if (isScreen(id)) for (const message of unsafeWords(strings(statements), source, statements, byName)) ours("unsafe-words", message);
 
   for (const id of ids) {
     if (!(await mayUse(id))) ours("no-such-thing", `There is nothing with the id ${id}.`);

@@ -73,6 +73,9 @@ const definitions = {
   threadMessages: limit("THREAD_MESSAGES", 120, whole),
   /** How much of a person's own chat WidToday reads before it answers. */
   messagesRemembered: limit("MESSAGES_REMEMBERED", 8, whole),
+  /** How many 1:1 messages and characters per message the AI's read_ tool may inspect in a personal chat. */
+  aiReadMessages: limit("AI_READ_MESSAGES", 4, whole),
+  aiReadMessageCharacters: limit("AI_READ_MESSAGE_CHARACTERS", 300, whole),
   /** How often an open chat with others looks for news, when live updates are off. */
   chatSeconds: limit("CHAT_SECONDS", 6, whole),
 

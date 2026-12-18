@@ -23,7 +23,7 @@ const counted = (count: number, one: string, many: string) => `${["No", "One", "
 /** Things of value that someone has to be given. The rest only have to be found or stopped. */
 const TO_GIVE = new Set(["object", "property", "account"]);
 export const dutyName = (duty: PlanDuty) => (duty.forWhom && duty.kind === "care" ? `${duty.what} for ${duty.forWhom}` : duty.what);
-/** "when Dr Shah and Raj agree", or only a name. */
+/** "when Dr Shah and my sister agree", or only a name. */
 const beginsWhen = (decides: string) => {
   const said = decides.replace(/^when\s+/i, "").replace(/\.$/, "");
   return /\b(say|agree|decide|confirm)s?\b/i.test(said) ? said : `${said} says so`;

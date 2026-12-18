@@ -18,7 +18,7 @@ export type About = z.infer<typeof about>;
 
 export const ROLES = ["guardian", "executor", "money", "health", "online", "stand_in", "told"] as const;
 export type ActingRole = (typeof ROLES)[number];
-/** How each role is said: "Meera looks after", and from which situation it begins. */
+/** How each role is said: "Maya looks after", and from which situation it begins. */
 export const ROLE_WORDS: Record<ActingRole, { does: string; from: Situation }> = {
   guardian: { does: "looks after", from: "died" },
   executor: { does: "carries out what you decide", from: "died" },
@@ -53,7 +53,7 @@ export const decisionShape = z.discriminatedUnion("kind", [
     instead: who.optional(),
     agreed: z.enum(["yes", "no", "not_asked"]).optional(),
     from: z.enum(SITUATIONS).optional(),
-    /** Who says that someone is unable to act, such as "Dr Shah and Raj". The app never decides it. */
+    /** Who says that someone is unable to act, such as "Dr Shah and my sister". The app never decides it. */
     decides: z.string().trim().min(1).max(200).optional(),
     /** The paper that says so. */
     paper: z.uuid().optional(),

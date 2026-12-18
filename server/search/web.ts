@@ -2,7 +2,7 @@ import { limits } from "@/config/limits";
 import { and, count, eq, gte, sql } from "drizzle-orm";
 import { guarded, type Context } from "@/server/permissions/guard";
 import { NotValid } from "@/server/permissions/refusals";
-import { searchPages, searchPictures } from "@/server/platform/search";
+import { hostOf, searchPages, searchPictures } from "@/server/platform/search";
 import { lookups } from "./tables";
 
 const feature = "web";
@@ -32,7 +32,7 @@ export const lookUp = guarded(
     const found = await searchPages(query, 5, sites);
     return found.map(({ title, url, text, published_date }) => ({
       title,
-      source: new URL(url).hostname.replace(/^www\./, ""),
+      source: hostOf(url) ?? url,
       url,
       text: (text ?? "").slice(0, webPageCharacters),
       published: published_date ?? null,

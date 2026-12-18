@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
+import { planPrompt } from "@/agent/plan";
 import { systemPrompt } from "@/agent/prompt";
 import { contradictionsIn, NEVER_IN_PROMPT } from "@/agent/prompt/clean";
 import { EXPERIENCES, experienceExamples, experiencePrompt } from "@/agent/prompt/experience";
@@ -51,15 +52,28 @@ describe("the prompt", () => {
 });
 
 describe("sample family names", () => {
-  // Words a family uses for each other in every home. They are roles, not the sample family's names.
-  const KINSHIP = new Set(["Grandpa", "Grandma", "Mum", "Dad", "Nani", "Dada"]);
-  const names = [...new Set(readdirSync("mock").filter((file) => /\.(ts|mjs)$/.test(file)).flatMap((file) => [...readFileSync(`mock/${file}`, "utf8").matchAll(/name: "([A-Z][a-z]+)"/g)].map((found) => found[1]!)))].filter((name) => !KINSHIP.has(name));
+  // Words a family uses for roles or titles in every home, not the sample family's own names.
+  const KINSHIP = new Set(["Grandpa", "Grandma", "Mum", "Dad", "Nani", "Dada", "Dr"]);
+  const mockText = readdirSync("mock")
+    .filter((file) => /\.(ts|mjs)$/.test(file))
+    .map((file) => readFileSync(`mock/${file}`, "utf8"))
+    .join("\n");
+  const names = [
+    ...new Set([
+      ...[...mockText.matchAll(/name: "([A-Z][a-z]+)"/g)].map((found) => found[1]!),
+      ...[...mockText.matchAll(/Person\("([A-Z][a-z]+)"/g)].map((found) => found[1]!),
+      ...[...mockText.matchAll(/(?:Grandma|Great-grandpa|Dadi|Dr) ([A-Z][a-z]+)/g)].map((found) => found[1]!),
+      ...[...mockText.matchAll(/owns\("contact", "([A-Z][a-z]+) ([A-Z][a-z]+)"/g)].flatMap((found) => [found[1]!, found[2]!]),
+      "Biscuit",
+      "red bicycle",
+    ]),
+  ].filter((name) => !KINSHIP.has(name));
 
   it("finds the sample family's names to look for", () => {
-    expect(names).toEqual(expect.arrayContaining(["Emma", "Raj", "Aarav"]));
+    expect(names).toEqual(expect.arrayContaining(["Emma", "Raj", "Aarav", "Lila", "Tom", "Meera", "Rao", "Anita", "Desai", "Mira", "Biscuit", "red bicycle"]));
   });
 
-  it.each(prompts)("never appear in the prompt for %s", (_, prompt) => {
+  it.each([...prompts, ["plan", planPrompt()] as [string, string]])("never appear in the prompt for %s", (_, prompt) => {
     for (const name of names) expect(prompt, name).not.toMatch(new RegExp(`\\b${name}\\b`));
   });
 });

@@ -1,6 +1,7 @@
 import { generateText, isStepCount, tool as aiTool, type LanguageModelUsage, type ToolSet } from "ai";
 import type { gather } from "@/agent/context";
 import { failureFrom, Stopped } from "@/agent/failures";
+import { patiently } from "@/agent/patience";
 import { runTool } from "@/agent/tools";
 import { limits } from "@/config/limits";
 import type { Session } from "@/server/people";
@@ -61,6 +62,7 @@ type Given = {
  */
 export async function operate({ session, jobId, request, said, all, tools, model, signal, spend, onSaved }: Given) {
   const touched = new Set<string>();
+  const readContainers: { ids: string[]; rowsText: string }[] = [];
   const did: Did[] = [];
   let saves = 0;
   let askFirst: AskFirst | undefined;
@@ -77,15 +79,19 @@ export async function operate({ session, jobId, request, said, all, tools, model
             const written = JSON.stringify(input);
             if (each.kind === "save" && all.safety && blockedIn(written, all.safety).length) throw new NotValid("That isn't something to write here.");
             const { result } = await runTool(session, "screen", each.name, input, { requestKey: `${jobId}:${toolCallId}`, asked: { request, jobId } });
+            if (askFirst) return { error: "Stop. Someone has to agree first." };
             if (each.kind === "save") {
               saves++;
               onSaved();
               for (const id of written.match(UUID) ?? []) touched.add(id);
               did.push({ words: wordsFor(each.name, input), undo: INVERSE[each.name]?.(input, (result ?? {}) as { id?: string }) ?? null });
+            } else {
+              const ids = written.match(UUID) ?? [];
+              if (ids.length) readContainers.push({ ids, rowsText: JSON.stringify(result ?? "") });
             }
             return result;
           } catch (error) {
-            if (error instanceof AskFirst) askFirst = error;
+            if (error instanceof AskFirst && !askFirst) askFirst = error;
             const failure = failureFrom(error);
             if (error instanceof AskFirst || error instanceof NotValid || error instanceof NotFound) reasons.push(failure.message);
             return { error: failure.message };
@@ -95,18 +101,20 @@ export async function operate({ session, jobId, request, said, all, tools, model
     ]),
   );
   // It may have done part of it already, so it is never begun again. Only its own limit ends it.
-  const { totalUsage } = await generateText({
-    model: model.model,
-    instructions: INSTRUCTIONS,
-    prompt: `FAMILY INFORMATION:\n${JSON.stringify(all.family)}${said}\n\n${all.person.name} asks: ${request}`,
-    tools: set,
-    stopWhen: isStepCount(limits().aiToolSteps),
-    maxOutputTokens: 2000,
-    temperature: 0,
-    reasoning: model.reasoning,
-    maxRetries: 2,
-    abortSignal: signal,
-  });
+  const { totalUsage } = await patiently(signal, (abortSignal) =>
+    generateText({
+      model: model.model,
+      instructions: INSTRUCTIONS,
+      prompt: `FAMILY INFORMATION:\n${JSON.stringify(all.family)}${said}\n\n${all.person.name} asks: ${request}`,
+      tools: set,
+      stopWhen: isStepCount(limits().aiToolSteps),
+      maxOutputTokens: 2000,
+      temperature: 0,
+      reasoning: model.reasoning,
+      maxRetries: 2,
+      abortSignal,
+    }),
+  );
   spend(totalUsage);
   if (askFirst && !saves) throw askFirst;
   // A refusal says the tool's own reason. The AI's words are never the answer.
@@ -114,8 +122,9 @@ export async function operate({ session, jobId, request, said, all, tools, model
   const message = did.map((each) => each.words).join(" ");
   // Everything can be taken back only when every save can be. Taken back newest first.
   const undo = did.every((each) => each.undo) ? did.map((each) => each.undo!).reverse() : null;
-  // Where what changed can be seen: the screen that shows it, the one used last first.
-  for (const id of touched) {
+  // Where what changed can be seen: the screen that shows it, or the container read before a row change.
+  const containers = readContainers.filter((entry) => [...touched].some((id) => entry.rowsText.includes(id))).flatMap((entry) => entry.ids);
+  for (const id of new Set([...touched, ...containers])) {
     const [screen] = await screensShowing(session, { id }).catch(() => []);
     if (screen) return { message, did, undo, moduleId: screen.id };
   }

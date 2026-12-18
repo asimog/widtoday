@@ -62,10 +62,12 @@ async function one({ change, words }: (typeof requests)[number], run: number) {
   await addEntry(emma, { tracker: tracker.id, values: { plant: "Fern", amount: "2" } });
 
   const traces: Trace[] = [];
+  const events: AskEvent[] = [];
   let told = "";
   const options = {
     onTrace: (trace: Trace) => void traces.push(trace),
     send: (event: AskEvent) => {
+      events.push(event);
       if (event.type === "failed") told = event.message;
     },
   };
@@ -76,13 +78,15 @@ async function one({ change, words }: (typeof requests)[number], run: number) {
     moduleId = made.id;
   }
   const saved = await ask(emma, { request: words, moduleId }, options);
+  const last = events.at(-1);
+  const ok = Boolean(saved) || last?.type === "story" || last?.type === "did";
   const trace = traces.at(-1);
   const problems = trace?.finalProblems.map((each) => `${each.from}/${each.code}: ${each.message}`).join("; ");
   writeFileSync(
     `${folder}/${words.replace(/\W+/g, "-").slice(0, 40)}-${run}.json`,
-    JSON.stringify({ words, ok: Boolean(saved), told, ...trace }, null, 2),
+    JSON.stringify({ words, ok, told, outcome: last?.type, ...trace }, null, 2),
   );
-  return { ok: Boolean(saved), why: problems || trace?.error || told, trace };
+  return { ok, why: problems || trace?.error || told, trace };
 }
 
 const rows = [];

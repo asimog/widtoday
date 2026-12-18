@@ -23,24 +23,24 @@ Keep this short. Update it at the end of every working session, so the next agen
 - **New pieces and fixes**: `Soon`, `Quote`, `Lines`, six more icons; Facts takes numbers; Countdown starts again when its minutes change; PartsChart names an unlabelled part; Card lost its dead `aria-busy`, and gained `picture` and `compact` at the end; Empty gained a drawn `picture`.
 - **The prompt** is generated with inline mode off and then cleaned (`agent/prompt/clean.ts`): OpenUI's text-only answers, condensed Query defaults, mock data, "best represent", "call a tool first", and the Select/Form/OpenUrl lines are gone. The contract is in the opening lines. Examples from each domain all load through a Query; experiences have at least two each; no sample-family names.
 - **The checker** now refuses: no meaningful action, card-like parts in a Card through any holder, filled Query starting values, legacy in a new program, uneven paired lists, a bare number in Amount, two main buttons in a card, and dose suggestions, codes or a treasured thing's recipient in written words. A restored version must still render.
-- **Runtime**: `usePress` refuses while a screen is arriving or changing. A "do" request answers with the app's own card (what each tool did, Open and Undo); a refusal shows the tool's reason. The AI can call `read_` copies of the request's screen reads. Renderer error codes are counted per saved screen in `screen_problems` (migration `0012_screen_problems`).
+- **Runtime**: `usePress` and interactive `Doing`/`Steps` controls refuse while a screen is arriving or changing. A "do" request answers with the app's own card (what each tool did, Open and Undo, also resolving container screens after row changes); a refusal shows the tool's reason. The AI can call `read_` copies via `runAIRead`, with document metadata and non-message family reads intersection-filtered in shared chats, scoped 1:1 `messages_with` allowed only in personal message requests (bounded and filtered for safety/hidden words), and `planning` always excluded. Renderer error codes are counted per saved screen in `screen_problems` (migration `0012_screen_problems`).
 - **Data and search**: tools have an MCP-shaped list and client (`agent/tools/mcp.ts`), served nowhere. Web search can come from a web-search MCP server (`SEARCH_WITH=mcp`, via `@ai-sdk/mcp`), keeping the child approved-sites rule. A screen-side `web_results` tool shows sources without addresses.
-- **Sample family kept apart**: the loader refuses a database with any household, never empties a folder it didn't make (mark beside it), and touches only its own sign-ins and household. `SAMPLE_FAMILY=on` is refused at start beside a real home (`instrumentation.ts`). A CI job runs the `mock/` boundary test first.
-- **Tests**: `npm test` passes 580 tests (359 at the start), including all fourteen from the plan. `npm run check:saved` opened all 17 saved module versions in the rebuilt sample database.
+- **Sample family kept apart**: the loader refuses a database with any household, never empties a folder it didn't make (mark beside it), and touches only its own sign-ins and household. `SAMPLE_FAMILY=on` is refused at start beside a real home (`instrumentation.ts`). A CI job runs the `mock/` boundary test first. Leaked sample-family names and examples were removed from tracked app, prompt, and script files, guarded by `tests/unit/prompt.test.ts` (including `planPrompt`) and `tests/unit/boundaries.test.ts`.
+- **Tests**: `npm test` passes all unit, server, prompt, registry, boundary, and DOM tests on the in-app database. `npm run check:saved` opened all 17 saved module versions in the rebuilt sample database.
 - **Real AI**, 18 December: see "Known problems". General requests: DeepSeek 4.1 Flash 27/28, gpt-oss-120b 11/28. Domain requests: DeepSeek 26/26, gpt-oss 20/26. Experiences with gpt-oss through the request loop (`test:ai:experiences`): all eight kinds were made and an 8-bit adventure was read to its end; a second picture book was sorted as a screen and failed, and the console adventure's plan was invalid twice. Testing spent about $3.26 of the $5 limit in all.
 - **Looked at**: a temporary gallery at 390 px and 1280 px (deleted). Every screen fit both widths.
 - **Docs updated**: `COMPONENTS.md`, `OPENUI.md`, `BACKEND.md`, `CHAT.md`, `DESIGN.md`, `DEMO.md`, `EXPERIENCES.md`, `DECISIONS.md`.
 
 ## Left to do, in the owner's order
 
-1. The owner's answers in `DECISIONS.md` "Still open": the testing model, and the `read_` tools' reach.
+1. The owner's answer in `DECISIONS.md` "Still open": the testing model (`read_` tools' reach is settled as option 2).
 2. Run the five updated browser scripts end to end (`test:browser`, `test:screens`, `test:new-home`, `test:ai:screens`, and `ai-off` with a proof folder). They now ask through the chat box and look at the one-box planner, but have not been run since.
 3. Remove `public/space` once the simulator's solar system is good enough.
 4. Then the real repair service, a real phone, deploy and the video.
 
 ## What exists
 
-- `npm test`: 580 tests, server, shared, prompt, registry and DOM tests (`happy-dom`), on the in-app database.
+- `npm test`: 593 tests across 27 files, server, shared, prompt, registry, boundary and DOM tests (`happy-dom`), on the in-app database.
 - `npm run test:ai:wider` and `npm run test:ai:domains`: the real AI through the request loop, counting passes, first-time passes, repairs, second tries and problem codes. Answers are kept in `.data/ai-runs`.
 - `npm run check:saved -- <folder>`: opens every saved version in a copy of a database folder with today's components.
 - The app: five pages, chats with live screens, the sixteen family-life libraries, the catalogue, the simulator, stories, the maker, the family feed and the private planner.

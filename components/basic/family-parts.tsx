@@ -6,7 +6,7 @@ import { z } from "zod/v4";
 import { CARD_PICTURES, coverFor } from "@/components/art/covers";
 import { DrawnPicture } from "@/components/art/picture";
 import { Doing } from "@/components/doing";
-import { listOf, shown } from "@/components/kit";
+import { listOf, shown, useUnchecked } from "@/components/kit";
 import { useRecorder } from "@/components/recorder";
 import { CARDS, cardOf, type CardId } from "@/shared/experiences";
 import { Face } from "./face";
@@ -28,13 +28,14 @@ export const Shelf = defineComponent({
   props: z.object({ titles: words, ids: words, kinds: words.optional().describe("such as rows.kind. Leave out when they are all stories"), details: words.optional().describe("a line under each, such as who made it"), empty: z.string().optional().describe("what to say when nothing is there") }),
   component: function ShelfView({ props }) {
     const { open } = useContext(Doing);
+    const unchecked = useUnchecked();
     const things = listOf(props.ids).map((id, index) => ({ id: shown(id), title: shown((props.titles ?? [])[index]), kind: props.kinds ? shown(props.kinds[index]) : "story", detail: shown((props.details ?? [])[index]) })).filter((each) => ID.test(each.id));
     if (!things.length) return <p className="wt-text">{shown(props.empty) || "Nothing here yet."}</p>;
     return (
       <ul className="wt-shelf">
         {things.map((each) => (
           <li key={each.id}>
-            <button type="button" onClick={() => open(each.kind, each.id)}>
+            <button type="button" disabled={unchecked} onClick={() => !unchecked && open(each.kind, each.id)}>
               <DrawnPicture picture={coverFor(each.kind, each.id)} width={320} />
               <strong>{each.title}</strong>
               {each.detail && <span>{each.detail}</span>}
@@ -49,13 +50,14 @@ export const Shelf = defineComponent({
 export const StartCard = defineComponent({
   name: "StartCard",
   description: "A drawn card that starts something new: a told story, a story with choices, a discovery, something to make, or a treasured object. Pressing it opens the box to ask in.",
-  props: z.object({ card: z.enum(CARDS), label: z.string().optional(), idea: z.string().optional().describe("words already filled in, such as A story about Grandpa's red bicycle") }),
+  props: z.object({ card: z.enum(CARDS), label: z.string().optional(), idea: z.string().optional().describe("words already filled in, such as A story about a lantern in the woods") }),
   component: function StartCardView({ props }) {
     const { start } = useContext(Doing);
+    const unchecked = useUnchecked();
     const card = cardOf(shown(props.card));
     if (!card) return null;
     return (
-      <button type="button" className="wt-start" onClick={() => start(card.id, shown(props.idea))}>
+      <button type="button" className="wt-start" disabled={unchecked} onClick={() => !unchecked && start(card.id, shown(props.idea))}>
         <DrawnPicture picture={CARD_PICTURES[card.id as CardId]} width={360} />
         <span><strong>{shown(props.label) || card.name}</strong>{card.about}</span>
       </button>
@@ -69,11 +71,12 @@ export const FamilyFaces = defineComponent({
   props: z.object({ names: words, ids: words }),
   component: function FamilyFacesView({ props }) {
     const { talkTo, me } = useContext(Doing);
+    const unchecked = useUnchecked();
     const people = listOf(props.ids).map((id, index) => ({ id: shown(id), name: shown((props.names ?? [])[index]) })).filter((each) => ID.test(each.id) && each.id !== me);
     return (
       <div className="wt-faces">
         {people.map((each) => (
-          <button key={each.id} type="button" onClick={() => talkTo(each.id)}><Face name={each.name} />{each.name}</button>
+          <button key={each.id} type="button" disabled={unchecked} onClick={() => !unchecked && talkTo(each.id)}><Face name={each.name} />{each.name}</button>
         ))}
       </div>
     );
@@ -86,9 +89,11 @@ export const RecordVoice = defineComponent({
   props: z.object({ label: z.string(), file: reactive(z.string()) }),
   component: function RecordVoiceView({ props }) {
     const { keep, say } = useContext(Doing);
+    const unchecked = useUnchecked();
     const field = useStateField<string>(shown(props.label), props.file as unknown as string);
     const [keeping, setKeeping] = useState(false);
     const { on, toggle } = useRecorder((note, seconds) => {
+      if (unchecked) return;
       setKeeping(true);
       void keep?.("voice", note, seconds).then((id) => id && field.setValue(id)).finally(() => setKeeping(false));
     });
@@ -97,7 +102,7 @@ export const RecordVoice = defineComponent({
       <div className="wt-record">
         <strong>{shown(props.label)}</strong>
         {ID.test(file) && <Player file={file} />}
-        <button type="button" className="wt-button" data-style="quiet" data-on={on} disabled={!keep || keeping} onClick={() => void toggle(say)}>
+        <button type="button" className="wt-button" data-style="quiet" data-on={on} disabled={!keep || keeping || unchecked} onClick={() => !unchecked && void toggle(say)}>
           {keeping ? "Keeping it…" : on ? "Stop" : ID.test(file) ? "Record it again" : "Start recording"}
         </button>
         {on && <span role="status">Recording</span>}
@@ -112,6 +117,7 @@ export const AddPhoto = defineComponent({
   props: z.object({ label: z.string(), file: reactive(z.string()) }),
   component: function AddPhotoView({ props }) {
     const { keep } = useContext(Doing);
+    const unchecked = useUnchecked();
     const field = useStateField<string>(shown(props.label), props.file as unknown as string);
     const picker = useRef<HTMLInputElement>(null);
     const [keeping, setKeeping] = useState(false);
@@ -125,12 +131,12 @@ export const AddPhoto = defineComponent({
           ref={picker} type="file" accept="image/*" hidden aria-label={shown(props.label)}
           onChange={(event) => {
             const chosen = event.target.files?.[0];
-            if (!chosen || !keep) return;
+            if (unchecked || !chosen || !keep) return;
             setKeeping(true);
             void keep("photo", chosen).then((id) => id && field.setValue(id)).finally(() => setKeeping(false));
           }}
         />
-        <button type="button" className="wt-button" data-style="quiet" disabled={!keep || keeping} onClick={() => picker.current?.click()}>
+        <button type="button" className="wt-button" data-style="quiet" disabled={!keep || keeping || unchecked} onClick={() => !unchecked && picker.current?.click()}>
           {keeping ? "Keeping it…" : ID.test(file) ? "Choose another" : "Choose a photo"}
         </button>
       </div>
@@ -161,6 +167,7 @@ export const FamilyTree = defineComponent({
   description: "The family drawn as a tree with faces, parents above children. Every list comes from the same rows of family_tree. Bind `chosen` to a $variable: pressing someone puts their id in it, so the rest of the screen can show their life.",
   props: z.object({ ids: words, names: words, parents: z.array(words), partners: z.array(words), chosen: reactive(z.string()), dates: words.optional() }),
   component: function FamilyTreeView({ props }) {
+    const unchecked = useUnchecked();
     const field = useStateField<string>("chosen", props.chosen as unknown as string);
     const people = listOf(props.ids).map((id, index) => ({
       id: shown(id), name: shown((props.names ?? [])[index]), dates: shown((props.dates ?? [])[index]),
@@ -168,7 +175,7 @@ export const FamilyTree = defineComponent({
     }));
     if (!people.length) return waiting;
     const chosen = shown(field.value);
-    return <Suspense fallback={waiting}><Tree people={people} chosen={chosen} onChoose={(id) => field.setValue(id === chosen ? "" : id)} /></Suspense>;
+    return <Suspense fallback={waiting}><Tree people={people} chosen={chosen} onChoose={(id) => !unchecked && field.setValue(id === chosen ? "" : id)} /></Suspense>;
   },
 });
 

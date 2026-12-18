@@ -90,7 +90,7 @@ export function Describe({ hasPartner, known, onAdded }: { hasPartner: boolean; 
   return (
     <form className={styles.form} onSubmit={(event) => (event.preventDefault(), void read())}>
       <label>Describe your family
-        <textarea rows={3} required value={text} placeholder="Such as: my husband Raj, our son Aarav who is 8, and my dad" onChange={(event) => setText(event.target.value)} />
+        <textarea rows={3} required value={text} placeholder="Such as: my partner Sam, our son Leo who is 8, and my dad" onChange={(event) => setText(event.target.value)} />
       </label>
       <button type="submit" className="wt-button" disabled={busy || !text.trim()}>{busy ? "Reading…" : "Show me"}</button>
     </form>

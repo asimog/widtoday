@@ -10,7 +10,7 @@ import { TONES } from "@/components/tokens";
 import { DrawnPicture } from "@/components/art/picture";
 import { PLACES } from "@/components/art/doodle/places";
 import { Doing } from "@/components/doing";
-import { listOf, shown, usePress } from "@/components/kit";
+import { listOf, shown, usePress, useUnchecked } from "@/components/kit";
 import { Card, isFile, money, namesIn, Picture, who } from "./card";
 import { DayPicker } from "./days";
 import { CoverView as Cover } from "./pieces";
@@ -33,7 +33,7 @@ const photo = some.describe("a photo's file id");
 export const Divider = defineComponent({ name: "Divider", description: "A quiet line between two parts.", props: z.object({}), component: () => <hr className="wt-divider" /> });
 export const Badge = defineComponent({ name: "Badge", description: "A small word about how something stands, such as Due today.", props: z.object({ text, tone }), component: ({ props }) => <span className="wt-badge" data-tone={props.tone ?? "normal"}>{shown(props.text)}</span> });
 export const Empty = defineComponent({
-  name: "Empty", description: "What belongs here when nothing does yet, and one way to begin.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.enum(PLACES).optional().describe("a drawn place to show above the words, such as kitchen for an empty shopping list; leave out for a small sprout") }),
+  name: "Empty", description: "What belongs here when nothing does yet, and one way to begin.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.enum(PLACES).optional().describe("a drawn place to show above the words, such as kitchen, shop, garden, park or street (never \"home\" or \"money\"); leave out for a small sprout") }),
   component: function EmptyView({ props }) {
     const { press, busy } = usePress(props.label ?? "Begin", props.action);
     return (
@@ -201,7 +201,8 @@ export const FaceRow = defineComponent({
   name: "FaceRow", description: "Large faces. Pressing one opens the messages with them. Each name goes with one id from list_people.", props: z.object({ names: z.array(z.string()), ids: z.array(z.string()) }),
   component: function FaceRowView({ props }) {
     const { talkTo, me } = useContext(Doing);
-    return <div className="wt-face-row">{listOf(props.ids).map((id, index) => (shown(id) && shown(id) !== me ? <button key={id} type="button" onClick={() => talkTo(shown(id))}><Face name={shown(props.names?.[index])} />{shown(props.names?.[index])}</button> : null))}</div>;
+    const unchecked = useUnchecked();
+    return <div className="wt-face-row">{listOf(props.ids).map((id, index) => (shown(id) && shown(id) !== me ? <button key={id} type="button" disabled={unchecked} onClick={() => !unchecked && talkTo(shown(id))}><Face name={shown(props.names?.[index])} />{shown(props.names?.[index])}</button> : null))}</div>;
   },
 });
 export const VoiceNote = defineComponent({ name: "VoiceNote", description: "A recording to play, with its words if someone wrote them.", props: z.object({ file: text.describe("a recording's file id"), words: some, from: some }), component: ({ props }) => <div className="wt-card" data-kind="voice">{shown(props.from) && <p className="wt-from"><Face name={shown(props.from)} />{shown(props.from)}</p>}<Voice file={props.file} words={props.words} /></div> });
@@ -232,11 +233,12 @@ export const ChapterCard = defineComponent({ name: "ChapterCard", description: "
 export const PhotoStory = defineComponent({
   name: "PhotoStory", description: "Photos one at a time, large, with a line under each.", props: z.object({ photos: z.array(z.string()), captions: names }),
   component: function PhotoStoryView({ props }) {
+    const unchecked = useUnchecked();
     const [at, setAt] = useState(0);
     const files = listOf(props.photos).filter(isFile);
     if (!files.length) return null;
     const now = Math.min(at, files.length - 1);
-    return <figure className="wt-photo"><Picture file={files[now]} alt={shown(props.captions?.[now])} /><figcaption>{shown(props.captions?.[now])}</figcaption><nav className="wt-turn"><button type="button" className="wt-button" data-style="quiet" disabled={!now} onClick={() => setAt(now - 1)}>Back</button><span>{now + 1} of {files.length}</span><button type="button" className="wt-button" disabled={now === files.length - 1} onClick={() => setAt(now + 1)}>Next</button></nav></figure>;
+    return <figure className="wt-photo"><Picture file={files[now]} alt={shown(props.captions?.[now])} /><figcaption>{shown(props.captions?.[now])}</figcaption><nav className="wt-turn"><button type="button" className="wt-button" data-style="quiet" disabled={unchecked || !now} onClick={() => !unchecked && setAt(now - 1)}>Back</button><span>{now + 1} of {files.length}</span><button type="button" className="wt-button" disabled={unchecked || now === files.length - 1} onClick={() => !unchecked && setAt(now + 1)}>Next</button></nav></figure>;
   },
 });
 

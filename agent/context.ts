@@ -84,7 +84,7 @@ export async function gather(session: Session, chat: ChatWith | null = null) {
 }
 
 /** What the checker needs. Asked for again at the end, because a request may have made new things. */
-const hiddenFrom = (person: Person) =>
+export const hiddenFrom = (person: Person) =>
   features
     .filter((feature) => feature.onlyFor && !feature.onlyFor.includes(person.role))
     .flatMap((feature) => [feature.name, ...(feature.privateWords ?? [])]);

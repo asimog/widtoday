@@ -3,7 +3,7 @@
 import { lazy, Suspense, useId, useState } from "react";
 import { action, defineComponent, reactive, useStateField } from "@openuidev/react-lang";
 import { z } from "zod/v4";
-import { listOf, shown, usePress } from "@/components/kit";
+import { listOf, shown, usePress, useUnchecked } from "@/components/kit";
 import { Player } from "./player";
 
 /*
@@ -142,10 +142,11 @@ export const FamilyStories = defineComponent({
   description: "Memories or family news shown one at a time, filling the block, moving on when tapped. Each title goes with one text, and may have a photo id.",
   props: z.object({ titles: words, texts: words, photos: words.optional() }),
   component: function FamilyStoriesView({ props }) {
+    const unchecked = useUnchecked();
     const [open, setOpen] = useState(false);
     const moments = listOf(props.titles).map((title, index) => ({ title: shown(title), text: shown((props.texts ?? [])[index]), photo: shown((props.photos ?? [])[index]) }));
     if (!moments.length) return <p className="wt-text">Nothing here yet.</p>;
-    if (!open) return <button type="button" className="wt-button" onClick={() => setOpen(true)}>Look through {moments.length === 1 ? "it" : `all ${moments.length}`}</button>;
+    if (!open) return <button type="button" className="wt-button" disabled={unchecked} onClick={() => !unchecked && setOpen(true)}>Look through {moments.length === 1 ? "it" : `all ${moments.length}`}</button>;
     return <Suspense fallback={waiting}><Stories moments={moments} onEnd={() => setOpen(false)} /></Suspense>;
   },
 });

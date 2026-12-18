@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProgramView, type Tools } from "@/components/ProgramView";
+import { Doing, type Does } from "@/components/doing";
 
 /*
  * The runtime rules, pressed in a DOM through OpenUI's own Renderer: a screen that hasn't passed its
@@ -105,5 +106,42 @@ describe("TextBox's number kind in a real screen", () => {
     await wait();
     expect(sent).toEqual([{ tracker: ID, values: { pages: "12" } }]);
     expect(host.querySelector<HTMLInputElement>("input")!.value).toBe("");
+  });
+});
+
+describe("5. Doing actions and Steps are blocked while unchecked", () => {
+  it.each([["still arriving", { streaming: true }], ["changing", { changing: true }]])("blocks Shelf, StartCard, FamilyFaces and Steps while %s, and allows them once checked", async (_, state) => {
+    const events: string[] = [];
+    let stepSaves = 0;
+    const does: Does = {
+      me: "me",
+      open: (kind, id) => void events.push(`open:${kind}:${id}`),
+      talkTo: (person) => void events.push(`talk:${person}`),
+      start: (card, idea) => void events.push(`start:${card}:${idea}`),
+      keep: null,
+      say: () => {},
+    };
+    const program = `root = Panel("Do", [shelf, startCard, faces, steps])
+$step = 0
+saveStep = Mutation("tick_step", {id: "${ID}", step: $step})
+shelf = Shelf(["Story one"], ["${ID}"], ["story"])
+startCard = StartCard("story", "Begin", "Idea")
+faces = FamilyFaces(["Grandpa"], ["${ID}"])
+steps = Steps(["First step"], [false], $step, @Run(saveStep))`;
+    const tools: Tools = { tick_step: async () => ((stepSaves += 1), { id: ID }) };
+    const view = (extra: { streaming?: boolean; changing?: boolean }) => (
+      <Doing value={does}>
+        <ProgramView source={program} currency="INR" tools={tools} {...extra} />
+      </Doing>
+    );
+    const root = await show(view(state));
+    for (const button of host.querySelectorAll("button")) button.click();
+    await wait();
+    expect({ events, stepSaves }).toEqual({ events: [], stepSaves: 0 });
+    await act(async () => root.render(view({})));
+    for (const button of host.querySelectorAll("button")) button.click();
+    await wait();
+    expect(events).toEqual([`open:story:${ID}`, "start:story:Idea", `talk:${ID}`]);
+    expect(stepSaves).toBe(1);
   });
 });

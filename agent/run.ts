@@ -11,10 +11,10 @@ import {
   type ToolSet,
 } from "ai";
 import { applyEdit, programIn } from "@/agent/edit";
-import { checksFor, gather } from "@/agent/context";
+import { checksFor, gather, hiddenFrom } from "@/agent/context";
 import { COULD_NOT, failureFrom, SAFE, Stopped, type Failure } from "@/agent/failures";
 import { offeredFor, promptVersion, systemPrompt } from "@/agent/prompt";
-import { READ_PREFIX, readableByAI, runTool } from "@/agent/tools";
+import { READ_PREFIX, readableFor, runAIRead, runTool } from "@/agent/tools";
 import { patiently } from "@/agent/patience";
 import { understand, type Understood } from "@/agent/understand";
 import { showEarly } from "@/agent/early";
@@ -365,25 +365,28 @@ async function work(
     let askFirst: AskFirst | undefined;
     const twice = new Map<string, unknown>();
     // Read-only copies of this request's screen reads, so the AI can see fields and ids. Never their contents in the program.
+    const hiddenWords = hiddenFrom(all.person);
     const reads: ToolSet = Object.fromEntries(
-      screenTools.filter(readableByAI).map((each) => [
-        `${READ_PREFIX}${each.name}`,
-        aiTool({
-          description: `Read-only. ${each.description} Shows you what the screen's Query("${each.name}") would load, as ${all.person.name} sees it. Use it to choose fields and ids, never to copy into the program.`,
-          inputSchema: each.input,
-          execute: async (toolInput: Record<string, unknown>) => {
-            const used = { name: `${READ_PREFIX}${each.name}`, input: toolInput, ok: false };
-            trace.steps.at(-1)?.tools.push(used);
-            try {
-              const { result } = await runTool(session, "screen", each.name, toolInput);
-              used.ok = true;
-              return result;
-            } catch (error) {
-              return { error: failureFrom(error).message };
-            }
-          },
-        }),
-      ]),
+      screenTools
+        .filter((each) => readableFor(each, { chat, request, beforeSource: before?.source }))
+        .map((each) => [
+          `${READ_PREFIX}${each.name}`,
+          aiTool({
+            description: `Read-only. ${each.description} Shows you what the screen's Query("${each.name}") would load, as ${all.person.name} sees it. Use it to choose fields and ids, never to copy into the program.`,
+            inputSchema: each.input,
+            execute: async (toolInput: Record<string, unknown>) => {
+              const used = { name: `${READ_PREFIX}${each.name}`, input: toolInput, ok: false };
+              trace.steps.at(-1)?.tools.push(used);
+              try {
+                const result = await runAIRead(session, each, toolInput, { chat, safety: all.safety, hiddenWords });
+                used.ok = true;
+                return result;
+              } catch (error) {
+                return { error: failureFrom(error).message };
+              }
+            },
+          }),
+        ]),
     );
     const tools: ToolSet = Object.fromEntries([
       ...Object.entries(reads),

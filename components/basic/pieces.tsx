@@ -48,7 +48,7 @@ export const Heading = defineComponent({
   props: z.object({
     title: z.string().max(120),
     under: z.string().max(160).optional().describe("a quiet line under the title, such as whose it was"),
-    icon: z.enum(ICON_NAMES).optional().describe("one of the named icons; leave out for none"),
+    icon: z.enum(ICON_NAMES).optional().describe("one of the named icons (home, money, food, care, family, etc., never \"shop\"); leave out for none"),
     person: z.string().optional().describe("a family member's name, to show their face instead of an icon"),
     tone: tone.optional(),
   }),

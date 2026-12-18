@@ -64,6 +64,25 @@ export async function searchPages(query: string, count: number, sites: string[] 
 
 type Server = NonNullable<ReturnType<typeof env>["searchServer"]>;
 
+/** Hostname without leading `www.`, or null if the URL isn't valid. */
+export function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+/** True when a URL belongs to one of the approved domains (exact host or subdomain, never a suffix match). */
+export function allowedSite(url: string, sites: string[]): boolean {
+  const host = hostOf(url);
+  if (!host) return false;
+  return sites.some((raw) => {
+    const site = raw.trim().toLowerCase().replace(/^www\./, "");
+    return Boolean(site) && (host === site || host.endsWith(`.${site}`));
+  });
+}
+
 /** What a search tool on an MCP server answered, read as pages: structured results, or JSON in its text. */
 export function pagesFrom(answer: { content?: { type: string; text?: string }[]; structuredContent?: unknown; isError?: boolean }): Page[] {
   const loose = z.array(z.object({ title: z.string().nullish(), name: z.string().nullish(), url: z.string(), text: z.string().nullish(), description: z.string().nullish(), content: z.string().nullish(), snippet: z.string().nullish(), published_date: z.string().nullish(), published: z.string().nullish() }));
@@ -102,7 +121,7 @@ async function searchByServer(server: Server, query: string, count: number, site
     if (answer.isError) throw new LookupFailed("Web search", undefined);
     const found = pagesFrom(answer).slice(0, count);
     // Kept to the approved sites even if the server ignored the limit.
-    return sites ? found.filter((each) => sites.some((site) => new URL(each.url).hostname.replace(/^www\./, "").endsWith(site.replace(/^www\./, "")))) : found;
+    return sites ? found.filter((each) => allowedSite(each.url, sites)) : found;
   } catch (error) {
     if (signal?.aborted || error instanceof LookupsOff || error instanceof LookupFailed) throw error;
     throw new LookupFailed("Web search", undefined);

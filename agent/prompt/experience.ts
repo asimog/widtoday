@@ -23,10 +23,10 @@ p2 = BookPage("Grandpa Joe looked at the hole, and then at his sandwich. \\"I ha
 s2 = Scene("river", "day", [Person("Grandpa Joe", "elder", "right", "think", "calm", "left"), Animal("otter", "happy", "left", "Pip"), Thing("🥪", "middle", "small", "table")], "Grandpa Joe thinks about a sandwich while Pip waits")`,
       `root = SketchbookStory("The snow day", [p1, p2, p3])
 p1 = BookPage("Nobody went to school. The snow came up to the door handle.", s1)
-s1 = Scene("snow", "morning", [Person("Lila", "child", "left", "cheer", "happy", "right"), Thing("⛄", "right", "large")], "Lila cheering beside a snowman in deep snow")
+s1 = Scene("snow", "morning", [Person("Nora", "child", "left", "cheer", "happy", "right"), Thing("⛄", "right", "large")], "Nora cheering beside a snowman in deep snow")
 p2 = PhotoPage("This is the real snowman, before the sun found him.", "00000000-0000-4000-8000-0000000000f1")
-p3 = BookPage("By tea time he was only a carrot and a scarf. Lila kept both.", s3)
-s3 = Scene("kitchen", "evening", [Person("Lila", "child", "middle", "reach", "calm"), Thing("🥕", "left", "small", "table"), Thing("🧣", "right", "small", "table")], "Lila at the kitchen table with a carrot and a scarf")`,
+p3 = BookPage("By tea time he was only a carrot and a scarf. Nora kept both.", s3)
+s3 = Scene("kitchen", "evening", [Person("Nora", "child", "middle", "reach", "calm"), Thing("🥕", "left", "small", "table"), Thing("🧣", "right", "small", "table")], "Nora at the kitchen table with a carrot and a scarf")`,
     ],
   },
   slides: {
@@ -53,7 +53,7 @@ c = Scene("beach", "day", [Person("Ruby", "child", "middle", "cheer", "happy"), 
     examples: [
       `root = DreamStory("What the rain remembers", [a, b])
 a = Moment("The rain remembered every roof it had ever touched.", s1)
-s1 = Scene("street", "evening", [Person("Mira", "child", "left", "stand", "calm"), Thing("🌧️", "right", "large", "air")], "A child looks up at the rain in a quiet street")
+s1 = Scene("street", "evening", [Person("Tala", "child", "left", "stand", "calm"), Thing("🌧️", "right", "large", "air")], "A child looks up at the rain in a quiet street")
 b = DustMoment("It kept one drop for you.", "💧")`,
       `root = DreamStory("The night garden", [a, b, c])
 a = DustMoment("The moon came down to water the beans.", "🌙")

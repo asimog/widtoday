@@ -3,7 +3,9 @@ import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
 const APP_FILES = globSync("{app,agent,components,server,shared,config}/**/*.{ts,tsx,css}");
+const SOURCE_FILES = globSync("{app,agent,components,server,shared,config,scripts}/**/*.{ts,tsx}");
 const PROVIDERS = /nebius|thesys|supabase|vercel|\bneon\b|elevenlabs|deepseek|cloudflare/i;
+const SAMPLE_FAMILY = /\b(Emma|Raj|Aarav|Lila|Meera|Anita|Desai|Rao|Biscuit|Mira|Dadi|Tom|red bicycle)\b/;
 
 describe("provider names", () => {
   it("appear only in config/env.ts", () => {
@@ -11,6 +13,15 @@ describe("provider names", () => {
     const found = APP_FILES.map((file) => file.replaceAll("\\", "/"))
       .filter((file) => file !== "config/env.ts")
       .filter((file) => PROVIDERS.test(readFileSync(file, "utf8")));
+    expect(found).toEqual([]);
+  });
+});
+
+describe("sample family names and examples", () => {
+  it("never appear in app or script source files", () => {
+    expect(SOURCE_FILES.length).toBeGreaterThan(0);
+    const found = SOURCE_FILES.map((file) => file.replaceAll("\\", "/"))
+      .filter((file) => SAMPLE_FAMILY.test(readFileSync(file, "utf8")));
     expect(found).toEqual([]);
   });
 });
