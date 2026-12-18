@@ -53,6 +53,7 @@ export function AboutChat({ thread, onDone, others }: { thread: Thread; onDone: 
   const load = useThreadList((state) => state.loadThreads);
   const [name, setName] = useState(thread.title);
   const [adding, setAdding] = useState<string[]>([]);
+  const other = thread.kind === "two" ? thread.people.find((each) => each.id !== home.person.id) : undefined;
   const missing = others.filter((each) => !thread.people.some((one) => one.id === each.id));
   const act = async (action: string, input: object, then?: () => void) => {
     const done = await appAction(action, input);
@@ -65,6 +66,7 @@ export function AboutChat({ thread, onDone, others }: { thread: Thread; onDone: 
       <div className={styles.menu}>
         <h2>{thread.kind === "thing" ? "Who has opened it" : "This chat"}</h2>
         <ul className={styles.who}>{thread.people.map((each) => <li key={each.id}><Face name={each.name} /> {each.name}{each.id === home.person.id && " (you)"}</li>)}</ul>
+        {other && <Link className="wt-button" data-style="quiet" href={`/family/with/${other.id}`} onClick={onDone}>Everything you and {other.name} share</Link>}
         {thread.kind !== "thing" && <p>{!thread.always ? "WidToday answers here when someone writes @WidToday." : "Only you can open this chat."}</p>}
         {thread.mayRename && (
           <form onSubmit={(event) => (event.preventDefault(), void act("rename_thread", { id: thread.id, title: name }))}>

@@ -50,14 +50,26 @@ export function useKeeping(on: boolean, path: string, who: string, reached: bool
   useEffect(() => {
     if (!on || !supported() || !reached) return;
     void navigator.serviceWorker.register("/keep.js").catch(() => {});
-    // After the page itself has settled, so keeping a copy never slows it down.
-    const soon = setTimeout(() => {
-      void navigator.serviceWorker.ready
-        .then(() => keepPage(path, who))
-        .then(() => keepPage("/more/emergency", who))
-        .catch(() => {});
-    }, 2500);
-    return () => clearTimeout(soon);
+    let gone = false;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    // Clear another person's cached responses immediately so early tool reads aren't wiped later.
+    void (async () => {
+      if (localStorage.getItem(WHO) !== who) {
+        await forgetKept();
+        if (gone) return;
+        localStorage.setItem(WHO, who);
+      }
+      soon = setTimeout(() => {
+        void navigator.serviceWorker.ready
+          .then(() => keepPage(path, who))
+          .then(() => keepPage("/more/emergency", who))
+          .catch(() => {});
+      }, 2500);
+    })();
+    return () => {
+      gone = true;
+      clearTimeout(soon);
+    };
   }, [on, path, reached, who]);
 }
 

@@ -97,11 +97,11 @@ try {
       if (!only || "emma-group".includes(only)) {
         await page.goto(`${address}/family`);
         await page.getByLabel("Who to talk to").getByRole("button", { name: "Sunday lunch" }).click();
-        await page.getByRole("button", { name: "Group settings" }).click();
+        await page.getByRole("button", { name: "Who is here, and more" }).click();
         await page.getByLabel("Aarav").check();
         await look(page, "emma-group");
-        await page.getByRole("button", { name: "Keep this" }).click();
-        await page.getByText("Only Emma, Raj, Grandpa, Aarav can see this.").or(page.getByText(/Only .*Aarav.* can see this/)).waitFor();
+        await page.getByRole("button", { name: "Add them" }).click();
+        await page.getByText(/Emma.*Aarav.*can see this/).waitFor();
       }
       if (!only || "emma-role".includes(only)) {
         await page.goto(`${address}/more/people`);
@@ -135,7 +135,7 @@ try {
         await page.getByRole("button", { name: /The red bicycle/ }).waitFor();
         await look(page, "emma-storybook", 1500);
         await page.getByRole("button", { name: /The red bicycle/ }).click();
-        await page.waitForURL(/\/story\//);
+        await page.waitForURL(/\/(chat|story)\//);
       }
       if (!only || "emma-history".includes(only)) {
         await page.goto(`${address}/family/history`);
@@ -154,14 +154,17 @@ try {
         await page.getByRole("radio", { name: "child" }).check({ force: true });
         await page.getByLabel("of", { exact: true }).selectOption({ label: "Grandma Lila" });
         await page.getByRole("button", { name: "Add them" }).click();
-        // Around Grandma Lila, both her children show.
+        // Press Aunt Rosa on her branch so the tree redraws around her, showing Grandma Lila and both children.
+        await page.getByRole("button", { name: /Aunt Rosa/ }).click();
         await tree.getByRole("button", { name: /Aunt Rosa/ }).waitFor();
+        await tree.getByRole("button", { name: /Grandma Lila/ }).waitFor();
         await tree.getByRole("button", { name: /Emma/ }).waitFor();
         await look(page, "emma-history-added");
       }
       if (!only || "emma-with".includes(only)) {
         await page.goto(`${address}/family`);
         await page.getByLabel("Who to talk to").getByRole("button", { name: "Grandpa" }).click();
+        await page.getByRole("button", { name: "Who is here, and more" }).click();
         await page.getByRole("link", { name: "Everything you and Grandpa share" }).click();
         await page.getByRole("heading", { name: "You and Grandpa" }).last().waitFor();
         await page.getByText("A memory from Grandpa").first().waitFor();
@@ -220,7 +223,8 @@ try {
         await page.getByRole("heading", { name: "Molecules", level: 1 }).waitFor();
         await look(page, "aarav-app", 4000);
         await page.goto(address);
-        await page.getByRole("button", { name: "Open Reading with Grandpa" }).click();
+        await page.locator("[data-opens] h2", { hasText: "Reading with Grandpa" }).click();
+        await page.getByRole("button", { name: "What you can do here" }).click();
         await page.getByRole("button", { name: "Put it on someone's home" }).click();
         await page.getByRole("listitem").filter({ hasText: "Grandpa" }).getByRole("button", { name: "Ask first" }).click();
         await page.getByText("Waiting for a yes").waitFor();
@@ -239,7 +243,7 @@ try {
       if (!only || "aarav-print".includes(only)) {
         await page.goto(`${address}/explore`);
         await page.getByRole("link", { name: /The red bicycle/ }).click();
-        await page.getByRole("button", { name: "More to do with this story" }).click();
+        await page.getByRole("button", { name: "What you can do here" }).click();
         await look(page, "aarav-story-more", 1200);
         await page.getByRole("button", { name: "Print it as a book" }).click();
         await page.waitForURL(/\/print$/);
@@ -278,20 +282,25 @@ try {
   // Last, because it stops the server.
   if (!only || "offline".includes(only)) {
     const page = await enter("Emma");
-    const kept = `caches.open("widtoday-kept").then((cache) => cache.keys()).then((all) => ["/", "/more/emergency"].every((path) => all.some((each) => new URL(each.url).pathname === path)))`;
-    await page.waitForFunction(kept, null, { timeout: 30_000 });
+    const hasKept = async (check: (paths: string[]) => boolean, ms: number, what: string) => {
+      for (let end = Date.now() + ms; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 250))) {
+        const paths = await page.evaluate(async () => (await (await caches.open("widtoday-kept")).keys()).map((each) => new URL(each.url).pathname));
+        if (check(paths)) return;
+      }
+      throw new Error(what);
+    };
+    await hasKept((paths) => ["/", "/more/emergency"].every((path) => paths.includes(path)), 30_000, "Home and emergency pages were not cached");
     await page.goto(address);
     await page.getByLabel("Milk").waitFor();
-    // Long enough for the second copy to be taken.
-    await page.waitForTimeout(8000);
-    server.kill();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await hasKept((paths) => ["/", "/more/emergency"].every((path) => paths.includes(path)) && paths.some((path) => path.startsWith("/api/tools/")), 15_000, "Tool reads were not cached");
     at = "offline";
     const before = problems.length;
+    server.kill();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
     await page.reload();
     await page.getByText("This was saved earlier").waitFor();
     await page.getByLabel("Milk").waitFor();
-    if (await page.getByRole("button", { name: "Ask", exact: true }).isEnabled()) problems.push("offline: Ask can still be pressed");
+    if (await page.getByRole("button", { name: /^Ask for anything/ }).isEnabled()) problems.push("offline: Ask can still be pressed");
     await look(page, "offline-home");
     await page.goto(`${address}/more/emergency`);
     await page.getByRole("link", { name: /Ambulance/ }).waitFor();

@@ -62,7 +62,7 @@ function useToolbarHidden(): [boolean, (hidden: boolean) => void] {
 /** Keeps the address, the open chat and the server in step. It draws nothing. */
 function InStep({ open, seconds, live }: { open: string | null; seconds: number; live: boolean }) {
   const router = useRouter();
-  const { connect, refresh } = useAsk();
+  const { connect, send, draft, setDraft, refresh } = useAsk();
   const agent = useContextAgent();
   const selected = useThreadList((state) => state.selectedThreadId);
   const select = useThreadList((state) => state.selectThread);
@@ -87,6 +87,12 @@ function InStep({ open, seconds, live }: { open: string | null; seconds: number;
     agent.next = sending;
     void processMessage({ role: "user", content: label });
   }), [agent, connect, processMessage]);
+
+  useEffect(() => {
+    if (open !== "new" || selected !== null || !draft?.send) return;
+    setDraft(null);
+    send(draft.words, { how: draft.how, call: true });
+  }, [draft, open, selected, send, setDraft]);
 
   // What others write arrives while the chat is open. A reply being written is never interrupted.
   const busy = useRef(running);

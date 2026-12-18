@@ -71,6 +71,7 @@ export function AskProvider({ home: first, keepCopies, children }: { home: HomeV
   const [draft, setDraft] = useState<Draft | null>(null);
   const [typed] = useState(() => new Map<string, Record<string, unknown>>());
   const chat = useRef<((label: string, sending: Sending) => void) | null>(null);
+  const queued = useRef<{ label: string; sending: Sending } | null>(null);
 
   const reload = useCallback(() => setRefresh((count) => count + 1), []);
   const back = useCallback(() => {
@@ -99,9 +100,18 @@ export function AskProvider({ home: first, keepCopies, children }: { home: HomeV
 
   const connect = useCallback((to: (label: string, sending: Sending) => void) => {
     chat.current = to;
+    if (queued.current) {
+      const next = queued.current;
+      queued.current = null;
+      to(next.label, next.sending);
+    }
     return () => void (chat.current = null);
   }, []);
-  const send = useCallback((label: string, sending: Sending = {}) => chat.current?.(label, { text: label, ...sending }), []);
+  const send = useCallback((label: string, sending: Sending = {}) => {
+    const next = { text: label, ...sending };
+    if (chat.current) chat.current(label, next);
+    else queued.current = { label, sending: next };
+  }, []);
 
   const openAsk = useCallback(
     (opening: Opening = {}) => {

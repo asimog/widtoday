@@ -64,7 +64,7 @@ try {
   await stranger.getByRole("heading", { name: "This link doesn't work any more" }).waitFor();
   step("The owner link worked once, and not again");
 
-  await emma.getByRole("link", { name: "More" }).click();
+  await emma.getByRole("button", { name: "More" }).click();
   await emma.getByRole("link", { name: "People" }).click();
   const add = async (name: string, role: string) => {
     await emma.getByLabel("Name", { exact: true }).fill(name);
@@ -110,6 +110,7 @@ try {
   await aarav.goto(address);
   await ask(aarav, "Track the books I read");
   await aarav.getByText("needs to say yes first").waitFor({ timeout: 60_000 });
+  await aarav.goto(address);
   await aarav.getByText("Waiting for a yes").waitFor();
   await picture(aarav, "4-waiting");
   step("Aarav asked for a tracker, and was told it needs a yes");
@@ -129,13 +130,16 @@ try {
   await aarav.getByText("Tell me about your favourite").waitFor();
   await picture(aarav, "6-yes");
   await aarav.getByRole("button", { name: "Make it" }).first().click();
-  await aarav.getByRole("button", { name: "Add to my home" }).waitFor({ timeout: 60_000 });
-  assert.match(new URL(aarav.url()).pathname, /^\/open\//, "What was made should open by itself.");
-  const box = aarav.locator(".wt-panel input").first();
+  const box = aarav.locator(".wt-panel:not([data-writing] *) input").first();
+  await box.waitFor({ timeout: 90_000 });
+  assert.match(new URL(aarav.url()).pathname, /^\/chat\//, "What was made should open by itself.");
   await box.fill("Tintin in Tibet");
+  await aarav.getByRole("button", { name: "What you can do here" }).click();
   await aarav.getByRole("button", { name: "Add to my home" }).click();
+  await aarav.getByText("It's on your home now.").waitFor();
+  await aarav.getByRole("button", { name: "Home", exact: true }).click();
   await aarav.getByRole("heading", { name: "Aarav's home" }).waitFor();
-  assert.equal(await box.inputValue(), "Tintin in Tibet", "Typed words were lost when the screen moved to the home.");
+  assert.equal(await aarav.locator(".wt-panel input").first().inputValue(), "Tintin in Tibet", "Typed words were lost when the screen moved to the home.");
   await aarav.locator('.wt-panel .wt-button[data-style="main"]').first().click();
   await aarav.locator(".wt-panel").getByText("Tintin in Tibet").first().waitFor();
   await picture(aarav, "7-made");
@@ -180,7 +184,7 @@ try {
   assert.equal(await askBar(raj).count(), 0);
   step("With making modules turned off, the bar to ask for something is gone");
 
-  await emma.getByRole("navigation").getByRole("link", { name: "More" }).click();
+  await emma.getByRole("navigation").getByRole("button", { name: "More" }).click();
   await emma.getByRole("link", { name: "What has happened" }).click();
   await emma.getByRole("heading", { name: "What has happened" }).waitFor();
   const log = await emma.getByRole("main").innerText();

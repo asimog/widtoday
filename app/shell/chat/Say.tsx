@@ -36,19 +36,14 @@ export function Say({ onMore, changes }: { onMore?: () => void; changes?: boolea
   const always = !selected || thread?.always !== false;
   const card = draft?.how?.card ? cardOf(draft.how.card) : null;
 
-  // Something elsewhere asked for this: words to finish, or a request to send as it is.
+  // Something elsewhere asked for this: words to finish in the box. Auto-sent drafts run after the new chat starts.
   useEffect(() => {
-    if (!draft) return;
-    if (draft.send) {
-      setDraft(null);
-      send(draft.words, { how: draft.how, call: true });
-      return;
-    }
+    if (!draft || draft.send) return;
     // The words come from outside this box, so they are put in it once.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setWords(draft.words);
     box.current?.focus();
-  }, [draft, send, setDraft]);
+  }, [draft]);
 
   useEffect(() => {
     const it = box.current;

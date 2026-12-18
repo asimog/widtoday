@@ -202,7 +202,7 @@ const ALIKE: Record<string, string> = {
   sit: "crouch", sitting: "crouch", kneel: "crouch", run: "walk", running: "walk", point: "reach", hold: "reach", hug: "reach", jump: "cheer", dance: "cheer", celebrate: "cheer", look: "stand", sleep: "crouch",
   grandparent: "elder", old: "elder", baby: "child", kid: "child", teenager: "teen", noon: "day", afternoon: "day", midnight: "night", dusk: "evening", sunset: "evening", dawn: "morning", sunrise: "morning",
   house: "living room", home: "living room", attic: "bedroom", hallway: "living room", hall: "living room", bathroom: "bedroom", office: "library", school: "classroom", town: "street", city: "street", village: "street",
-  jungle: "forest", woods: "forest", meadow: "park", field: "farm", lake: "river", ocean: "sea", island: "beach", planet: "space", moon: "space", sky: "sky", shed: "farm", station: "train", tunnel: "cave", big: "large", tiny: "small", floor: "ground", steel: "metal", iron: "metal", hair: "wool", cloth: "wool", cotton: "wool", leather: "rubber", rock: "stone", concrete: "stone", cardboard: "paper", cork: "wood", cushion: "foam", hay: "grass", marble: "stone", gold: "metal", aluminum: "aluminium", steam: "water", milk: "water", blood: "water", tea: "water", lava: "stone", magma: "stone", fabric: "wool", curtain: "wool", center: "middle", centre: "middle",
+  jungle: "forest", woods: "forest", meadow: "park", field: "farm", lake: "river", ocean: "sea", island: "beach", planet: "space", moon: "space", sky: "sky", shed: "farm", station: "train", tunnel: "cave", big: "large", tiny: "small", floor: "ground", steel: "metal", iron: "metal", hair: "wool", cloth: "wool", cotton: "wool", leather: "rubber", rock: "stone", concrete: "stone", cardboard: "paper", cork: "wood", cushion: "foam", hay: "grass", plant: "grass", marble: "stone", gold: "metal", aluminum: "aluminium", steam: "water", milk: "water", blood: "water", tea: "water", lava: "stone", magma: "stone", fabric: "wool", curtain: "wool", center: "middle", centre: "middle",
 };
 const QUIET: Record<string, string> = { feeling: "calm", pose: "stand", faces: "us", size: "medium", where: "ground", time: "day", spot: "middle", arrives: "fade" };
 
@@ -356,7 +356,18 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
   if (!parsed.root && !parsed.rootExpression) language("no-root", "There is no root statement to show.");
   if (parsed.meta.incomplete) language("incomplete", "The program was cut off before it finished.");
   for (const error of parsed.meta.errors) language(error.code, error.message, error.statementId);
-  for (const name of parsed.meta.unresolved) language("unresolved", `"${name}" is used but never defined.`, name);
+  for (const name of parsed.meta.unresolved) {
+    if (name.startsWith("create_")) {
+      problems.push({
+        from: "ours",
+        code: "no-such-tool",
+        message: `"${name}" is an AI tool you must call before writing the program, never inside the program. Call ${name} first, then use the id it returns.`,
+        statement: name,
+      });
+    } else {
+      language("unresolved", `"${name}" is used but never defined.`, name);
+    }
+  }
   for (const name of parsed.meta.orphaned) language("orphaned", `"${name}" is defined but never shown.`, name);
   if (problems.length) return { program: null, problems };
 
@@ -381,7 +392,11 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
     const tool = typeof toolName === "string" ? toolByName.get(toolName) : undefined;
     if (!tool || tool.kind !== (saves ? "save" : "read")) {
       const usable = tools.filter((each) => each.kind === (saves ? "save" : "read")).map((each) => each.name);
-      ours("no-such-tool", `${node.name} can't use "${String(toolName)}". It can use: ${usable.join(", ")}.`, name);
+      const hint =
+        typeof toolName === "string" && toolName.startsWith("create_")
+          ? `"${toolName}" is an AI tool you must call before writing the program, never inside ${node.name}. Call ${toolName} first, then use the id it returns${usable.length ? ` with: ${usable.join(", ")}` : ""}.`
+          : `${node.name} can't use "${String(toolName)}". It can use: ${usable.join(", ")}.`;
+      ours("no-such-tool", hint, name);
       continue;
     }
     if (!saves && node.args[3]) ours("timed-query", "Query must not have a repeating time.", name);
@@ -389,6 +404,12 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
       ours("filled-start", "A Query's starting values must be empty, such as {rows: []}. Never write records there: a failed load would keep showing them.", name);
     }
 
+    const resolveRef = (node: ASTNode | undefined, seen = new Set<string>()): ASTNode | undefined =>
+      node?.k === "Ref" && !seen.has(node.n) ? resolveRef(byName.get(node.n), new Set(seen).add(node.n)) : node;
+    const expectsUuid = (schema: { safeParse: (value: unknown) => { success: boolean } }) =>
+      schema.safeParse("00000000-0000-4000-8000-000000000001").success &&
+      !schema.safeParse("not-a-uuid").success &&
+      !schema.safeParse(123).success;
     const given = node.args[1]?.k === "Obj" ? new Map(node.args[1].entries) : new Map<string, ASTNode>();
     const shape = tool.input.shape as Record<string, { safeParse: (value: unknown) => { success: boolean } }>;
     for (const key of given.keys()) {
@@ -396,11 +417,14 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
     }
     for (const [key, schema] of Object.entries(shape)) {
       const value = given.get(key);
-      const fixed = written(value);
+      const resolved = resolveRef(value);
+      const fixed = written(resolved);
       if (!value) {
         if (!schema.safeParse(undefined).success) ours("missing-input", `${tool.name} needs "${key}".`, name);
       } else if (fixed !== undefined && !schema.safeParse(fixed).success) {
         ours("wrong-input", `"${String(fixed)}" can't be used as ${tool.name}'s "${key}".`, name);
+      } else if (fixed === undefined && expectsUuid(schema) && resolved?.k !== "StateRef") {
+        ours("wrong-input", `${tool.name}'s "${key}" must be an id string from a create_ tool or a $variable.`, name);
       }
     }
 

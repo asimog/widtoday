@@ -26,21 +26,26 @@ Keep this short. Update it at the end of every working session, so the next agen
 - **Runtime**: `usePress` and interactive `Doing`/`Steps` controls refuse while a screen is arriving or changing. A "do" request answers with the app's own card (what each tool did, Open and Undo, also resolving container screens after row changes); a refusal shows the tool's reason. The AI can call `read_` copies via `runAIRead`, with document metadata and non-message family reads intersection-filtered in shared chats, scoped 1:1 `messages_with` allowed only in personal message requests (bounded and filtered for safety/hidden words), and `planning` always excluded. Renderer error codes are counted per saved screen in `screen_problems` (migration `0012_screen_problems`).
 - **Data and search**: tools have an MCP-shaped list and client (`agent/tools/mcp.ts`), served nowhere. Web search can come from a web-search MCP server (`SEARCH_WITH=mcp`, via `@ai-sdk/mcp`), keeping the child approved-sites rule. A screen-side `web_results` tool shows sources without addresses.
 - **Sample family kept apart**: the loader refuses a database with any household, never empties a folder it didn't make (mark beside it), and touches only its own sign-ins and household. `SAMPLE_FAMILY=on` is refused at start beside a real home (`instrumentation.ts`). A CI job runs the `mock/` boundary test first. Leaked sample-family names and examples were removed from tracked app, prompt, and script files, guarded by `tests/unit/prompt.test.ts` (including `planPrompt`) and `tests/unit/boundaries.test.ts`.
-- **Tests**: `npm test` passes all unit, server, prompt, registry, boundary, and DOM tests on the in-app database. `npm run check:saved` opened all 17 saved module versions in the rebuilt sample database.
-- **Real AI**, 18 December: see "Known problems". General requests: DeepSeek 4.1 Flash 27/28, gpt-oss-120b 11/28. Domain requests: DeepSeek 26/26, gpt-oss 20/26. Experiences with gpt-oss through the request loop (`test:ai:experiences`): all eight kinds were made and an 8-bit adventure was read to its end; a second picture book was sorted as a screen and failed, and the console adventure's plan was invalid twice. Testing spent about $3.26 of the $5 limit in all.
+- **Tests**: `npm test` passes 603 tests across 28 files (`vitest`, including `tests/unit/all-components.test.tsx` covering all 26 libraries). `npm run check:saved` opened all 17 saved module versions in the rebuilt sample database.
+- **Browser end-to-end (18 Dec, with `MODEL_REASONING=low` / `MODEL_QUICK_REASONING=low` on `gpt-oss-120b`)**:
+  - `npm run test:screens`: passed all 71 steps ($0 AI).
+  - `npm run test:browser` (`tests/browser/people.ts`): passed all 14 checks (owner link, hidden admin routes, `trackers = ask` approval flow, post-approval creation + entry, device sign-out, pause, disabling `making`, activity log).
+  - `tests/browser/ai-off.ts`: passed all 4 offline/refused-key checks on a temporary seeded database (deleted after run).
+  - `npm run test:chat`: 27 passed, 6 failed (`10-household-votes`, `18b-child-steers-it` missing `Motor`, `23-app-own-chat`, `24-something-else-in-an-app`, `27-adventure` / `28-adventure-choice` planner Zod errors on `needs`/`does`).
+  - `npm run test:new-home`: 6 passed (`owner-home`, `grandparent-home`, `child-home`, `history`, `treasure`, `week`); failed on `tree`, `memory`, `story-from-memory` (cascading to `print`, `change-told`, `told-to-choices`, `change-ahead`, `choices-to-told`, `shelf`), `two-people`, `reset`. Fixed `two-people` (`Who is here, and more`) and `reset` (`.wt-panel h2`) selectors in `tests/browser/new-home.ts`; targeted re-run hit `owner-home` onboarding parse failure under `gpt-oss-120b`. `tests/browser/cards.ts` (`test:ai:screens`) was not run due to `$5` test budget limit (~$4.4 spent).
 - **Looked at**: a temporary gallery at 390 px and 1280 px (deleted). Every screen fit both widths.
 - **Docs updated**: `COMPONENTS.md`, `OPENUI.md`, `BACKEND.md`, `CHAT.md`, `DESIGN.md`, `DEMO.md`, `EXPERIENCES.md`, `DECISIONS.md`.
 
 ## Left to do, in the owner's order
 
 1. The owner's answer in `DECISIONS.md` "Still open": the testing model (`read_` tools' reach is settled as option 2).
-2. Run the five updated browser scripts end to end (`test:browser`, `test:screens`, `test:new-home`, `test:ai:screens`, and `ai-off` with a proof folder). They now ask through the chat box and look at the one-box planner, but have not been run since.
+2. Re-run `test:chat`, `test:new-home`, and `test:ai:screens` (`tests/browser/cards.ts`) with DeepSeek 4.1 Flash (or expanded budget) to verify remaining AI-driven flows end to end.
 3. Remove `public/space` once the simulator's solar system is good enough.
 4. Then the real repair service, a real phone, deploy and the video.
 
 ## What exists
 
-- `npm test`: 593 tests across 27 files, server, shared, prompt, registry, boundary and DOM tests (`happy-dom`), on the in-app database.
+- `npm test`: 603 tests across 28 files, server, shared, prompt, registry, boundary and DOM tests (`happy-dom`), on the in-app database.
 - `npm run test:ai:wider` and `npm run test:ai:domains`: the real AI through the request loop, counting passes, first-time passes, repairs, second tries and problem codes. Answers are kept in `.data/ai-runs`.
 - `npm run check:saved -- <folder>`: opens every saved version in a copy of a database folder with today's components.
 - The app: five pages, chats with live screens, the sixteen family-life libraries, the catalogue, the simulator, stories, the maker, the family feed and the private planner.

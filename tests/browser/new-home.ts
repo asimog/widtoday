@@ -65,7 +65,7 @@ const ask = async (page: Page, words: string, to: RegExp) => {
   await page.locator(to.source.includes("story") ? "[data-story], .wt-book, .wt-panel" : ".wt-panel, .wt-discovery, canvas").last().waitFor({ timeout: 30_000 });
 };
 const more = async (page: Page, does: string) => {
-  await page.getByRole("button", { name: "More to do with this story" }).click();
+  await page.getByRole("button", { name: "What you can do here" }).click();
   await page.getByRole("button", { name: does }).click();
 };
 
@@ -121,7 +121,7 @@ try {
   await step(grandpa, "story-from-memory", async () => {
     await ask(grandpa, "Turn my memory of the red bicycle into a picture book", /\/story\//);
     told = grandpa.url();
-    await grandpa.getByRole("button", { name: "More to do with this story" }).click();
+    await grandpa.getByRole("button", { name: "What you can do here" }).click();
     await grandpa.getByText("Made from “The red bicycle”").waitFor();
     await grandpa.getByLabel("The recording of The red bicycle").waitFor();
     await grandpa.keyboard.press("Escape");
@@ -170,7 +170,7 @@ try {
   });
   await step(grandpa, "shelf", async () => {
     await grandpa.goto(told);
-    await grandpa.getByRole("button", { name: "More to do with this story" }).click();
+    await grandpa.getByRole("button", { name: "What you can do here" }).click();
     await grandpa.getByRole("button", { name: "Put it in the Family Storybook" }).click();
     await grandpa.getByText("It's in the Family Storybook now").waitFor();
     await emma.goto(`${address}/family/storybook`);
@@ -191,6 +191,7 @@ try {
   await step(emma, "two-people", async () => {
     await emma.goto(`${address}/family`);
     await emma.getByLabel("Who to talk to").getByRole("button", { name: "Grandpa" }).click();
+    await emma.getByRole("button", { name: "Who is here, and more" }).click();
     await emma.getByRole("link", { name: "Everything you and Grandpa share" }).click();
     await emma.getByRole("button", { name: "Change this page" }).click();
     await emma.getByRole("dialog").locator("textarea").fill("Put the stories we share first, right at the top");
@@ -200,7 +201,7 @@ try {
   });
   await step(emma, "reset", async () => {
     await emma.goto(address);
-    const first = await emma.locator("article .wt-panel > h2").first().innerText();
+    const first = await emma.locator("article .wt-panel h2").first().innerText();
     await emma.getByRole("button", { name: "Move things around" }).click();
     await emma.getByRole("button", { name: `Take ${first} off my home` }).click();
     await emma.getByRole("button", { name: "Keep this" }).click();

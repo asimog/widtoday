@@ -61,6 +61,10 @@ describe("checking a program", () => {
     ["only words", () => 'root = Panel("Hello", [t])\nt = Text("Here is your list")', "only-words"],
     ["a tracker field that isn't recorded", () =>
       recipes[2]!.program.replaceAll(EXAMPLE_TRACKER, tracker).replace("pages: $pages", "chapters: $pages"), "unknown-field"],
+    ["an AI setup tool written directly in the program", () =>
+      'root = Panel("Books", [box])\n$b = ""\nt = create_tracker("Books", [{key: "book", label: "Book", type: "text"}])\nitems = Query("tracker_entries", {tracker: t.id}, {rows: []})\nbox = TextBox("Book", $b)', "no-such-tool"],
+    ["an object property used where a record id is required", () =>
+      `${recipes[2]!.program.replaceAll(EXAMPLE_TRACKER, tracker).replaceAll(`"${tracker}"`, "fakeTracker.id")}\nfakeTracker = {name: "Reading"}`, "wrong-input"],
   ])("refuses %s", async (_, source, code) => {
     expect(await codes(source())).toContain(code);
   });

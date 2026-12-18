@@ -478,6 +478,7 @@ async function work(
       }
       return { result, answer, cutOff };
     });
+    if (askFirst) throw askFirst;
     trace.answer = answer;
     if (cutOff) note("The first answer was longer than allowed and was cut off.");
 
@@ -491,7 +492,15 @@ async function work(
     trace.firstProblems = first.problems;
     let checked = first;
 
-    if (!checked.program && checked.source && checked.problems.some((problem) => problem.from === "language")) {
+    const mayCallTools = !made.length;
+    const createToolIn = (problems: Problem[]) =>
+      mayCallTools
+        ? problems
+            .map((problem) => /^"(create_[a-z0-9_]+)" is an AI tool/.exec(problem.message)?.[1])
+            .find((name): name is string => Boolean(name && name in tools))
+        : undefined;
+
+    if (!checked.program && checked.source && !createToolIn(checked.problems) && checked.problems.some((problem) => problem.from === "language")) {
       send({ type: "state", state: "repairing" });
       try {
         const fixed = await repairProgram(spec, checked.source, signal);
@@ -512,23 +521,37 @@ async function work(
       trace.secondTry = true;
       send({ type: "state", state: "retrying" });
       note(`The first try didn't pass the checks: ${reasons(checked.problems)}`);
+      const retryCreate = createToolIn(checked.problems);
       const messages: ModelMessage[] = [
         { role: "user", content: prompt },
         ...(await result.responseMessages),
         {
           role: "user",
-          content: `That can't be used, for these reasons:\n${reasons(checked.problems, "\n")}${signaturesFor(checked.problems, spec)}\n\nWrite it again with only these things put right, as ${
-            before ? "only the statements that change or are new" : "the whole program"
-          }, in one \`\`\`openui-lang block.`,
+          content: retryCreate
+            ? `That can't be used, for these reasons:\n${reasons(checked.problems, "\n")}${signaturesFor(checked.problems, spec)}\n\nFirst call the "${retryCreate}" tool (do not write an openui-lang block yet). Then, once ${retryCreate} returns its id, write the corrected ${
+                before ? "statements that change or are new" : "program"
+              } in one \`\`\`openui-lang block.`
+            : `That can't be used, for these reasons:\n${reasons(checked.problems, "\n")}${signaturesFor(checked.problems, spec)}\n\nWrite it again with only these things put right, as ${
+                before ? "only the statements that change or are new" : "the whole program"
+              }, in one \`\`\`openui-lang block.`,
         },
       ];
+      const madeBefore = made.length;
       const again = await generateText({
         model: chosen.model,
         instructions: system,
         messages,
-        // Kept so the earlier calls still make sense to the model, but nothing more may be made.
+        // Kept so earlier calls still make sense; setup tools are allowed only when try 1 made nothing yet.
         tools,
-        toolChoice: "none",
+        ...(retryCreate
+          ? {
+              stopWhen: [isStepCount(aiToolSteps), () => Boolean(askFirst)],
+              prepareStep: ({ stepNumber }) =>
+                stepNumber === 0 ? { toolChoice: { type: "tool", toolName: retryCreate } } : { toolChoice: "auto" },
+            }
+          : mayCallTools
+            ? { toolChoice: "auto" as const, stopWhen: [isStepCount(aiToolSteps), () => Boolean(askFirst)] }
+            : { toolChoice: "none" as const }),
         maxOutputTokens: aiAnswerTokens,
         reasoning: chosen.reasoning,
         temperature: 0.2,
@@ -536,8 +559,13 @@ async function work(
         abortSignal: signal,
       });
       spend(chosen, again.usage);
+      if (askFirst) throw askFirst;
       trace.answer = again.text;
-      checked = await judge(again.text, before, checks, library);
+      const freshChecks =
+        !madeBefore && made.length
+          ? { ...(await checksFor(session, screenTools)), allowed: checks.allowed, kept: checks.kept, blocked: checks.blocked }
+          : checks;
+      checked = await judge(again.text, before, freshChecks, library);
     }
 
     trace.finalProblems = checked.problems;

@@ -39,8 +39,9 @@ function timeNow(time: string): Time {
 
 export function Home({ home, due }: { home: HomeView; due: { now: { time: string }; missed: DueItem[]; coming: DueItem[] } }) {
   const router = useRouter();
-  const { tools, refresh, reload, ask, openAsk, typed } = useAsk();
-  const [moving, setMoving] = useState(false);
+  const { tools, refresh, reload, ask, openAsk, reached, typed } = useAsk();
+  const [movingVersion, setMovingVersion] = useState<number | null>(null);
+  const moving = movingVersion === home.version;
   // Stays until everyone has been added, so nobody's home is built around half a family.
   const [describing, setDescribing] = useState(home.alone && !home.started);
   const used = useRef(new Set<string>());
@@ -113,8 +114,8 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
 
       {home.mayMake && home.started && (
         <div className={styles.ask_bar}>
-          <button type="button" onClick={() => openAsk()}>Ask for anything<i aria-hidden><ArrowUp /></i></button>
-          {home.tryAsking && <button type="button" className={styles.try} onClick={() => openAsk({ words: home.tryAsking! })}><Sparkles aria-hidden /><span><small>Try asking</small>{home.tryAsking}</span></button>}
+          <button type="button" disabled={!reached} onClick={() => openAsk()}>Ask for anything<i aria-hidden><ArrowUp /></i></button>
+          {home.tryAsking && <button type="button" className={styles.try} disabled={!reached} onClick={() => openAsk({ words: home.tryAsking! })}><Sparkles aria-hidden /><span><small>Try asking</small>{home.tryAsking}</span></button>}
         </div>
       )}
 
@@ -130,7 +131,7 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
       )}
 
       {moving && home.id ? (
-        <Arrange home={home} onDone={() => (setMoving(false), router.refresh())} />
+        <Arrange home={home} onSaved={() => router.refresh()} onCancel={() => setMovingVersion(null)} />
       ) : (
         <>
           <ShowModule value={showModule}>
@@ -140,7 +141,7 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
           </ShowModule>
           {home.unused && <Unused unused={home.unused} />}
           {home.modules.length > 1 && (
-            <button type="button" className="wt-button" data-style="quiet" onClick={() => setMoving(true)}>
+            <button type="button" className="wt-button" data-style="quiet" onClick={() => setMovingVersion(home.version)}>
               Move things around
             </button>
           )}
@@ -163,7 +164,7 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
 }
 
 /** Moving modules by hand. Each is shown by its name only, so dragging is easy and nothing is pressed by mistake. */
-function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
+function Arrange({ home, onSaved, onCancel }: { home: HomeView; onSaved: () => void; onCancel: () => void }) {
   const { say } = useAsk();
   const { width, containerRef, mounted } = useContainerWidth();
   const small = new Set([...home.page.matchAll(/Module\("([^"]+)", "small"\)/g)].map((found) => found[1]!));
@@ -179,6 +180,7 @@ function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
     });
   });
   const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const putBack = async (before: { module: string; size: string }[]) => {
     const now = await appAction<{ version: number }>("home_version", {});
@@ -187,16 +189,24 @@ function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
     else say(undone.message);
   };
   const reset = async () => {
+    setBusy(true);
     const done = await appAction<{ before: { module: string; size: string }[] }>("reset_home", {});
-    if (!done.ok) return say(done.message);
-    onDone();
+    if (!done.ok) {
+      setBusy(false);
+      return say(done.message);
+    }
+    onSaved();
     say("Your page is back to how it began. Nothing was deleted.", { label: "Undo", do: () => void putBack(done.result.before) });
   };
   const save = async () => {
+    setBusy(true);
     const modules = [...layout].sort((a, b) => a.y - b.y || a.x - b.x).map(({ i, w }) => ({ module: i, size: w === 1 ? "small" : "wide" }));
     const done = await appAction("arrange", { id: home.id, modules }, { [home.id!]: home.version });
-    if (done.ok) onDone();
-    else say(done.message);
+    if (done.ok) onSaved();
+    else {
+      setBusy(false);
+      say(done.message);
+    }
   };
   return (
     <section className={styles.arrange} aria-label="Move things around">
@@ -219,10 +229,10 @@ function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
         )}
       </div>
       <div className={styles.buttons}>
-        <button type="button" className="wt-button" data-style="quiet" onClick={onDone}>
+        <button type="button" className="wt-button" data-style="quiet" disabled={busy} onClick={onCancel}>
           Leave it as it was
         </button>
-        <button type="button" className="wt-button" onClick={() => void save()}>
+        <button type="button" className="wt-button" disabled={busy} onClick={() => void save()}>
           Keep this
         </button>
       </div>
@@ -230,12 +240,12 @@ function Arrange({ home, onDone }: { home: HomeView; onDone: () => void }) {
         <div className={styles.ask_card}>
           <p>This puts back what your page began with. What you added since comes off the page, and stays yours to open and add again.</p>
           <div className={styles.buttons}>
-            <button type="button" className="wt-button" onClick={() => void reset()}>Yes, reset my page</button>
-            <button type="button" className="wt-button" data-style="quiet" onClick={() => setAsking(false)}>Not now</button>
+            <button type="button" className="wt-button" disabled={busy} onClick={() => void reset()}>Yes, reset my page</button>
+            <button type="button" className="wt-button" data-style="quiet" disabled={busy} onClick={() => setAsking(false)}>Not now</button>
           </div>
         </div>
       ) : (
-        <button type="button" className={styles.wrong} onClick={() => setAsking(true)}>Reset my page</button>
+        <button type="button" className={styles.wrong} disabled={busy} onClick={() => setAsking(true)}>Reset my page</button>
       )}
     </section>
   );

@@ -36,6 +36,6 @@ export function DrawnPicture({ picture, width = 900, label, className }: { pictu
     });
     return () => cancelAnimationFrame(frame);
   }, [key]);
-  if (failed) return <div className={className} role="img" aria-label={label} data-empty />;
+  if (failed) return <span className={className} role="img" aria-label={label} data-empty />;
   return <canvas ref={ref} className={className} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} />;
 }

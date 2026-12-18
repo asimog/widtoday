@@ -36,17 +36,37 @@ type Step = { text: string } | { tool: string; input: (prompt: string) => object
 type Meaning = Partial<{ kind: string; modules: string[]; sure: boolean; features: string[]; people: object[] }>;
 
 /** A model that says these things, one for each step. `{{id}}` becomes the id the last tool returned. */
-function scripted(steps: Step[], price = { input: 1, cached: 1, output: 1 }, meaning: Meaning = {}, again = "Sorry."): ChosenModel {
+function scripted(
+  steps: Step[],
+  price = { input: 1, cached: 1, output: 1 },
+  meaning: Meaning = {},
+  again: string | Step[] = "Sorry.",
+): ChosenModel {
   let at = 0;
+  let retryAt = 0;
+  const pickId = (seen: string) =>
+    /\\?"id\\?":\\?"([0-9a-f-]{36})\\?"(?!.*tool-result)/.exec(seen.slice(seen.lastIndexOf("tool-result")))?.[1] ?? "";
   const model = new MockLanguageModelV4({
-    doGenerate: async ({ tools }) => {
+    doGenerate: async ({ tools, prompt }) => {
       const deciding = tools?.some((tool) => tool.name === "decide");
       const decided = { kind: "make", modules: [], sure: true, features: [], people: [], ...meaning };
+      if (deciding) {
+        return {
+          content: [{ type: "tool-call" as const, toolCallId: "decide", toolName: "decide", input: JSON.stringify(decided) }],
+          finishReason: { unified: "tool-calls" as const, raw: undefined },
+          usage,
+          warnings: [],
+        };
+      }
+      const next = Array.isArray(again) ? (again[retryAt++] ?? { text: "Sorry." }) : { text: again };
+      const seen = JSON.stringify(prompt);
+      const id = pickId(seen);
       return {
-        content: deciding
-          ? [{ type: "tool-call" as const, toolCallId: "decide", toolName: "decide", input: JSON.stringify(decided) }]
-          : [{ type: "text" as const, text: again }],
-        finishReason: { unified: deciding ? ("tool-calls" as const) : ("stop" as const), raw: undefined },
+        content:
+          "text" in next
+            ? [{ type: "text" as const, text: next.text.replaceAll("{{id}}", id) }]
+            : [{ type: "tool-call" as const, toolCallId: `retry-${retryAt}`, toolName: next.tool, input: JSON.stringify(next.input(seen)) }],
+        finishReason: { unified: "text" in next ? ("stop" as const) : ("tool-calls" as const), raw: undefined },
         usage,
         warnings: [],
       };
@@ -54,7 +74,7 @@ function scripted(steps: Step[], price = { input: 1, cached: 1, output: 1 }, mea
     doStream: async ({ prompt }) => {
       const step = steps[at++]!;
       const seen = JSON.stringify(prompt);
-      const id = /\\?"id\\?":\\?"([0-9a-f-]{36})\\?"(?!.*tool-result)/.exec(seen.slice(seen.lastIndexOf("tool-result")))?.[1] ?? "";
+      const id = pickId(seen);
       const body =
         "text" in step
           ? [
@@ -257,6 +277,47 @@ describe("a request", () => {
     const change = scripted([{ text: block('slider = Slider("Coins", $a, 0, 20)') }]);
     expect(await ask(home.son, { request: "Go up to 20", moduleId: saved!.id }, { model: change })).toMatchObject({ version: 2 });
     await setFeature(home.mother, { ...son, answer: null });
+  });
+
+  it("allows setup tools on retry when try 1 called none, still enforces AskFirst, and checks new tracker fields", async () => {
+    const trackerPerm = { person: home.id("Son"), feature: "trackers" };
+    await setFeature(home.mother, { ...trackerPerm, answer: "ask" });
+    const badProgram = block(
+      'root = Panel("Books", [box, add])\n$b = ""\nsave = Mutation("create_tracker", {book: $b})\nbox = TextBox("Book", $b)\nadd = Button("Add", Action([@Run(save)]))',
+    );
+    const createStep: Step = {
+      tool: "create_tracker",
+      input: () => ({ name: "Reading log", fields: [{ key: "book", label: "Book", type: "text" }] }),
+    };
+    const goodProgram = block(
+      'root = Panel("Reading", [rows, box, add])\n$b = ""\nentries = Query("tracker_entries", {tracker: "{{id}}"}, {rows: []})\nsave = Mutation("add_tracker_entry", {tracker: "{{id}}", values: {book: $b}})\nrows = @Each(entries.rows, "e", Text(e.book))\nbox = TextBox("Book", $b)\nadd = Button("Add", Action([@Run(save), @Run(entries), @Reset($b)]))',
+    );
+
+    // Try 1 writes Mutation("create_tracker") instead of calling the tool; retry must allow create_tracker and trigger AskFirst.
+    const events: AskEvent[] = [];
+    const firstModel = scripted([{ text: badProgram }], undefined, { features: ["trackers"] }, [createStep, { text: goodProgram }]);
+    let firstTrace: Trace | undefined;
+    const refused = await ask(
+      home.son,
+      { request: "Track books I read" },
+      { model: firstModel, send: (event) => events.push(event), onTrace: (trace) => (firstTrace = trace) },
+    );
+    expect(refused).toBeNull();
+    expect(events.at(-1)?.type).toBe("asked");
+    expect(firstTrace?.firstProblems[0]).toMatchObject({ code: "no-such-tool", message: expect.stringContaining("AI tool you must call before writing the program") });
+    expect((firstModel.model as MockLanguageModelV4).doGenerateCalls[1]?.toolChoice).toEqual({
+      type: "tool",
+      toolName: "create_tracker",
+    });
+
+    // Once approved, retry can call create_tracker and save the screen with fresh trackerFields validation.
+    const waiting = (await waitingForYes(home.mother, {})).find((each) => each.request === "Track books I read");
+    expect(waiting).toMatchObject({ who: "Son", what: expect.stringContaining("Reading log"), request: "Track books I read" });
+    await decide(home.mother, { id: waiting!.id, decision: "once" });
+    const approvedModel = scripted([{ text: badProgram }], undefined, { features: ["trackers"] }, [createStep, { text: goodProgram }]);
+    const saved = await ask(home.son, { request: "Track books I read" }, { model: approvedModel });
+    expect(saved).toMatchObject({ title: "Reading" });
+    await setFeature(home.mother, { ...trackerPerm, answer: null });
   });
 
   it("is refused before the AI is called when it could pass the spending limit", async () => {

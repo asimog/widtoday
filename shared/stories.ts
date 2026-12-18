@@ -8,24 +8,24 @@ const key = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 
 /** What a choice needs before it can be taken. */
 export const need = z.union([
-  z.object({ has: key.describe("an item") }),
-  z.object({ lacks: key.describe("an item they must not have") }),
-  z.object({ feeling: key.describe("a character"), least: z.number().int().min(-3).max(3) }),
+  z.object({ has: key.describe("an item key from items") }),
+  z.object({ lacks: key.describe("an item key they must not have") }),
+  z.object({ feeling: key.describe("a character key"), least: z.number().int().min(-3).max(3) }),
 ]);
 
 /** What taking a choice does. */
 export const effect = z.union([
-  z.object({ gets: key }),
-  z.object({ loses: key }),
-  z.object({ feeling: key, by: z.number().int().min(-3).max(3) }),
+  z.object({ gets: key.describe("an item key from items") }),
+  z.object({ loses: key.describe("an item key from items") }),
+  z.object({ feeling: key.describe("a character key"), by: z.number().int().min(-3).max(3) }),
 ]);
 
 export const storyChoice = z.object({
   id: key,
   label: z.string().min(1).max(120),
   to: key.describe("the part it leads to"),
-  needs: z.array(need).max(4).optional(),
-  does: z.array(effect).max(4).optional(),
+  needs: z.array(need).max(4).optional().describe("objects like {has: key}, {lacks: key}, or {feeling: key, least: n}, never strings"),
+  does: z.array(effect).max(4).optional().describe("objects like {gets: key}, {loses: key}, or {feeling: key, by: n}, never strings"),
   why_not: z.string().max(160).optional().describe("what the reader is told while they can't take it"),
 });
 
