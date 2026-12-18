@@ -40,7 +40,7 @@ export const domains: Record<string, Domain> = {
     pieces: ["Chore"],
     notes: ["Each job is a Chore, one for each row with @Each, ticked with a Mutation.", "A duty shows who does it and who could step in with Cover."],
   },
-  events: { about: "events, birthdays and dates", capabilities: ["time", "people", "records"], pieces: ["DateTile"], notes: ["Each day is a DateTile from the row's date, soonest first."] },
+  events: { about: "events, birthdays and dates", capabilities: ["time", "people", "records"], pieces: ["DateTile"], notes: ["Each day is a DateTile from the row's date, soonest first.", "Dates a request names are saved with the tool that makes events, and the screen loads them with list_events. Give a TextBox for the name, a DatePicker and a Button to add another."] },
   expenses: {
     about: "income, bills, spending, savings and who owes whom",
     capabilities: ["records", "charts"],

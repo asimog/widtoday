@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { Sketchbook, type SketchbookHandle, type SketchbookState } from "@lassfar/sketchbook/react";
 import "@lassfar/sketchbook/style.css";
@@ -56,6 +56,18 @@ export const SketchbookStory = defineComponent({
     const [state, setState] = useState<SketchbookState | null>(null);
     const printing = useContext(Printing);
     const voice = useReadAloud();
+    const count = listOf(props.pages as unknown[]).length;
+    // A book that opens again, such as when its next pages arrive, goes back to where the reader was.
+    const back = useRef(start);
+    // Until it has gone back there, the closed cover it opens on isn't where the reader is.
+    const settled = useRef(start <= 0);
+    useEffect(() => {
+      const at = back.current;
+      if (at <= 0 || !count) return;
+      back.current = 0;
+      const timer = setTimeout(() => void book.current?.goToPage(Math.min(at - 1, count - 1)).catch(() => {}), 60);
+      return () => clearTimeout(timer);
+    }, [count]);
     const wordsOf = (at: number) => shown(piecesOf(props.pages)[at]?.props.words);
     if (printing) return <SceneStyle value="storybook"><Sheets title={shown(props.title)} pages={piecesOf(props.pages).map((page) => ({ words: shown(page.props.words), picture: page.typeName === "PhotoPage" ? <PrintedPhoto file={shown(page.props.photo)} /> : renderNode(page.props.scene) }))} /></SceneStyle>;
     const pages = keyed(listOf(props.pages as unknown[]), renderNode);
@@ -83,6 +95,10 @@ export const SketchbookStory = defineComponent({
               onChange={(next) => {
                 setState(next);
                 const at = next.pages.at(-1);
+                if (!settled.current) {
+                  if (at === undefined) return;
+                  settled.current = true;
+                }
                 if (voice.on && at !== undefined) void voice.read(at + 1, wordsOf(at));
                 onPage(next.closed === "back" ? pages.length : at === undefined ? 0 : at + 1, pages.length);
               }}

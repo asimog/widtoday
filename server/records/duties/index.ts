@@ -2,6 +2,7 @@ import { householdPeople } from "@/server/people";
 import { featuresFor, guarded, type Context } from "@/server/permissions/guard";
 import { keptOf } from "@/server/records/creations";
 import { monthlyMoney } from "@/server/records/expenses";
+import { medicineTimes } from "@/server/records/medicines";
 import { repeatingTasks } from "@/server/records/tasks";
 import { dayInWords, nowIn } from "@/shared/days";
 import type { CreationKind } from "@/shared/creations";
@@ -25,11 +26,15 @@ export async function dutiesOf(context: Context): Promise<Duty[]> {
   const { db, person } = context;
   const today = nowIn(person.household.timeZone).date;
   const on = new Set((await featuresFor(db, person)).filter((each) => each.answer !== "off").map((each) => each.id));
-  const names = new Map((await householdPeople(db, person.household.id)).map((each) => [each.id, each.name]));
+  const here = await householdPeople(db, person.household.id);
+  const names = new Map(here.map((each) => [each.id, each.name]));
+  // A child's or a grandparent's medicines are given by someone else, so they are a duty too.
+  const cared = new Set(here.filter((each) => each.role === "child" || each.role === "grandparent").map((each) => each.id));
   const kept = async (kind: CreationKind, feature: string) => (on.has(feature) ? ((await keptOf(context, kind)) as unknown as Row[]) : []);
-  const [dependents, jobs, pets, tasks, money] = await Promise.all([
+  const [dependents, jobs, pets, tasks, money, medicines] = await Promise.all([
     kept("dependent", "dependents"), kept("responsibility", "information"), kept("pet", "dependents"),
     on.has("tasks") ? repeatingTasks(context, today) : [], on.has("expenses") ? monthlyMoney(context) : null,
+    on.has("medicines") ? medicineTimes(context) : [],
   ]);
   const known = (id: unknown) => (names.has(String(id)) ? String(id) : null);
   const duty = (given: Pick<Duty, "id" | "kind" | "what"> & Partial<Duty>): Duty => {
@@ -46,6 +51,8 @@ export async function dutiesOf(context: Context): Promise<Duty[]> {
     ...pets.filter((each) => each.done_by || each.stand_in).map((each) => duty({ id: each.id, kind: "pet", what: `Looking after ${each.name}`, for_whom: each.name, doneId: known(each.done_by), standId: known(each.stand_in) })),
     ...jobs.map((each) => duty({ id: each.id, kind: "home", what: each.name, doneId: known(each.done_by), standId: known(each.stand_in), how_often: String(each.how_often ?? "") })),
     ...tasks.map((each) => duty({ id: each.id, kind: "job", what: each.name, doneId: known(each.person), standId: known(each.others[0]), next_date: each.next })),
+    // Only the medicine's name: a dose is never written anywhere but its own record.
+    ...medicines.filter((each) => cared.has(each.forPerson)).map((each) => duty({ id: each.id, kind: "care", what: `Giving ${each.name}`, forId: each.forPerson, how_often: each.times.length ? `at ${each.times.join(", ")}` : "", source: "inferred" })),
     // Whoever has been paying a bill is taken to be the one who pays it. They can put that right.
     ...(money?.bills ?? []).map((each) => duty({ id: each.id, kind: "bill", what: each.name, doneId: known(each.paidBy), next_date: each.next, source: "inferred", amount: each.amount })),
   ];

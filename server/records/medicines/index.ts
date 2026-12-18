@@ -80,6 +80,12 @@ export const addMedicine = guarded(
 const shownTo = ({ db, mayUse }: Context) =>
   db.select().from(medicines).where(mayUse(medicines.id, "see")).limit(limits().rowsPerQuery);
 
+/** Who takes which medicine, and when, for working out who gives it. Never the dose. */
+export async function medicineTimes(context: Context) {
+  const found = await shownTo(context);
+  return found.filter((each) => !each.stopped).map((each) => ({ id: each.id, name: read(each).name, forPerson: each.forPerson, times: each.times }));
+}
+
 export const listMedicines = guarded({ name: "see_medicines", feature, kind: "read" }, async (context) => {
   const found = await shownTo(context);
   const today = nowIn(context.person.household.timeZone).date;

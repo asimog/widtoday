@@ -36,6 +36,7 @@ const RULES = [
   "Make the smallest module that does what was asked. No counts, totals, charts, notes, extra buttons or extra sections unless the request asks for them: people add those later by asking. For a tracker, record the two or three things people would want to know later, such as what and how much.",
   "When changing a module, add or change only what was asked. Leave wording, order and everything else alone.",
   "Say what belongs there when a list is empty, with Empty.",
+  "Every screen lets the person do something. A screen that shows records also has a small way to add one: TextBox or DatePicker bound to $variables, and a Button that saves with a Mutation.",
   "When there are two to four Stats, put them in one Row.",
   "Show people a row's `day`, or how soon its `date` is with Soon, never the raw `date`.",
   "The module is kept and opened again later, so never write today's date, this month or this year into it. For those, use a tool's `period`.",

@@ -96,3 +96,15 @@ describe("logs", () => {
     await expect(safely("Saving", async () => Promise.reject(error))).rejects.toThrow(/^Saving failed: Error 22P02$/);
   });
 });
+
+describe("what a request means", () => {
+  it("puts plain additions into records someone has, and still makes what they ask to see", async () => {
+    const { meantToDo } = await import("@/agent/understand");
+    const kept = new Set(["lists", "expenses"]);
+    expect(meantToDo("Add bread to the shopping list", "make", ["lists"], kept)).toBe(true);
+    expect(meantToDo("spent 450 on vegetables today", "make", ["expenses"], kept)).toBe(true);
+    expect(meantToDo("Add a chart of our spending", "make", ["expenses"], kept)).toBe(false);
+    expect(meantToDo("Add bread to the shopping list", "make", ["lists"], new Set())).toBe(false);
+    expect(meantToDo("Add bread", "change", ["lists"], kept)).toBe(false);
+  });
+});
