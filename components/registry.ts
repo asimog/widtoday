@@ -6,11 +6,12 @@
  * Tiers:
  * - core: layout, words and values, presses and inputs. Every screen is offered them.
  * - capability: a general behaviour with its own state, media or flow. Offered when a chosen domain needs it.
+ * - domain: made for one side of running a home, such as a Chore or a Bill. Offered only when a request is about that subject (shared/domains.ts).
  * - surface: the vocabulary of one kind of experience, offered only there.
  * - root: the one component everything on a surface stands in.
  */
 
-export type Tier = "core" | "capability" | "surface" | "root";
+export type Tier = "core" | "capability" | "domain" | "surface" | "root";
 
 /** General behaviours that any domain can ask for. */
 export const CAPABILITIES = ["records", "charts", "people", "time", "media", "deciding", "simple", "starting", "history", "checkins", "sharing"] as const;
@@ -54,6 +55,7 @@ export const SAFETY = {
 export const REGISTRY: Record<string, Entry> = {
   // Core: arranging
   Section: core("holder"),
+  Tiles: core("holder"),
   Row: core("holder"),
   Stack: core("holder"),
   Tabs: core("holder"),
@@ -123,6 +125,16 @@ export const REGISTRY: Record<string, Entry> = {
   CheckInCard: can("checkins", "card"),
   AudienceBadge: can("sharing"),
   NewFrom: can("sharing"),
+
+  // Made for one subject each. Which subject offers which is in config/domains.ts.
+  Chore: { tier: "domain", holds: "piece", presses: true },
+  Bill: { tier: "domain", holds: "piece" },
+  Dose: { tier: "domain", holds: "piece", safety: [SAFETY.dose] },
+  DateTile: { tier: "domain", holds: "piece" },
+  Goal: { tier: "domain", holds: "piece" },
+  Contact: { tier: "domain", holds: "piece", presses: true, safety: [SAFETY.secret] },
+  Paper: { tier: "domain", holds: "piece", safety: [SAFETY.secret] },
+  Recipe: { tier: "domain", holds: "piece" },
 
   // Roots
   Panel: { tier: "root", holds: "root" },

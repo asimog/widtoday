@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { generateSystemPrompt, type ToolSpec } from "@openuidev/lang-core";
+import { rulesOf } from "@/shared/domains";
 import { z } from "zod/v4";
 import { examplesFor } from "@/agent/recipes";
 import { cleanPrompt } from "@/agent/prompt/clean";
@@ -73,7 +74,8 @@ export function systemPrompt(tools: Tool[], features: ReadonlySet<string> = new 
         preamble: PREAMBLE,
         tools: specs,
         toolExamples: examples,
-        additionalRules: RULES,
+        // Each subject's own notes and safety rules come last, so the rest of the prompt stays the same.
+        additionalRules: [...RULES, ...rulesOf(features)],
         toolCalls: true,
         bindings: true,
         editMode: true,

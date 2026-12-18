@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import { ThemeModeProvider } from "@/app/shell/ThemeMode";
+import { BAR_COLOUR, THEME_COOKIE, themeFrom } from "@/shared/theme";
 import { Plus_Jakarta_Sans, Press_Start_2P } from "next/font/google";
 import "./globals.css";
 import "@/components/components.css";
@@ -14,12 +17,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#faf7f2" };
+export async function generateViewport(): Promise<Viewport> {
+  return { themeColor: BAR_COLOUR[themeFrom((await cookies()).get(THEME_COOKIE)?.value)] };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const mode = themeFrom((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en">
-      <body className={`${font.className} ${font.variable} ${pixels.variable}`}>{children}</body>
+    <html lang="en" data-theme={mode} className={mode === "dark" ? "dark" : undefined}>
+      <body className={`${font.className} ${font.variable} ${pixels.variable}`}>
+        <ThemeModeProvider initial={mode}>{children}</ThemeModeProvider>
+      </body>
     </html>
   );
 }

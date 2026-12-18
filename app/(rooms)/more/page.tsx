@@ -4,6 +4,7 @@ import { signedInPerson } from "@/app/session";
 import { database } from "@/server/platform/database";
 import { featuresFor } from "@/server/permissions/guard";
 import { anythingToKnow } from "./emergency/important";
+import { ThemeToggle } from "@/app/shell/ThemeMode";
 import styles from "./more.module.css";
 
 export default async function MorePage() {
@@ -42,6 +43,7 @@ export default async function MorePage() {
   return (
     <main className={styles.screen}>
       <h1>More</h1>
+      <ThemeToggle className={styles.look} />
       {groups.map((group) => (
         <section key={group.name} aria-label={group.name} className={styles.group}>
           <h2>{group.name}</h2>

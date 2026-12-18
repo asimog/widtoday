@@ -16,6 +16,7 @@ describe("settings", () => {
       pictures: null,
       narration: null,
       liveUpdates: "chats",
+      openuiDebugger: true,
       aiRunsFolder: null,
       models: null,
       repair: null,

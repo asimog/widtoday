@@ -158,13 +158,14 @@ dp = DatePicker("Pick date", $when)
 chk = CheckItem("Milk", false, @ToAssistant("tick_milk"))
 rat = Rating("How was it?", $stars)`;
 
-const moduleCapabilitiesProgram = `root = Panel("All capability components", [it, stp, tbl, mny, bar, line, parts, partsNamed, spark, prog, ppl, faces, cov, stand, rel, wk, cd, ph, phCard, alb, addPh, recV, rec, vn, ps, tl, vRow, vCard, appCard, pend, bigT, bigC, oneT, fRow, sCard, shf, fTree, fSto, chkCard, aud, nf])
+const moduleCapabilitiesProgram = `root = Panel("All capability components", [hh, it, stp, tbl, mny, bar, line, parts, partsNamed, spark, prog, ppl, faces, cov, stand, rel, wk, cd, ph, phCard, alb, addPh, recV, rec, vn, ps, tl, vRow, vCard, appCard, pend, bigT, bigC, oneT, fRow, sCard, shf, fTree, fSto, chkCard, aud, nf])
 $st = 0
 $chosen = "Sam"
 $day = "Mon"
 $ph = "${UUID_1}"
 $rec = "${UUID_2}"
 $vpick = "Pizza"
+hh = Tiles([Card([Heading("Home today"), Chore("Feed the cat", "Sam", "Today", false, @ToAssistant("done"), "Every day", true)]), Card([Bill("Rent", "₹22,000", "${TODAY}", "expense", "Sam", "Home"), Bill("Salary", "₹95,000", null, "income")]), Card([Dose("08:00", "Vitamin C", "1 tablet", "due", @ToAssistant("taken"), "Maya")]), Card([DateTile("Maya's birthday", "${TODAY}", "18:00", "Home", ["Maya", "Sam"]), Goal("Holiday", 600, 1000, "600 of 1,000", "by June"), Contact("Dr Rao", "Family doctor", "+91 98 7654 3210"), Paper("House deed", "Blue folder, top drawer", ["Sam", "Maya"]), Recipe("Dal", "Nani", 30, 4, ["Lentils", "Turmeric"], ["Wash the lentils", "Boil until soft"])])])
 $cin = ""
 $twho = "${UUID_1}"
 it = Item("Vitamin D", "Morning after breakfast", [Button("Taken", @ToAssistant("taken"), "quiet")], "good", "Sam")
@@ -451,6 +452,7 @@ describe("SSR and live DOM rendering across all component libraries", () => {
       </Doing>,
     );
     expect(htmlCap).toContain("All capability components");
+    for (const words of ["Feed the cat", "Every day", "₹22,000", "Vitamin C", "1 tablet", "Maya&#x27;s birthday", "Holiday", "60%", "Dr Rao", "tel:+919876543210", "Blue folder, top drawer", "Wash the lentils"]) expect(htmlCap.replaceAll("<!-- -->", "")).toContain(words);
     expect(htmlCap).toContain("Vitamin D");
     expect(htmlCap).toContain("Where money goes");
     expect(htmlCap).toContain("The rest");

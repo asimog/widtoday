@@ -20,7 +20,39 @@
 }
 
 :root {
-  --background: #faf7f2;
+  /* Dark is the default. The light set below is chosen in Profile, or More. */
+  color-scheme: dark;
+  --background: #0e0f1a;
+  --text: #ecebfa;
+  --quiet: #a4a3c3;
+  --action: #7d86ff;
+  --private: #a68bff;
+  --done: #4ccb7a;
+  --problem: #ff7a6e;
+  --soft: #1d1e33;
+  --card: #171828;
+  --field: #20223a;
+  --line: #2b2d48;
+  --edge: #5d5f86;
+  --warm: #f2a35b;
+  --shade: 0 0 0;
+  --on-action: #0b0c1a;
+  --note-bg: #3a2f14; --note-text: #ffe2a8;
+  --good-bg: #14321f; --good-text: #9ff0bc;
+  --bad-bg: #3d1916; --bad-text: #ffc2bb;
+  /* What a card is about. A domain or a person's home recolours through these, never through new components. */
+  --accent-plain: var(--action);
+  --accent-money: #3cc7dd;
+  --accent-care: var(--done);
+  --accent-family: #f0679f;
+  --accent-story: var(--private);
+  --accent-urgent: var(--problem);
+  --accent-food: #f2a35b;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f7f6fb;
   --text: #14124a;
   --quiet: #55547a;
   --action: #2f3cf0;
@@ -29,16 +61,17 @@
   --problem: #b3261e;
   --soft: #efedfb;
   --card: #ffffff;
+  --field: #ffffff;
   --line: #e3deef;
   --edge: #8a89a6;
   --warm: #8a4b00;
-  /* What a card is about. A domain or a person's home recolours through these, never through new components. */
-  --accent-plain: var(--action);
+  --shade: 20 18 74;
+  --on-action: #ffffff;
+  --note-bg: #fff3d6; --note-text: #4a3200;
+  --good-bg: #e3f5e8; --good-text: #0f4d21;
+  --bad-bg: #fde7e4; --bad-text: #7a1712;
   --accent-money: #0b7285;
-  --accent-care: var(--done);
   --accent-family: #b8306a;
-  --accent-story: var(--private);
-  --accent-urgent: var(--problem);
   --accent-food: #a84f00;
 }
 

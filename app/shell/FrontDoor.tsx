@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { setUpWith, signInWith } from "@/app/actions";
 import styles from "@/app/(rooms)/front-door.module.css";
+import { ThemeToggle } from "./ThemeMode";
 
 /** A fixed list, so the server and the browser draw the same form. */
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AUD", "CAD", "SGD", "AED", "SAR", "QAR", "KWD", "NZD", "JPY", "CNY", "HKD", "KRW", "MYR", "THB", "IDR", "PHP", "VND", "LKR", "NPR", "BDT", "PKR", "ZAR", "NGN", "KES", "EGP", "BRL", "MXN", "CHF", "SEK", "NOK", "DKK", "PLN", "TRY", "ILS"];
@@ -42,6 +43,7 @@ export function FrontDoor({ setUp, needsKey }: { setUp: boolean; needsKey: boole
         {needsKey && <label>Setup key<input name="key" type="password" required autoComplete="off" /></label>}
         <button type="submit" className="wt-button" disabled={busy}>{busy ? "Setting up…" : "Set up my home"}</button>
         {message && <p role="alert" className={styles.alert}>{message}</p>}
+        <ThemeToggle className={styles.look} />
       </form>
     );
   }
@@ -61,6 +63,7 @@ export function FrontDoor({ setUp, needsKey }: { setUp: boolean; needsKey: boole
       <button type="submit" className="wt-button" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       {message && <p role="alert" className={styles.alert}>{message}</p>}
       <p>No username yet? Open the link someone at home gave you.</p>
+      <ThemeToggle className={styles.look} />
     </form>
   );
 }

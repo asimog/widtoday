@@ -231,7 +231,13 @@ export function arranging<Leaf extends { ref: unknown }>(leaves: readonly Leaf[]
   });
   const Card = cardOf(leaves, [Row, Stack]);
   built.Card = Card;
-  const inSection = [...leaves, Card, Stack, Row];
+  const Tiles = defineComponent({
+    name: "Tiles",
+    description: "A grid of two to eight Cards or Stats, the first one wide where there is room: a dashboard of what matters at a glance.",
+    props: z.object({ children: z.array(any([...leaves, Card])).min(2).max(8) }),
+    component: ({ props, renderNode }) => <div className="wt-tiles">{keyed(props.children, renderNode)}</div>,
+  });
+  const inSection = [...leaves, Card, Stack, Row, Tiles];
   const Section = defineComponent({
     name: "Section",
     description: "A titled part of a longer screen. `folded` true starts it closed, for what is only sometimes needed. Leave sections out of a short screen.",
@@ -260,5 +266,5 @@ export function arranging<Leaf extends { ref: unknown }>(leaves: readonly Leaf[]
       return tabs.length ? <DirectionAwareTabs className="wt-tabs" tabs={tabs} /> : null;
     },
   });
-  return { Row, Stack, Card, Section, Tab, Tabs };
+  return { Row, Stack, Card, Section, Tab, Tabs, Tiles };
 }

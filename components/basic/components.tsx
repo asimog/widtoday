@@ -11,6 +11,7 @@ import { Face } from "./face";
 import { familyComponents } from "./family";
 import { familyParts } from "./family-parts";
 import { arranging, moreParts } from "./layout";
+import { householdPieces } from "./household";
 import { Amount, Cover, Facts, Heading, Lines, Quote, Soon } from "./pieces";
 import { RollingNumber } from "@/vendor/cult-ui/rolling-number";
 
@@ -223,11 +224,11 @@ export const Item = defineComponent({
   ),
 });
 
-const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue, Soon, Quote, Lines] as const;
+const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue, Soon, Quote, Lines, ...householdPieces] as const;
 /** Everything that holds nothing else. The experience libraries choose from these. */
 export const allParts: readonly (typeof parts)[number][] = parts;
-const { Row, Stack, Card, Section, Tab, Tabs } = arranging(parts);
-const inside = [...parts, Card, Stack, Row, Section, Tabs] as const;
+const { Row, Stack, Card, Section, Tab, Tabs, Tiles } = arranging(parts);
+const inside = [...parts, Card, Stack, Row, Section, Tabs, Tiles] as const;
 
 export const Panel = defineComponent({
   name: "Panel",
@@ -247,10 +248,11 @@ export const basicComponents = [Panel, ...inside, Tab];
 export const basicGroups = [
   {
     name: "Arranging a screen",
-    components: ["Panel", "Section", "Row", "Stack", "Tabs", "Tab", "Divider"],
+    components: ["Panel", "Section", "Row", "Stack", "Tiles", "Tabs", "Tab", "Divider"],
     notes: [
       "- A short screen needs only Panel. Use Section once there are two clear parts, and Tabs when only one part is wanted at a time.",
       "- A Row puts two to four small things side by side. A Stack puts things under each other. Both go under each other when there isn't room.",
+      "- Tiles is a dashboard grid of Cards or Stats, for a screen that shows several things at a glance.",
       "- Everything has to read well on a phone, so never rely on things being side by side.",
     ],
   },
@@ -279,4 +281,9 @@ export const basicGroups = [
   { name: "Family history", components: ["FamilyTree", "FamilyStories"] },
   { name: "Check-ins", components: ["CheckInCard"] },
   { name: "Who sees it", components: ["AudienceBadge", "NewFrom"] },
+  {
+    name: "Made for running a home",
+    components: ["Chore", "Bill", "Dose", "DateTile", "Goal", "Contact", "Paper", "Recipe"],
+    notes: ["- Each is one row from a tool, made for one subject: a job is a Chore, an amount a Bill, a dose a Dose, a day a DateTile, something worked towards a Goal, someone to call a Contact, a paper a Paper, a family recipe a Recipe. Use the one made for the subject before composing your own. Make one for each row with @Each."],
+  },
 ];

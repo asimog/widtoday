@@ -1,3 +1,4 @@
+import { piecesOf } from "@/shared/domains";
 import { coreNames, namesFor, type Capability } from "@/components/registry";
 
 /**
@@ -44,6 +45,6 @@ export type LifeId = keyof typeof LIVES;
 export const LIFE_IDS = Object.keys(LIVES) as [LifeId, ...LifeId[]];
 export const isLife = (id: string): id is LifeId => id in LIVES;
 /** Everything its library holds: what it was first made with, the core, and its capabilities. */
-export const partsOf = (id: LifeId): string[] => [...new Set([...LIVES[id].parts, ...PLAIN, ...coreNames(), ...namesFor(LIVES[id].capabilities)])].filter((name) => !HOLDERS.includes(name));
+export const partsOf = (id: LifeId): string[] => [...new Set([...LIVES[id].parts, ...PLAIN, ...coreNames(), ...namesFor(LIVES[id].capabilities), ...piecesOf(LIVES[id].features)])].filter((name) => !HOLDERS.includes(name));
 /** Made by the library itself, around the parts. */
-const HOLDERS = ["Card", "Row", "Stack", "Section", "Tabs", "Tab"];
+const HOLDERS = ["Card", "Row", "Stack", "Section", "Tabs", "Tab", "Tiles"];

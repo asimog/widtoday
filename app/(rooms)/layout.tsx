@@ -4,7 +4,7 @@ import { Forget } from "@/app/shell/Forget";
 import { FrontDoor } from "@/app/shell/FrontDoor";
 import { database } from "@/server/platform/database";
 import { needsSetUp, setUpNeedsKey } from "@/server/people/passwords";
-import { inDevelopment } from "@/config/env";
+import { env, inDevelopment } from "@/config/env";
 import { limits } from "@/config/limits";
 import { liveIsOn } from "@/server/platform/live";
 import { Shell } from "@/app/shell/Shell";
@@ -26,7 +26,7 @@ export default async function RoomsLayout({ children }: { children: React.ReactN
   }
   const [home, choices, threads] = await safely("Opening the app", () => Promise.all([homeView(session), myChoices(session, {}), myThreads(session, {})]));
   return (
-    <Shell home={home} easier={choices.easier_to_read} keepCopies={!inDevelopment} chat={{ seconds: limits().chatSeconds, live: liveIsOn(), threads }}>
+    <Shell home={home} easier={choices.easier_to_read} keepCopies={!inDevelopment} debugger={env().openuiDebugger} chat={{ seconds: limits().chatSeconds, live: liveIsOn(), threads }}>
       {children}
     </Shell>
   );

@@ -1,11 +1,8 @@
 import type { LibrarySpec } from "@openuidev/lang-core";
-import { features } from "@/config/features";
-import { coreNames, entryOf, namesFor, type Capability } from "@/components/registry";
+import { capabilitiesOf, piecesOf } from "@/shared/domains";
+import { coreNames, entryOf, namesFor } from "@/components/registry";
 
-/** The general behaviours a set of domains needs, besides the core every screen has. */
-export function capabilitiesOf(domains: ReadonlySet<string>): Set<Capability> {
-  return new Set(features.filter((feature) => domains.has(feature.id)).flatMap((feature) => feature.capabilities ?? []));
-}
+export { capabilitiesOf };
 
 /**
  * What one request is offered from a library: its root, the core, and the capabilities of the domains
@@ -14,13 +11,13 @@ export function capabilitiesOf(domains: ReadonlySet<string>): Set<Capability> {
  * set and the repair all use this one choice.
  */
 export function libraryFor<Spec extends LibrarySpec>(library: Spec, domains: ReadonlySet<string>, inUse: ReadonlySet<string> = new Set()): Spec {
-  const offered = new Set([...coreNames(), ...namesFor(capabilitiesOf(domains))]);
+  const offered = new Set([...coreNames(), ...namesFor(capabilitiesOf(domains)), ...piecesOf(domains)]);
   const gone = new Set(
     Object.keys(library.components).filter((name) => {
       if (name === library.root || inUse.has(name)) return false;
       const entry = entryOf(name, library.root);
       if (!entry) return false;
-      return entry.tier === "capability" && !offered.has(name);
+      return (entry.tier === "capability" || entry.tier === "domain") && !offered.has(name);
     }),
   );
   return holdersNameCard(without(library, gone));

@@ -1,4 +1,5 @@
 import { toolsFor } from "@/agent/tools";
+import { domains } from "@/shared/domains";
 import { features } from "@/config/features";
 import { householdPeople, personOf, type Person, type Session } from "@/server/people";
 import { database } from "@/server/platform/database";
@@ -78,7 +79,7 @@ export async function gather(session: Session, chat: ChatWith | null = null) {
     /** What this person's requests can use, without a word about anything private to others. */
     features: (await featuresFor(db, person))
       .filter((each) => each.answer !== "off" && each.group !== "core")
-      .map(({ id, about, name }) => ({ id, about: about ?? name })),
+      .map(({ id, name }) => ({ id, about: domains[id]?.about ?? name })),
     family,
   };
 }

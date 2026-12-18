@@ -10,6 +10,7 @@ import { KnownPhotos } from "@/components/basic/face";
 import type { Thread, ThreadMessage } from "@/shared/chat";
 import { appAction } from "../app-action";
 import { useAsk } from "../AskProvider";
+import { useThemeMode } from "../ThemeMode";
 import { ChatsContext, type ChatsValue } from "./chats";
 import { chatStorage, householdAgent } from "./connect";
 import { ChatTop } from "./ChatTop";
@@ -30,13 +31,16 @@ const PAGES = [
 ] as const;
 const pageOf = (path: string) => (path === "/" ? "home" : /^\/(chat|open|app|story)/.test(path) ? "chat" : /^\/made/.test(path) ? "explore" : (path.split("/")[1] ?? ""));
 
-const THEME = {
-  mode: "light" as const,
-  lightTheme: {
-    background: "#faf7f2", foreground: "#faf7f2", popoverBackground: "#ffffff", sunk: "#efedfb", sunkDeep: "#e3dff6",
-    textNeutralPrimary: "#14124a", textNeutralSecondary: "#55547a", interactiveAccentDefault: "#2f3cf0", interactiveAccentHover: "#2530c4", interactiveAccentPressed: "#1d27a0", borderDefault: "#e3deef",
-    fontBody: "inherit",
-  },
+/** The chat frame's colours, the same as the rest of the app in each look. */
+const LIGHT = {
+  background: "#f7f6fb", foreground: "#f7f6fb", popoverBackground: "#ffffff", sunk: "#efedfb", sunkDeep: "#e3dff6",
+  textNeutralPrimary: "#14124a", textNeutralSecondary: "#55547a", interactiveAccentDefault: "#2f3cf0", interactiveAccentHover: "#2530c4", interactiveAccentPressed: "#1d27a0", borderDefault: "#e3deef",
+  fontBody: "inherit",
+};
+const DARK = {
+  background: "#0e0f1a", foreground: "#0e0f1a", popoverBackground: "#171828", sunk: "#1d1e33", sunkDeep: "#26284a",
+  textNeutralPrimary: "#ecebfa", textNeutralSecondary: "#a4a3c3", interactiveAccentDefault: "#7d86ff", interactiveAccentHover: "#949bff", interactiveAccentPressed: "#6a72f0", borderDefault: "#2b2d48",
+  fontBody: "inherit",
 };
 
 /** Whether the screen is as narrow as a phone, or null until the page knows. The same width at which Agent Interface changes its own layout. */
@@ -170,6 +174,8 @@ export function Frame({ seconds, live, threads, children }: { seconds: number; l
     if (category !== undefined) return router.push(`/made/${category}`);
     router.push(PAGES.find((each) => each.path === next)?.href ?? "/");
   }, [router]);
+  const { mode } = useThemeMode();
+  const theme = useMemo(() => ({ mode, lightTheme: LIGHT, darkTheme: DARK }), [mode]);
   const components = useMemo(() => ({ AssistantMessage: NoWords, UserMessage: PersonMessage, ToolCallTimeline: Working }), []);
   const unread = [...value.threads.values()].some((each) => each.isNew);
 
@@ -179,7 +185,7 @@ export function Frame({ seconds, live, threads, children }: { seconds: number; l
         <div className={styles.frame} data-toolbar={hidden ? "hidden" : "shown"} data-at={at === "stage" ? "stage" : talking ? "chat" : "page"}>
           <div className={styles.agent}>
             <AgentInterface
-              llm={agent} storage={storage} agentName="WidToday" theme={THEME} components={components}
+              llm={agent} storage={storage} agentName="WidToday" theme={theme} components={components}
               artifactRenderers={renderers} artifactCategories={categories} artifactAutoOpen={false}
               scrollVariant="always" labels={{ defaultCategory: "Made here" }}
               path={at} onNavigate={navigate}

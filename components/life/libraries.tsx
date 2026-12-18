@@ -24,8 +24,8 @@ function build(id: LifeId, currency?: string) {
   const leaves = allParts.filter((each) => wanted.has(each.name));
   const missing = [...wanted].filter((name) => !leaves.some((each) => each.name === name));
   if (missing.length) throw new Error(`${life.root} names parts that aren't in the catalogue: ${missing.join(", ")}`);
-  const { Row, Stack, Card, Section, Tab, Tabs } = arranging(leaves);
-  const inside = [...leaves, Card, Stack, Row, Section, Tabs];
+  const { Row, Stack, Card, Section, Tab, Tabs, Tiles } = arranging(leaves);
+  const inside = [...leaves, Card, Stack, Row, Section, Tabs, Tiles];
   const Root = defineComponent({
     name: life.root,
     description: `${life.about}. Always and only the root.`,
@@ -47,7 +47,7 @@ function build(id: LifeId, currency?: string) {
     componentGroups: [
       { name: life.root, components: [life.root], notes: [`- ${life.note}`, "- Compose every card from pieces: a Card with a Heading and only the pieces this subject needs. Make one for each record with @Each, and fill it from the row. Pass names, such as row.done_by_name, never ids."] },
       // The same groups as the everyday library, holding only what this side of life has.
-      ...basicGroups.map((group) => ({ ...group, components: group.components.filter((name) => name !== "Panel" && (wanted.has(name) || ["Card", "Row", "Stack", "Section", "Tabs", "Tab"].includes(name))) })).filter((group) => group.components.length),
+      ...basicGroups.map((group) => ({ ...group, components: group.components.filter((name) => name !== "Panel" && (wanted.has(name) || ["Card", "Row", "Stack", "Section", "Tabs", "Tab", "Tiles"].includes(name))) })).filter((group) => group.components.length),
     ],
     ...screenExtras(currency),
   });

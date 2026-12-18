@@ -63,6 +63,8 @@ const schema = z.object({
   /** Where people open WidToday. Used to write the links a command prints. */
   APP_ADDRESS: httpAddress.default("http://localhost:3000"),
   LIVE_UPDATES: z.enum(["off", "chats", "shared"]).default("chats"),
+  /** OpenUI Inspect and Debug. "auto" shows it while developing only. It loads its code from jsDelivr. */
+  OPENUI_DEBUGGER: z.enum(["auto", "on", "off"]).default("auto"),
   /** Always the public endpoint. Anything else is refused. */
   MODEL_BASE_URL: publicModelAddress.default(PUBLIC_MODEL_ADDRESS),
   MODEL_API_KEY: z.string().optional(),
@@ -153,6 +155,7 @@ export function parseEnv(source: Source) {
     setupKey: s.SETUP_KEY ?? null,
     appAddress: s.APP_ADDRESS.replace(/\/+$/, ""),
     liveUpdates: s.LIVE_UPDATES,
+    openuiDebugger: s.OPENUI_DEBUGGER === "on" || (s.OPENUI_DEBUGGER === "auto" && inDevelopment),
     aiRunsFolder: s.AI_RUNS_FOLDER ?? null,
     // Each service is null until everything it needs is set. The app must work without it.
     models:

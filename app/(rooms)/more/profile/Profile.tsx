@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { setLoginWith, setNameWith, setPhotoWith } from "@/app/actions";
 import { upload } from "@/app/shell/upload";
 import { Face } from "@/components/basic/face";
+import { ThemeToggle } from "@/app/shell/ThemeMode";
 import { Screen } from "../parts";
 import styles from "../more.module.css";
 
@@ -27,6 +28,7 @@ export function Profile({ name, photo, username, role }: { name: string; photo: 
 
   return (
     <Screen title="Profile" back={{ href: "/more", name: "More" }}>
+      <ThemeToggle className={styles.look} />
       <section className={styles.form} aria-label="Your picture">
         <div className={styles.portrait}>
           {/* eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy. */}

@@ -41,13 +41,18 @@
 .form select {
   min-block-size: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line, #d6d3e6);
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: var(--card, #fff);
+  background: var(--field);
   font: inherit;
   font-weight: 400;
 }
 
 .form .alert {
-  color: var(--problem, #b3261e);
+  color: var(--problem);
 }
+
+.look { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 0.875rem; align-items: center; inline-size: 100%; padding: 0.75rem 1rem; border-radius: 1.25rem; background: var(--card); color: var(--text); text-align: start; box-shadow: 0 1px 3px rgb(var(--shade) / 12%); }
+.look svg { grid-row: span 2; inline-size: 2.5rem; block-size: 2.5rem; padding: 0.55rem; border-radius: 0.875rem; background: var(--soft); color: var(--action); }
+.look span { font-weight: 600; }
+.look small { color: var(--quiet); }
