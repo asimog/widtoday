@@ -53,7 +53,8 @@ if (!only || only === "made") {
     ["molecule", { request: "What is caffeine made of?" }, "discover"],
     ["planet", { request: "Show me Saturn and its rings", card: "discover" }, "discover"],
     ["card", { request: "A birthday card for Grandma with a garden on it", card: "make" }, "make"],
-    ["tune", { request: "A happy little tune", card: "make" }, "make"],
+    ["learn", { request: "Teach me why things float", card: "learn" }, "learn"],
+    ["memory", { request: "Keep the memory of the day we drove to the sea and it rained", card: "memory" }, "memory"],
   ];
   await Promise.all(
     tries.map(async ([name, input, library]) => {

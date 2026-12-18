@@ -214,7 +214,14 @@ const planShape = z.object({
   items: storyShape.shape.items,
   characters: storyShape.shape.characters,
   parts: z
-    .array(storyPart.extend({ stage: z.number().int().min(1).max(22).describe("1 for the opening, then 2, 3 and so on. The highest is for the endings"), choices: z.array(storyChoice).max(6).default([]) }))
+    .array(
+      storyPart.extend({
+        stage: z.number().int().min(1).max(22).describe("1 for the opening, then 2, 3 and so on. The highest is for the endings"),
+        ending: z.boolean().optional().describe("true only for a part in the last stage, which ends the story"),
+        // Required, and at least two, so the planner always branches. Left optional it fills every list with nothing.
+        choices: z.array(storyChoice).min(2).max(4).describe("exactly two choices, each leading to a part in the next stage. For an ending, two harmless ones, which are ignored"),
+      }),
+    )
     .min(5)
     .max(48),
 });
@@ -222,7 +229,9 @@ const planShape = z.object({
 /** The planner's rules, for an adventure with this many choices along the way. */
 const plannerFor = (choices: number) => `You plan stories a reader steers, by calling "plan" once.
 - A flat list of parts, each with its stage. Stage 1 has one part, each middle stage has 2 parts, and the last stage has 2 or 3 different endings. ${choices + 1} stages in all, so the reader makes ${choices} choices on the way.
-- Every part that isn't an ending has exactly two choices, each leading to a part in the next stage. Between them, the choices reach every part of the next stage.
+- Every part has a choices list of exactly two, never empty. Each choice leads to a part in the next stage. Between them, the choices reach every part of the next stage.
+- Set ending true only for the parts in the last stage. Every other part has ending false, and so does every part that isn't in the last stage.
+- A part marked ending still has two choices in the list; they are ignored, so keep them harmless.
 - Every choice means something. The two lead to clearly different events, and the next part begins with what that choice caused. A label is something the reader does, in at most 6 words, never "Go left" or "Go right".
 - Choices change what comes later: two or three times, something gained or a friend made by an earlier choice opens a choice later on. That choice says so in needs, and the other choice beside it needs nothing.
 - The endings are different because of what the reader did, and each ending's outline says which earlier choices led there.
