@@ -4,7 +4,8 @@ import { Component, createContext, Fragment, lazy, Suspense, useContext, useEffe
 import { action, createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { curve, FACT_KINDS, SPACE_STOPS, TOPICS, topics, type Topic, type TopicName } from "@/shared/science";
-import { piecesOf, shown, usePress } from "@/components/kit";
+import { animate, stagger } from "animejs";
+import { piecesOf, shown, useCalm, usePress } from "@/components/kit";
 import { FormulaPicture } from "./formula-picture";
 import { Photo } from "@/components/basic/catalogue";
 import { Slider } from "@/components/basic/components";
@@ -262,9 +263,21 @@ export const Discovery = defineComponent({
     next: WhatIf.ref,
     controls: z.array(z.union([Fact.ref, Meter.ref, Graph.ref, Guess.ref, Slider.ref, Switch.ref, Choice.ref, Callout.ref, Photo.ref])).optional(),
   }),
-  component: ({ props, renderNode }) => (
+  component: function DiscoveryView({ props, renderNode }) {
+    const box = useRef<HTMLElement>(null);
+    const calm = useCalm();
+    const entered = useRef(false);
+    // The question, then the experiment, then what steers it, one after another, once.
+    useEffect(() => {
+      const target = box.current;
+      if (!target || calm || entered.current) return;
+      entered.current = true;
+      const parts = target.querySelectorAll(":scope > h2, :scope > .wt-first, :scope > .wt-seen, .wt-steer > *, .wt-meters > *");
+      animate(parts, { opacity: [0, 1], translateY: [14, 0], duration: 520, delay: stagger(70), ease: "outCubic" });
+    }, [calm]);
+    return (
     <LabBench>
-      <section className="wt-panel" data-kind="discovery">
+      <section className="wt-panel" data-kind="discovery" ref={box}>
         <h2>{shown(props.question)}</h2>
         {piecesOf(props.controls, "Guess").length > 0 && <div className="wt-first">{piecesOf(props.controls, "Guess").map((each, index) => <Fragment key={index}>{renderNode(each)}</Fragment>)}</div>}
         <div className="wt-seen">{renderNode(props.show)}</div>
@@ -276,7 +289,8 @@ export const Discovery = defineComponent({
         </div>
       </section>
     </LabBench>
-  ),
+    );
+  },
 });
 
 export const library = createLibrary({

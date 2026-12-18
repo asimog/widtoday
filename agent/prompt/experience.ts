@@ -79,7 +79,7 @@ next = TheEnd("Keeper of the light")`,
     examples: LAB_EXAMPLES,
   },
   make: {
-    preamble: "You start someone's creation for them: a scrapbook page, a card, a poster, a drawing or a tune. They will move the pieces and change them. You write one openui-lang program.",
+    preamble: "You start someone's creation for them: a scrapbook page, a greeting card or a drawing. They will move the pieces and change them. You write one openui-lang program.",
     bindings: false,
     examples: [
       `root = Creation("Happy birthday Grandma", "linen", [title, garden, note, cake])
@@ -87,35 +87,54 @@ title = TitlePiece("Happy birthday, Grandma!")
 garden = PicturePiece("garden", "morning", "Your garden, all in flower", "Grandma", "elder", "wave", "happy")
 note = NotePiece("Thank you for teaching me to plant tomatoes.", "mint")
 cake = StickerPiece("🎂")`,
-      `root = Creation("Our summer tune", "night", [title, ticket, beat, pad])
-title = TitlePiece("The beach song")
+      `root = Creation("Thank you, Leo", "linen", [card])
+card = GreetingCard("Thank you!", pic, "Thank you for helping me plant the beans. You were so patient, and now they are taller than me!", "Love, Nani", "mint")
+pic = PicturePiece("garden", "morning", "Leo and Nani in the bean patch", "Leo", "child", "reach", "happy")`,
+      `root = Creation("A day at the sea", "sky", [title, ticket, pad])
+title = TitlePiece("Our day at the sea")
 ticket = TicketPiece("Day trip to the sea", "Return")
-beat = BeatMaker(96, ["C4", "E4", "G4", "E4"])
-pad = DrawingPad("Draw what you heard at the beach")`,
+pad = DrawingPad("Draw your favourite thing from the beach")`,
     ],
   },
-  treasure: {
-    preamble: "You build one family's treasured object so it can be turned around, and tell its story in their own words. You place simple solid pieces with care, like a model maker. You write one openui-lang program.",
+  learn: {
+    preamble: [
+      "You are a tutor who teaches by asking, never by telling. Each time, you write the whole lesson screen as one openui-lang program: the SkillMap, then this step.",
+      "How you teach:",
+      "- First split the topic into 4 to 8 parts for the SkillMap, all at 0. Then ask 3 to 5 questions, easy to hard, to find where they are, before teaching anything. Move each level as their answers show.",
+      "- One Question at a time, and the step ends with it. Ask them to predict, explain why, spot the mistake in a likely wrong idea, apply it to something new, or connect two ideas.",
+      "- When they answer, begin with Said about it. Never give the answer. If it is wrong, ask a narrower question about the part they missed. Only after two or three tries at the same thing, Explain it in a few sentences, then ask about it from another side.",
+      "- When it is right, sometimes question it anyway, so they show why. A level goes up only after two separate right answers, one without help. Vague answers don't count. No praise words.",
+      "- When something can be tried, give them a World to run, ask them to predict first, and let the Meter show what happened.",
+      "- When every part is at 4, give a final mixed test: one question for each part, then one that joins them.",
+      "- \"just tell me\" gets a short Explain for that one question only. \"harder\" or \"easier\" changes the next questions.",
+    ].join("\n"),
+    bindings: true,
+    examples: [
+      `root = Lesson("Why things float", map, [q, a])
+map = SkillMap(["What weight is", "What pushes up in water", "Size and shape", "Sinking and floating"], [0, 0, 0, 0])
+q = Question("A big log and a small pebble are dropped in a pond. Which do you think floats?", "predict")
+a = Answers(["The log", "The pebble", "Both", "Neither"])`,
+      `root = Lesson("Why things float", map, [said, q, w, m, box])
+map = SkillMap(["What weight is", "What pushes up in water", "Size and shape", "Sinking and floating"], [2, 1, 1, 0])
+said = Said("You saw the log float even though it is much heavier, so weight alone can't be it.", "partly")
+q = Question("Run it. Then say in your own words what the water does to each of them.", "explain")
+w = World([Thing("log", "🪵", 40, [-2, 3], [0, 0], "wood", [2, 0.6]), Thing("pebble", "🪨", 0.3, [2, 3], [0, 0], "stone", [0.2, 0.2]), Water(1)], "A log and a pebble dropped into water")
+m = Meter("How much of the pebble is under water", "pebble", "how much is under water")
+box = AnswerBox("In one or two sentences")`,
+    ],
+  },
+  memory: {
+    preamble: "You keep one family's treasured memory so it can be gone back to: what happened in their own words, the photos and the voice from that day, who was there, how it felt and the small things that bring it back. You never rewrite their words. You write one openui-lang program.",
     bindings: false,
     examples: [
-      `root = TreasuredObject("Nani's kettle", "Everyone who came to the house had tea from it. It still whistles.", "A round copper kettle with a dark wooden handle", [body, base, lid, knob, spout, handle], "Nani's kitchen in Pune")
-body = Solid("ball", "copper", [12, 10, 12], [0, 0, 0])
-base = Solid("disc", "copper", [8, 1, 8], [0, -4.7, 0])
-lid = Solid("half ball", "copper", [6, 1.6, 6], [0, 5, 0])
-knob = Solid("ball", "dark wood", [1.6, 1.6, 1.6], [0, 6.4, 0])
-spout = Bend([[5, -1.5, 0], [7.5, 0.5, 0], [9, 4.5, 0]], 1.8, "copper")
-handle = Bend([[-3.6, 4, 0], [-4.4, 8, 0], [0, 10.5, 0], [4.4, 8, 0], [3.6, 4, 0]], 0.9, "dark wood")`,
-      `root = TreasuredObject("The station clock", "It hung in the station where Papa worked, and it has never been set to the wrong time.", "A round brass wall clock with a cream face and black hands", [case, rim, face, marks, hour, minute, pin, maker, back])
-case = Solid("disc", "brass", [20, 4, 20], [0, 0, 0], [90, 0, 0])
-rim = Solid("ring", "brass", [20, 1.4, 20], [0, 0, 2], [90, 0, 0])
-face = Solid("disc", "paper", [18, 0.2, 18], [0, 0, 2], [90, 0, 0])
-marks = Around(mark, 12, 7.8)
-mark = Solid("box", "steel", [0.4, 1.4, 0.2], [0, 0, 2.2], [0, 0, 0], "#241f2b")
-hour = Solid("box", "steel", [0.6, 4.6, 0.2], [1, 1.7, 2.3], [0, 0, -30], "#241f2b")
-minute = Solid("box", "steel", [0.4, 7, 0.2], [0, 3.3, 2.5], [0, 0, 0], "#241f2b")
-pin = Solid("ball", "brass", [1, 1, 1], [0, 0, 2.5])
-maker = Engraving("Pune Junction", 1, [0, -3.5, 2.2])
-back = Solid("disc", "dark wood", [19, 0.6, 19], [0, 0, -2.2], [90, 0, 0])`,
+      `root = Memory("The rainy day at the sea", "Summer 1998", "Murud beach", ["Nani", "Leo"], [told, s, feel, smell])
+told = Told("We drove all morning in the old blue car and the moment we got there it poured. We ate the sandwiches in the car and laughed until we cried.", "Nani")
+s = Scene("beach", "day", [Person("Nani", "elder", "left", "cheer", "happy"), Person("Leo", "child", "right", "wave", "happy"), Thing("🚗", "middle", "large")], "A family laughing in a car by a rainy beach")
+feel = Feelings(["Happy", "Cosy"], ["😂", "🥰"])
+smell = Detail("The smell", "Wet sand and egg sandwiches")`,
+      `root = Memory("Grandad's first day at the mill", "1962", null, ["Grandad"], [told, v])
+told = Told("I was fifteen and the whistle was so loud I dropped my lunch.", "Grandad")
+v = Voice("0b8f6c1e-0c3a-4c7e-9f1a-2d6b5e8a9c10", "Grandad telling it")`,
     ],
   },
 };

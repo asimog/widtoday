@@ -41,13 +41,16 @@ const LOOKS: Record<string, string> = {
  * sent by a browser can be turned into a picture.
  */
 const begin = guarded(
-  { name: "make_for_story", feature: "household", kind: "save", touches: async (input: { story: string; part: string; kind: Kind; scene?: string }) => ({ id: input.story, access: "see" }) },
-  async ({ db, person }, { story, part, kind, scene }) => {
+  { name: "make_for_story", feature: "household", kind: "save", touches: async (input: { story: string; part: string; kind: Kind; scene?: string; page?: number }) => ({ id: input.story, access: "see" }) },
+  async ({ db, person }, { story, part, kind, scene, page }) => {
     if (!(await mayUseStudio(db, person, kind))) return null;
     const found = await wordsForPart(db, person, { id: story, key: part });
     if (!found) throw new NotFound();
     if (kind === "picture" && (!scene || !found.pictures.includes(scene))) throw new NotFound();
-    const words = kind === "narration" ? found.narrative : `${LOOKS[found.theme] ?? LOOKS.storybook}, with no writing in it: ${scene}`;
+    // A told story's pages are kept one after another, with a blank line between them. One page is read at a time.
+    const told = page ? found.narrative.split(/\n{2,}/)[page - 1]?.trim() : found.narrative;
+    if (kind === "narration" && !told) throw new NotFound();
+    const words = kind === "narration" ? told! : `${LOOKS[found.theme] ?? LOOKS.storybook}, with no writing in it: ${scene}`;
     const hash = createHash("sha256").update(words).digest("hex");
     const same = and(eq(madeFiles.thingId, story), eq(madeFiles.kind, kind), eq(madeFiles.hash, hash));
     const [before] = await db.select().from(madeFiles).where(same);

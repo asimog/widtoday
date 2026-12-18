@@ -82,7 +82,7 @@ const schema = z.object({
   MODEL_REASONING_CHANGE: effort.optional(),
   /** Doing something in the records, such as adding bread to the shopping list. */
   MODEL_REASONING_DO: effort.optional(),
-  /** Writing a story, discovery, make or treasure screen. */
+  /** Writing a story, discovery, lesson, make or memory screen. */
   MODEL_REASONING_EXPERIENCE: effort.optional(),
   /** Planning a story with choices. */
   MODEL_REASONING_STORY: effort.optional(),
@@ -196,9 +196,10 @@ export function parseEnv(source: Source) {
       s.PICTURE_BASE_URL && s.PICTURE_API_KEY && s.PICTURE_MODEL
         ? { baseUrl: s.PICTURE_BASE_URL, apiKey: s.PICTURE_API_KEY, model: s.PICTURE_MODEL, price: s.PICTURE_PRICE }
         : null,
+    // ElevenLabs takes the voice in its address and its key in its own header; others take OpenAI-style requests.
     narration:
       s.NARRATION_BASE_URL && s.NARRATION_API_KEY && s.NARRATION_MODEL && s.NARRATION_VOICE
-        ? { baseUrl: s.NARRATION_BASE_URL, apiKey: s.NARRATION_API_KEY, model: s.NARRATION_MODEL, voice: s.NARRATION_VOICE, price: s.NARRATION_PRICE }
+        ? { baseUrl: s.NARRATION_BASE_URL, apiKey: s.NARRATION_API_KEY, model: s.NARRATION_MODEL, voice: s.NARRATION_VOICE, price: s.NARRATION_PRICE, style: new URL(s.NARRATION_BASE_URL).hostname.endsWith("elevenlabs.io") ? ("voice-path" as const) : ("speech" as const) }
         : null,
   };
 }

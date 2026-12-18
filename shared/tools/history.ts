@@ -128,11 +128,11 @@ export const familyStorybookTool = defineTool({
 
 export const myThingsTool = defineTool({
   name: "my_things",
-  description: "Apps, discoveries, creations and treasured objects this person made or was given, newest first. Show them with Shelf.",
+  description: "Apps, discoveries, lessons, creations and treasured memories this person made or was given, newest first. Show them with Shelf.",
   feature: "household",
   kind: "read",
   usedBy: "screen",
-  input: z.object({ kind: z.enum(["app", "discover", "make", "treasure"]).optional() }),
+  input: z.object({ kind: z.enum(["app", "discover", "learn", "make", "memory"]).optional() }),
   output: z.object({ rows: z.array(z.object({ id: z.uuid(), kind: z.string(), title: z.string() })) }),
 });
 

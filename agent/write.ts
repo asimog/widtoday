@@ -78,7 +78,7 @@ export async function writeExperience({ householdId, jobId, model, library, syst
         const result = streamText({
           onError: () => {},
           model: model.model, instructions: system, messages, maxOutputTokens: limits().aiAnswerTokens, reasoning: reasoningFor("experience"),
-          temperature: library === "discover" || library === "module" ? 0.2 : library === "treasure" ? 0.4 : 0.8, maxRetries: 2, abortSignal: signal,
+          temperature: library === "discover" || library === "module" ? 0.2 : library === "learn" || library === "memory" ? 0.4 : 0.8, maxRetries: 2, abortSignal: signal,
         });
         let text = "";
         for await (const part of result.stream) {

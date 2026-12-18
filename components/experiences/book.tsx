@@ -11,6 +11,7 @@ import { keyed, listOf, piecesOf, shown } from "@/components/kit";
 import { riseIn } from "./gsap-enter";
 import { PrintedPhoto, Printing, Sheets } from "./paper-sheets";
 import { Reading } from "./reading";
+import { ReadToMe, useReadAloud } from "./voice";
 
 /** A told story in a book whose pages turn. Sketchbook turns the pages; GSAP moves what is on them. */
 export const BookPage = defineComponent({
@@ -50,15 +51,17 @@ export const SketchbookStory = defineComponent({
   props: z.object({ title: z.string(), pages: z.array(z.union([BookPage.ref, PhotoPage.ref])) }),
   component: function SketchbookStoryView({ props, renderNode }) {
     const book = useRef<SketchbookHandle>(null);
-    const { page, onPage } = useContext(Reading);
+    const { page, onPage, more } = useContext(Reading);
     const [start] = useState(page);
     const [state, setState] = useState<SketchbookState | null>(null);
     const printing = useContext(Printing);
+    const voice = useReadAloud();
+    const wordsOf = (at: number) => shown(piecesOf(props.pages)[at]?.props.words);
     if (printing) return <SceneStyle value="storybook"><Sheets title={shown(props.title)} pages={piecesOf(props.pages).map((page) => ({ words: shown(page.props.words), picture: page.typeName === "PhotoPage" ? <PrintedPhoto file={shown(page.props.photo)} /> : renderNode(page.props.scene) }))} /></SceneStyle>;
     const pages = keyed(listOf(props.pages as unknown[]), renderNode);
     if (!pages.length) return <p className="wt-waiting">Opening the book…</p>;
     const open = state?.pages.at(-1);
-    const where = state?.closed === "back" || state?.inside === "back" ? "The end" : open === undefined ? shown(props.title) : `Page ${open + 1} of ${pages.length}`;
+    const where = state?.closed === "back" || state?.inside === "back" ? (more ? "More pages are coming" : "The end") : open === undefined ? shown(props.title) : `Page ${open + 1} of ${pages.length}`;
     return (
       <SceneStyle value="storybook">
         <Enter value={riseIn}>
@@ -75,11 +78,12 @@ export const SketchbookStory = defineComponent({
                   <h1>{shown(props.title)}</h1>
                 </div>
               }
-              insideBackCover={<p className="wt-the-end wt-last">The end</p>}
+              insideBackCover={<p className="wt-the-end wt-last">{more ? "The next pages are being written…" : "The end"}</p>}
               aria-label={shown(props.title)}
               onChange={(next) => {
                 setState(next);
                 const at = next.pages.at(-1);
+                if (voice.on && at !== undefined) void voice.read(at + 1, wordsOf(at));
                 onPage(next.closed === "back" ? pages.length : at === undefined ? 0 : at + 1, pages.length);
               }}
             />
@@ -89,6 +93,11 @@ export const SketchbookStory = defineComponent({
                 Back
               </button>
               <span aria-live="polite">{where}</span>
+              <ReadToMe on={voice.on} busy={voice.busy} onChange={(on) => {
+                voice.toggle(on);
+                const at = state?.pages.at(-1);
+                if (on && at !== undefined) void voice.read(at + 1, wordsOf(at));
+              }} />
               <button type="button" className="wt-button" disabled={state ? !state.canNext : false} onClick={() => {
                   // On a phone the inside of the cover would be a blank page of its own, so this goes straight to the first one.
                   const moved = state === null || state.closed === "front" ? book.current?.goToPage(0) : book.current?.next();

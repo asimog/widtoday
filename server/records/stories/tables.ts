@@ -14,6 +14,10 @@ export const stories = pgTable("stories", {
   shape: jsonb().$type<StoryShape>(),
   version: integer().notNull().default(1),
   changedAt: when("changed_at").notNull().defaultNow(),
+  /** How many pages a told story will have, or how many steps deep an adventure goes, as asked. */
+  length: integer(),
+  /** A told story's plan: one line for each page, so pages written later carry on the same story. */
+  beats: jsonb().$type<string[]>(),
 }).enableRLS();
 
 /** A part, written when the first reader reaches it. The scene is optional. */

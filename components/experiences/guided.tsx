@@ -7,6 +7,7 @@ import { z } from "zod/v4";
 import { artComponents, artGroup, Enter, Scene, SceneStyle } from "@/components/art/scene";
 import { shown, useCalm, useUnchecked } from "@/components/kit";
 import { Button as PixelButton } from "@/vendor/8bitcn/button";
+import { ReadToMe, useReadAloud } from "./voice";
 import { ActionButton, CardDouble } from "@/vendor/sacred";
 import { GuidedLook, Open } from "./guided-context";
 import { Printing, Sheets } from "./paper-sheets";
@@ -103,11 +104,19 @@ export const GuidedStory = defineComponent({
   component: function GuidedStoryView({ props, renderNode }) {
     const look = useContext(GuidedLook);
     const printing = useContext(Printing);
+    const voice = useReadAloud();
+    const words = shown(props.words);
+    // A new part, with reading on, is read as soon as it is there.
+    const { on, read } = voice;
+    useEffect(() => {
+      if (on && !printing) void read(null, words);
+    }, [on, printing, read, words]);
     if (printing) return <SceneStyle value={look === "console" ? "scratchboard" : "pixel"}><Sheets pages={[{ words: shown(props.words), picture: renderNode(props.scene) }]} /></SceneStyle>;
     const inside = (
       <>
         <div className="wt-view">{renderNode(props.scene)}</div>
         <Typed text={shown(props.words)} />
+        <ReadToMe on={voice.on} busy={voice.busy} onChange={voice.toggle} />
         {renderNode(props.next)}
       </>
     );

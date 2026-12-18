@@ -6,6 +6,7 @@ import { ProgramView } from "@/components/ProgramView";
 import { GuidedLook, Open } from "@/components/experiences/guided-context";
 import { MadePicture } from "@/components/art/scene";
 import { Reading } from "@/components/experiences/reading";
+import { MadeVoice } from "@/components/experiences/voice";
 import { appAction } from "@/app/shell/app-action";
 import { useAsk } from "@/app/shell/AskProvider";
 import { inSheet, useStage } from "@/app/shell/chat/on-stage";
@@ -19,10 +20,15 @@ type Part = { narrative: string; scene: string | null; current: boolean } | null
 export type OpenedStory = {
   id: string; title: string; kind: "told" | "playable"; theme: Theme; version: number; key: string; leaf: number; part: Part;
   choices: { id: string; label: string; open: boolean; why: string | null }[]; ended: boolean; has: string[]; placeVersion: number; mayChange: boolean; from: { id: string; kind: string; title: string; recording: string | null }[];
+  /** How many pages a told story will have, as planned. */
+  length: number | null;
 };
 
+/** How many pages a told story's program holds. */
+const pagesOf = (scene: string | null | undefined) => (/^root = \w+\([^\n]*\[([^\]]*)\]/m.exec(scene ?? "")?.[1] ?? "").split(",").filter((each) => each.trim()).length;
+
 /** Something a service made for this part. Null means it isn't there, and ours is used. */
-async function madeFor(body: { story: string; part: string; kind: "picture" | "narration"; scene?: string }) {
+async function madeFor(body: { story: string; part: string; kind: "picture" | "narration"; scene?: string; page?: number }) {
   const response = await fetch("/api/made", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   return response?.status === 200 ? URL.createObjectURL(await response.blob()) : null;
 }
@@ -42,6 +48,9 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
   const { id } = story;
   const { pictures } = home.studio;
   const picture = useMemo(() => (pictures ? (scene: string) => madeFor({ story: id, part: story.key, kind: "picture" as const, scene }) : null), [id, pictures, story.key]);
+  // The reading voice, when the home has one turned on for this person. Otherwise the browser reads.
+  const { narration } = home.studio;
+  const voice = useMemo(() => (narration ? (page: number | null) => madeFor({ story: id, part: story.key, kind: "narration" as const, ...(page ? { page } : {}) }) : null), [id, narration, story.key]);
 
   /** Makes sure this part and the two after it are written. It answers when this one is ready. */
   const prepare = useCallback(async () => {
@@ -81,13 +90,30 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
     setBusy(false);
   };
 
-  const [startLeaf] = useState(first.leaf);
   const leaf = useRef(first.leaf);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // A told story's next pages are written while the reader is near the end of those already there.
+  const written = story.kind === "told" ? pagesOf(story.part?.scene) : 0;
+  const more = story.kind === "told" && (story.length ?? 0) > written;
+  const asking = useRef(false);
+  const writeMore = useCallback(async () => {
+    if (asking.current) return;
+    asking.current = true;
+    const response = await fetch("/api/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, more: true }) }).catch(() => null);
+    asking.current = false;
+    if (response?.ok) return load();
+    const { message, details } = ((await response?.json().catch(() => null)) ?? {}) as { message?: string; details?: string[] };
+    setTrouble({ message: message ?? "The next pages couldn't be written just now.", details: details ?? [] });
+  }, [id, load]);
   const reading = useMemo(() => {
     return {
-      page: startLeaf,
-      onPage: (at: number) => {
+      // Read each time the book opens, so new pages arriving keep the reader where they were.
+      get page() {
+        return leaf.current;
+      },
+      more,
+      onPage: (at: number, of: number) => {
+        if (more && at >= of - 1) void writeMore();
         if (at === leaf.current) return;
         leaf.current = at;
         clearTimeout(timer.current);
@@ -98,7 +124,7 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
         }, 800);
       },
     };
-  }, [id, startLeaf, together]);
+  }, [id, more, together, writeMore]);
 
   const [one, two] = story.choices;
   const open = useMemo(() => ({ first: one && !one.open ? (one.why ?? "Not yet.") : null, second: two && !two.open ? (two.why ?? "Not yet.") : null, busy }), [busy, one, two]);
@@ -107,13 +133,15 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
     <section className={styles.story} data-library={library}>
       {story.part?.scene ? (
         <MadePicture value={picture}>
+        <MadeVoice value={voice}>
         <Reading value={reading}>
           <GuidedLook value={look}>
             <Open value={open}>
-              <ProgramView key={`${story.key}:${story.version}`} source={story.part.scene} library={library} currency={home.person.currency} tools={tools} looks={home.looks} onChoose={(pick) => void choose(pick)} />
+              <ProgramView key={`${story.key}:${story.version}:${written}`} source={story.part.scene} library={library} currency={home.person.currency} tools={tools} looks={home.looks} onChoose={(pick) => void choose(pick)} />
             </Open>
           </GuidedLook>
         </Reading>
+        </MadeVoice>
         </MadePicture>
       ) : (
         !trouble && <p className="wt-waiting">Writing what happens next…</p>
@@ -122,7 +150,7 @@ export function StoryScreen({ first, together, people, onTogether }: { first: Op
         <div className="wt-notice" role="alert">
           <span>{trouble.message}</span>
           {trouble.details.length > 0 && <details><summary>What went wrong</summary>{trouble.details.join(" ")}</details>}
-          <button type="button" className="wt-button" onClick={() => (setTrouble(null), void prepare().then((ready) => (ready ? load() : undefined)))}>Try again</button>
+          <button type="button" className="wt-button" onClick={() => (setTrouble(null), story.kind === "told" ? void writeMore() : void prepare().then((ready) => (ready ? load() : undefined)))}>Try again</button>
         </div>
       )}
       {story.has.length > 0 && <p className={styles.has}>You have: {story.has.join(", ")}</p>}

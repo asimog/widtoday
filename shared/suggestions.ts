@@ -70,13 +70,14 @@ export const startersFor = ({ role, features }: { role: Role; features: Set<stri
  * What Explore offers: the experiences that have their own kind of screen. Each opens its own box,
  * and the AI writes it with that experience's own components. Everything else is asked for on Home.
  */
-export type Offer = { name: string; about: string; feature: string; card: "story" | "guided" | "discover" | "make" | "treasure"; emoji: string[]; colour: string };
+export type Offer = { name: string; about: string; feature: string; card: "story" | "guided" | "discover" | "learn" | "make" | "memory"; emoji: string[]; colour: string };
 const OFFERS: Offer[] = [
   { name: "Story", about: "Sit back and turn the pages", feature: "stories", card: "story", emoji: ["📖", "🌙", "🦉"], colour: "#6d4df2" },
   { name: "Story with choices", about: "You decide what happens next", feature: "stories", card: "guided", emoji: ["🗺️", "🧭", "🐉"], colour: "#c2410c" },
   { name: "Discover", about: "Try it, and see why", feature: "science", card: "discover", emoji: ["🔭", "🪐", "⚙️"], colour: "#0b7285" },
-  { name: "Make something", about: "Scrapbooks, cards, drawings and tunes", feature: "studio", card: "make", emoji: ["🎨", "🎵", "✂️"], colour: "#be185d" },
-  { name: "Treasured object", about: "Keep something precious, and its story", feature: "memories", card: "treasure", emoji: ["💎", "🗝️", "📜"], colour: "#a16207" },
+  { name: "Learn", about: "A tutor who asks, so you work it out", feature: "learning", card: "learn", emoji: ["🎓", "💡", "🧩"], colour: "#4f46e5" },
+  { name: "Make something", about: "Scrapbooks, cards and drawings", feature: "studio", card: "make", emoji: ["🎨", "💌", "✂️"], colour: "#be185d" },
+  { name: "Treasured memory", about: "Keep a precious memory, in your own words", feature: "memories", card: "memory", emoji: ["💭", "📷", "💛"], colour: "#a16207" },
 ];
 /** How each experience looks wherever it is offered: Explore, and the StartCard in a screen. */
 export const lookOf = (card: Offer["card"]) => OFFERS.find((each) => each.card === card)!;

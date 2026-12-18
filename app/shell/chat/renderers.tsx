@@ -1,7 +1,7 @@
 "use client";
 
 import { defineArtifactRenderer, useThread, type ArtifactRendererConfig } from "@openuidev/react-ui";
-import { AppWindow, BookOpen, Compass, Gem, LayoutGrid, Palette } from "lucide-react";
+import { AppWindow, BookOpen, Compass, GraduationCap, Heart, LayoutGrid, Palette } from "lucide-react";
 import type { ReactNode } from "react";
 import { ProgramView } from "@/components/ProgramView";
 import { Printing } from "@/components/experiences/paper-sheets";
@@ -90,7 +90,8 @@ export const renderers = [
   ofScreens("card", REPLY_TOOLS.card, "Card", null),
   ofScreens("discover", "open_discover", "Discovery", <Compass aria-hidden />),
   ofScreens("make", "open_make", "Creation", <Palette aria-hidden />),
-  ofScreens("treasure", "open_treasure", "Treasured object", <Gem aria-hidden />),
+  ofScreens("learn", "open_learn", "Lesson", <GraduationCap aria-hidden />),
+  ofScreens("memory", "open_memory", "Treasured memory", <Heart aria-hidden />),
 ];
 
 export const categories = CATEGORIES.map(({ name, types }) => ({ name, filter: { type: types } }));

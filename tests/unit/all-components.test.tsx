@@ -19,7 +19,8 @@ import { library as makeLibrary } from "@/components/experiences/make";
 import { Printing } from "@/components/experiences/paper-sheets";
 import { Reading } from "@/components/experiences/reading";
 import { library as slidesLibrary } from "@/components/experiences/slides";
-import { library as treasureLibrary } from "@/components/experiences/treasure";
+import { library as memoryLibrary } from "@/components/experiences/memory";
+import { library as learnLibrary } from "@/components/experiences/learn";
 import { PlanContext, type PlanValue } from "@/components/plan/context";
 import { library as planLibrary } from "@/components/plan/library";
 import { REGISTRY } from "@/components/registry";
@@ -259,7 +260,7 @@ gr = Graph("Sugar", ["sugar"], "amount")
 di = Slider("Scale factor", $dial, 1, 10, 1)
 fc = Fact("Result", $dial * 2)`;
 
-const makeAllProgram = `root = Creation("Scrapbook keepsake", "cork", [t, p, pp, n, s, tk, dp, bm])
+const makeAllProgram = `root = Creation("Scrapbook keepsake", "cork", [t, p, pp, n, s, tk, dp, gc])
 t = TitlePiece("Weekend memories")
 p = PhotoPiece("${UUID_1}", "In the garden")
 pp = PicturePiece("garden", "morning", "Sunny steps", "Leo", "child", "wave", "happy")
@@ -267,14 +268,32 @@ n = NotePiece("Pack warm scarves", "lemon")
 s = StickerPiece("⭐")
 tk = TicketPiece("Train to the hills", "Seat 12")
 dp = DrawingPad("Draw the garden gate")
-bm = BeatMaker(110, ["0:0", "2:2", "4:4", "5:6"])`;
+gc = GreetingCard("Happy birthday!", StickerPiece("🎂"), "Thank you for every story.", "Love, Leo", "sky")`;
 
-const treasureAllProgram = `root = TreasuredObject("Brass compass", "Kept on trips by sea.", "A small round brass case with a ring.", [s1, a1, b1, e1, op1], "Sam", ["${UUID_1}"], "${UUID_2}")
-s1 = Solid("disc", "brass", [4, 0.6, 4], [0, 0, 0], [90, 0, 0], "#b8963e")
-a1 = Around(Solid("rod", "gold", [0.1, 0.4, 0.1], [0, 0, 0]), 12, 1.5, "facing")
-b1 = Bend([[0, 2, 0], [0.5, 2.5, 0], [0, 3, 0]], 0.1, "gold", "#b8963e", 0.2)
-e1 = Engraving("N S E W", 0.3, [0, 0, 0.4], "#2a2330", [0, 0, 0])
-op1 = OwnPhoto("${UUID_1}", [2, 2], [0, 0, 0.35], [0, 0, 0])`;
+const memoryAllProgram = `root = Memory("The rainy day at the sea", "Summer 1998", "Murud beach", ["Nani", "Leo"], [told, snap, v, feel, smell, sc])
+told = Told("We ate the sandwiches in the car and laughed until we cried.", "Nani")
+snap = Snapshot("${UUID_1}", "The old blue car")
+v = Voice("${UUID_2}", "Nani telling it")
+feel = Feelings(["Happy", "Cosy"], ["😂", "🥰"])
+smell = Detail("The smell", "Wet sand and egg sandwiches")
+sc = Scene("beach", "day", [Person("Nani", "elder", "left", "wave", "happy"), Animal("dog", "happy", "right"), Thing("☂️", "middle", "small")], "A grandmother waving on a rainy beach")`;
+
+const learnAllProgram = `root = Lesson("Why things float", map, [said, q, ans, box, hint, ex, w, m, g, sl, mol, fc, co])
+$push = 2
+map = SkillMap(["What weight is", "What pushes up", "Sinking and floating"], [3, 1, 0])
+said = Said("Weight alone can't be it: the heavy log floated.", "partly")
+q = Question("What does the water do to the log?", "explain")
+ans = Answers(["Pushes it up", "Pulls it down", "Nothing"])
+box = AnswerBox("In one or two sentences")
+hint = Hint("Look at how much water the log moves aside.")
+ex = Explain("Water pushes up on anything in it, as hard as the weight of the water it moves aside.")
+w = World([Thing("log", "🪵", 40, [-2, 3], [0, 0], "wood", [2, 0.6]), Water(1)], "A log in water")
+m = Meter("How much is under water", "log", "how much is under water")
+g = Graph("Height over time", ["log"], "height")
+sl = Slider("Push", $push, 0, 10, 1)
+mol = Molecule("water")
+fc = FactCard("planet", "Mars")
+co = Callout("Try a heavier log next.")`;
 
 const bookAllProgram = `root = SketchbookStory("Rainy day book", [p1, p2])
 p1 = BookPage("Rain tapped on the glass.", Scene("garden", "morning", [Person("Nora", "child", "left", "wave", "happy"), Animal("fox", "calm", "right", "Pip", "small"), Thing("☔", "middle", "medium", "air")], "Child in a rainy garden"), "${UUID_2}")
@@ -424,7 +443,7 @@ describe("component inventory coverage", () => {
       expect(guidedAllProgram, `guided ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
     }
     for (const name of Object.keys(specs.make.components)) expect(makeAllProgram, `make ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
-    for (const name of Object.keys(specs.treasure.components)) expect(treasureAllProgram, `treasure ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
+    for (const name of Object.keys(specs.memory.components)) expect(memoryAllProgram, `memory ${name}`).toMatch(new RegExp(`\\b${name}\\(`));
 
     const coveredDiscoverExtras = new Set<string>(["Compare", "SpaceScale", "FactCard", "Molecule", "TryFormula"]);
     for (const name of Object.keys(specs.discover.components)) {
@@ -622,7 +641,7 @@ describe("SSR and live DOM rendering across all component libraries", () => {
     expect(host.textContent).toContain("Everything written down has someone.");
   });
 
-  it("renders all experience libraries (book, slides, dream, guided, make, treasure) and tests interactions & printing", async () => {
+  it("renders all experience libraries (book, slides, dream, guided, make, memory, learn) and tests interactions & printing", async () => {
     // Book (normal + printing)
     const bookPrintHtml = renderToString(
       <Printing value>
@@ -700,22 +719,25 @@ describe("SSR and live DOM rendering across all component libraries", () => {
       ).replaceAll("<!-- -->", ""),
     ).toContain("The end: Home safe");
 
-    // Make (BeatMaker grid + DrawingPad ink switch + all pieces)
+    // Make (GreetingCard opens + DrawingPad ink switch + all pieces)
     const { host: makeHost } = await mount(<Renderer library={makeLibrary} response={makeAllProgram} isStreaming={false} toolProvider={{}} />);
     expect(makeHost.textContent).toContain("Weekend memories");
-    const firstCell = makeHost.querySelector<HTMLButtonElement>('.wt-beat-grid button[aria-label="C4, beat 1"]')!;
-    expect(firstCell.getAttribute("aria-pressed")).toBe("true");
-    await act(async () => firstCell.click());
-    expect(firstCell.getAttribute("aria-pressed")).toBe("false");
+    const card = makeHost.querySelector<HTMLButtonElement>(".wt-greeting-card")!;
+    expect(card.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => card.click());
+    expect(card.getAttribute("aria-expanded")).toBe("true");
+    expect(makeHost.textContent).toContain("Thank you for every story.");
     const rubber = makeHost.querySelector<HTMLButtonElement>('button[aria-label="Rubber"]')!;
     await act(async () => rubber.click());
     expect(rubber.getAttribute("aria-checked")).toBe("true");
 
-    // Treasure
-    const treasureHtml = renderToString(<Renderer library={treasureLibrary} response={treasureAllProgram} isStreaming={false} toolProvider={{}} />).replaceAll("<!-- -->", "");
-    expect(treasureHtml).toContain("Brass compass");
-    expect(treasureHtml).toContain("From Sam");
-    expect(treasureHtml).toContain("Kept on trips by sea.");
+    // Memory
+    const memoryHtml = renderToString(<Renderer library={memoryLibrary} response={memoryAllProgram} isStreaming={false} toolProvider={{}} />).replaceAll("<!-- -->", "");
+    for (const words of ["The rainy day at the sea", "Murud beach", "laughed until we cried", "The old blue car", "Cosy", "Wet sand"]) expect(memoryHtml).toContain(words);
+
+    // Learn
+    const learnHtml = renderToString(<Renderer library={learnLibrary} response={learnAllProgram} isStreaming={false} toolProvider={{}} />).replaceAll("<!-- -->", "");
+    for (const words of ["Why things float", "What pushes up", "Can do it with help", "What does the water do to the log?", "Pushes it up", "A hint", "as hard as the weight"]) expect(learnHtml).toContain(words);
   });
 
   it("renders Discover (World + all 35 worldParts + Compare + Slider/Fact + TryFormula + SpaceScale + FactCard + Molecule + 3D/Physics containers)", async () => {

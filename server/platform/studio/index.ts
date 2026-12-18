@@ -8,12 +8,12 @@ import { LookupFailed } from "@/server/platform/search";
 export type Made = { body: Uint8Array; type: string };
 export const studioIsSet = (kind: "picture" | "narration") => Boolean(kind === "picture" ? env().pictures : env().narration);
 
-async function ask(service: string, address: string, key: string, body: object) {
+async function ask(service: string, address: string, key: string, body: object, headers: Record<string, string> = { authorization: `Bearer ${key}` }) {
   let response: Response;
   try {
     response = await fetch(address, {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(90_000),
     });
@@ -58,7 +58,11 @@ export async function readAloud(words: string): Promise<Made> {
   const service = env().narration!;
   const parts: Uint8Array[] = [];
   for (const input of inPieces(words)) {
-    const response = await ask("The reading voice", at(service.baseUrl, "audio/speech"), service.apiKey, { model: service.model, voice: service.voice, input, response_format: "mp3" });
+    // A service that takes the voice in its address, with its key in its own header, or the OpenAI-style one.
+    const response =
+      service.style === "voice-path"
+        ? await ask("The reading voice", at(service.baseUrl, `text-to-speech/${encodeURIComponent(service.voice)}?output_format=mp3_44100_128`), service.apiKey, { text: input, model_id: service.model }, { "xi-api-key": service.apiKey, accept: "audio/mpeg" })
+        : await ask("The reading voice", at(service.baseUrl, "audio/speech"), service.apiKey, { model: service.model, voice: service.voice, input, response_format: "mp3" });
     parts.push(new Uint8Array(await response.arrayBuffer()));
   }
   const body = new Uint8Array(Buffer.concat(parts));

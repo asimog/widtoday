@@ -13,7 +13,8 @@ const libraries = {
   guided: "components/experiences/guided.tsx",
   discover: "components/experiences/discover.tsx",
   make: "components/experiences/make.tsx",
-  treasure: "components/experiences/treasure.tsx",
+  memory: "components/experiences/memory.tsx",
+  learn: "components/experiences/learn.tsx",
   // Loaded by one private page only, so no list the browser gets names it.
   plan: "components/plan/library.tsx",
   // One for each side of family life. A new file there is picked up by itself.

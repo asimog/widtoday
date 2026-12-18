@@ -17,6 +17,8 @@ const stars = Array.from({ length: 90 }, (_, at) => {
   return [some(12.9), some(78.2), 0.4 + some(37.7) * 1.1] as const;
 });
 const BACK = { plain: "#f6f4ff", dark: "#14122e", space: "#0b0a1f" };
+/** In the dark look a plain experiment is drawn on the night background too. */
+const night = () => typeof document !== "undefined" && document.documentElement.dataset.theme !== "light";
 
 /** How tall a panel is for its width. Never so tall that its sliders leave a phone's screen. */
 export const shapeOfPanel = ({ from, to }: Panel) => Math.min(1.08, Math.max(0.55, (to[1] - from[1]) / (to[0] - from[0])));
@@ -52,14 +54,14 @@ export function paint(canvas: HTMLCanvasElement, panel: Panel, view: View): (at:
     sky.addColorStop(0, "#bfe3f5");
     sky.addColorStop(1, "#f1f8fb");
     ctx.fillStyle = sky;
-  } else ctx.fillStyle = BACK[panel.back];
+  } else ctx.fillStyle = panel.back === "plain" && night() ? BACK.dark : BACK[panel.back];
   ctx.fillRect(0, 0, wide, high);
   if (panel.back === "space") for (const [x, y, r] of stars) {
     ctx.fillStyle = `rgb(255 250 225 / ${30 + r * 25}%)`;
     ctx.fillRect(x * wide, y * high, r, r);
   }
   for (const shape of panel.shapes) if (shape.s !== "word") draw(ctx, shape, px, scale);
-  names(ctx, panel.shapes.filter((each) => each.s === "word"), px, panel.back === "plain" || panel.back === "air");
+  names(ctx, panel.shapes.filter((each) => each.s === "word"), px, (panel.back === "plain" && !night()) || panel.back === "air");
   return px;
 }
 
@@ -80,7 +82,7 @@ function names(ctx: CanvasRenderingContext2D, words: Extract<Shape, { s: "word" 
     const by = [0, high + 3, -high - 3, 2 * high + 6, -2 * high - 6].find(free) ?? 0;
     taken.push([x - half, y + by - high / 2, x + half, y + by + high / 2]);
     if (!light || !each.colour) ctx.strokeText(each.text, x, y + by);
-    ctx.fillStyle = each.colour ?? "#14124a";
+    ctx.fillStyle = each.colour ?? (light ? "#14124a" : "#f1efff");
     ctx.fillText(each.text, x, y + by);
   }
 }

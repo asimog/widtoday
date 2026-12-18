@@ -4,7 +4,7 @@ import type { Cover } from "@/shared/stories";
 import { PLACES, TIMES, type PlaceName, type Time } from "./doodle/places";
 
 /** How the cover of each kind of thing is drawn. The same thing always has the same cover. */
-const LOOKS: Record<string, Style> = { story: "storybook", discover: "comic", app: "comic", make: "storybook", treasure: "ink", module: "storybook" };
+const LOOKS: Record<string, Style> = { story: "storybook", discover: "comic", app: "comic", make: "storybook", memory: "ink", learn: "comic", module: "storybook" };
 const isPlace = (word: string | undefined): word is PlaceName => (PLACES as readonly string[]).includes(word ?? "");
 const isTime = (word: string | undefined): word is Time => (TIMES as readonly string[]).includes(word ?? "");
 /** `from` is where a story begins, when that is known. */

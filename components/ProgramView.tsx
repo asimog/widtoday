@@ -20,7 +20,8 @@ const experiences: Record<Exclude<LibraryId, "module" | LifeId>, () => Promise<{
   guided: () => import("./experiences/guided"),
   discover: () => import("./experiences/discover"),
   make: () => import("./experiences/make"),
-  treasure: () => import("./experiences/treasure"),
+  memory: () => import("./experiences/memory"),
+  learn: () => import("./experiences/learn"),
 };
 const loaded = new Map<string, Library>();
 

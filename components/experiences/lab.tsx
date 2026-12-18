@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { defineComponent, useIsStreaming } from "@openuidev/react-lang";
 import { Pause, Play, RotateCcw } from "lucide-react";
+import { animate } from "animejs";
 import { z } from "zod/v4";
 import { listOf, shown, useCalm } from "@/components/kit";
 import { tidy } from "@/shared/lab/flows";
@@ -16,6 +17,33 @@ import { inWorld } from "./lab-parts";
 const LONGEST = 0.05;
 /** Meters are read this often, in pictures. Faster than anyone can read would only be a blur. */
 const READ_EVERY = 8;
+
+/**
+ * A ring that flashes out where something hits or suddenly slows, so an impact can be seen. anime.js
+ * moves its size and fade; the canvas draws it each picture. Only how it looks: nothing in the world changes.
+ */
+type Burst = { x: number; y: number; r: number; alpha: number; colour: string };
+const BURST_COLOURS = ["#ffd166", "#7d86ff", "#4ccb7a", "#ff7a6e"];
+function drawBursts(canvas: HTMLCanvasElement, bursts: Burst[]) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  for (const each of bursts) {
+    if (each.alpha <= 0.01) continue;
+    ctx.save();
+    ctx.globalAlpha = each.alpha;
+    ctx.strokeStyle = each.colour;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(each.x, each.y, each.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = each.alpha * 0.35;
+    ctx.fillStyle = each.colour;
+    ctx.beginPath();
+    ctx.arc(each.x, each.y, each.r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
 
 type Running = { name: string; lab: Lab };
 /** Where a world and what measures it meet. Each discovery has one. */
@@ -108,6 +136,10 @@ function Running({ given, names, looks }: { given: LabWorld[]; names: string[]; 
     let last: number | null = null;
     let seen = true;
     const views = new Map<HTMLCanvasElement, View>();
+    // Where each named thing was, and how fast it went, so a sudden stop shows as a burst.
+    const motion = new Map<string, { at: [number, number]; speed: number }>();
+    const bursts = new Map<HTMLCanvasElement, Burst[]>();
+    let flashes = 0;
     const watch = new IntersectionObserver(([one]) => void (seen = one?.isIntersecting ?? true));
     if (box.current) watch.observe(box.current);
     const show = (now: number) => {
@@ -129,6 +161,23 @@ function Running({ given, names, looks }: { given: LabWorld[]; names: string[]; 
           const px = paint(canvas, panel, view);
           const scale = Math.abs(px([1, 0])[0] - px([0, 0])[0]);
           spots.current[at - 1] = panel.named.map((one) => ({ id: one.id, at: px(one.at), r: Math.max(one.r * scale, 22) }));
+          if (runs && by > 0 && !calm) {
+            for (const one of spots.current[at - 1]!) {
+              const key = `${at}:${one.id}`;
+              const was = motion.get(key);
+              const speed = was ? Math.hypot(one.at[0] - was.at[0], one.at[1] - was.at[1]) / by : 0;
+              // Fast, then suddenly much slower: it hit something.
+              if (was && was.speed > 140 && speed < was.speed * 0.35) {
+                const burst: Burst = { x: one.at[0], y: one.at[1], r: one.r * 0.4, alpha: 0.9, colour: BURST_COLOURS[flashes++ % BURST_COLOURS.length]! };
+                const list = bursts.get(canvas) ?? [];
+                list.push(burst);
+                bursts.set(canvas, list.slice(-12));
+                animate(burst, { r: one.r * 2.6, alpha: 0, duration: 650, ease: "outExpo" });
+              }
+              motion.set(key, { at: one.at, speed });
+            }
+          }
+          drawBursts(canvas, bursts.get(canvas) ?? []);
         }
       }
       if (count++ % READ_EVERY === 0) {
@@ -141,7 +190,7 @@ function Running({ given, names, looks }: { given: LabWorld[]; names: string[]; 
       cancelAnimationFrame(frame);
       watch.disconnect();
     };
-  }, [bench, forces, ready, runs, slow]);
+  }, [bench, calm, forces, ready, runs, slow]);
 
   const moves = ready?.labs.some((each) => each.laws.includes("motion"));
   const again = () => {
@@ -243,13 +292,32 @@ export const Meter = defineComponent({
     return (
       <dl className="wt-stat wt-meter">
         <dt>{shown(props.label)}</dt>
-        {(values.length ? values : [{ name: "", value: null }]).map(({ name, value }, index) => <dd key={index}>{name && <small>{name} </small>}{value === null ? <span className="wt-not-yet">Not yet</span> : unitOf(measure, value)}</dd>)}
+        {(values.length ? values : [{ name: "", value: null }]).map(({ name, value }, index) => <dd key={index}>{name && <small>{name} </small>}{value === null ? <span className="wt-not-yet">Not yet</span> : <Gliding value={value} say={(each) => unitOf(measure, each)} />}</dd>)}
       </dl>
     );
   },
 });
 
-const LINES = ["#2f3cf0", "#e0562f", "#1d8a3c", "#6d4df2"];
+/** A reading that glides to its new value with anime.js, instead of jumping. */
+function Gliding({ value, say }: { value: number; say: (value: number) => string }) {
+  const calm = useCalm();
+  const shown = useRef<HTMLSpanElement>(null);
+  const now = useRef({ value });
+  useEffect(() => {
+    const target = shown.current;
+    if (!target) return;
+    if (calm || !Number.isFinite(value)) {
+      now.current.value = value;
+      target.textContent = say(value);
+      return;
+    }
+    const run = animate(now.current, { value, duration: 420, ease: "outQuad", onUpdate: () => void (target.textContent = say(now.current.value)) });
+    return () => void run.pause();
+  }, [calm, say, value]);
+  return <span ref={shown}>{say(value)}</span>;
+}
+
+const LINES = ["#7d86ff", "#ff8a5c", "#4ccb7a", "#c08bff"];
 export const Graph = defineComponent({
   name: "Graph",
   description: "Draws how something measured changes while the World runs. At most one.",

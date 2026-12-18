@@ -26,7 +26,8 @@ export const features: Feature[] = [
   { id: "stories", name: "Stories", group: "experience" },
   { id: "characters", name: "Characters and worlds", group: "experience" },
   { id: "science", name: "Science and discovery", group: "experience" },
-  { id: "studio", name: "Art and inventions", group: "experience" },
+  { id: "learning", name: "Learning with a tutor", group: "experience" },
+  { id: "studio", name: "Scrapbooks, cards and drawings", group: "experience" },
   { id: "memories", name: "Memories and albums", group: "experience" },
   { id: "collections", name: "Collections and quests", group: "experience" },
 

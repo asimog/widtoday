@@ -86,7 +86,8 @@ export const CATEGORIES: { name: string; types: string[] }[] = [
   { name: "Stories", types: ["story"] },
   { name: "Apps", types: ["app"] },
   { name: "Discoveries", types: ["discover"] },
-  { name: "Creations", types: ["make", "treasure"] },
+  { name: "Creations", types: ["make", "memory"] },
+  { name: "Lessons", types: ["learn"] },
   { name: "Shared with me", types: [SHARED] },
 ];
 /** Where a thing has the whole page to itself. */

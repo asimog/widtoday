@@ -21,7 +21,8 @@ export const domains: Record<string, Domain> = {
   stories: { about: "told and playable stories", capabilities: ["starting"] },
   characters: { about: "characters, worlds and places to reuse in stories and pictures" },
   science: { about: "molecules, planets and how things work, with trusted facts" },
-  studio: { about: "scrapbooks, cards and drawings" },
+  learning: { about: "being taught a subject step by step by a tutor who asks questions and gives things to try" },
+  studio: { about: "scrapbooks, greeting cards and drawings" },
   memories: {
     about: "memories, recordings, photos, albums, family recipes, the family tree and the family's history",
     capabilities: ["media", "history", "people"],

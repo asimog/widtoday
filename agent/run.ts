@@ -310,8 +310,8 @@ async function work(
         understood.modules = [];
         understood.kind = "make";
       }
-      // A new story or treasure is never the same as a screen they have, even one about the same thing.
-      if (understood.kind === "make" && ["story", "guided", "make", "treasure", "discover"].includes(card ?? understood.card)) understood.modules = [];
+      // A new story, memory or lesson is never the same as a screen they have, even one about the same thing.
+      if (understood.kind === "make" && ["story", "guided", "make", "memory", "discover", "learn"].includes(card ?? understood.card)) understood.modules = [];
       if (!selected && !card && understood.story) return await remake(understood.story);
       const settled = await settle(session, request, selected, understood, all);
       if ("type" in settled) return settled;

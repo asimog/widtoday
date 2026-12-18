@@ -51,7 +51,7 @@ export const Shelf = defineComponent({
 
 export const StartCard = defineComponent({
   name: "StartCard",
-  description: "A drawn card that starts something new: a told story, a story with choices, a discovery, something to make, or a treasured object. Pressing it opens the box to ask in.",
+  description: "A drawn card that starts something new: a told story, a story with choices, a discovery, a lesson, something to make, or a treasured object. Pressing it opens the box to ask in.",
   props: z.object({ card: z.enum(CARDS), label: z.string().optional(), idea: z.string().optional().describe("words already filled in, such as A story about a lantern in the woods") }),
   component: function StartCardView({ props }) {
     const { start } = useContext(Doing);

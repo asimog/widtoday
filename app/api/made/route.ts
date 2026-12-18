@@ -5,7 +5,7 @@ import { NotValid } from "@/server/permissions/refusals";
 
 export const maxDuration = 300;
 
-const body = z.object({ story: z.uuid(), part: z.string().max(60), kind: z.enum(["picture", "narration"]), scene: z.string().max(2000).optional() });
+const body = z.object({ story: z.uuid(), part: z.string().max(60), kind: z.enum(["picture", "narration"]), scene: z.string().max(2000).optional(), page: z.number().int().min(1).max(200).optional() });
 
 /** A picture or a reading for part of a story. An empty answer means: use the drawing, or the browser's own voice. */
 export async function POST(request: Request) {

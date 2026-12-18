@@ -8,7 +8,7 @@ import { DrawnPicture } from "@/components/art/picture";
 import { KnownLooks } from "@/components/art/scene";
 import { PLACES, TIMES, type PlaceName, type Time } from "@/components/art/doodle/places";
 import { lookIn } from "@/components/art/doodle/people";
-import { keyed, listOf, shown } from "@/components/kit";
+import { keyed, shown } from "@/components/kit";
 import { AGES, FEELINGS, POSES, type Look } from "@/shared/looks";
 import { seeded } from "@/shared/seed";
 
@@ -157,94 +157,43 @@ export const DrawingPad = defineComponent({
   },
 });
 
-const NOTES = ["C4", "D4", "E4", "G4", "A4", "C5"];
-const BEATS = 8;
-
-export const BeatMaker = defineComponent({
-  name: "BeatMaker",
-  description: "A small music box: press squares to place notes, and it plays them round and round.",
+/** A greeting card that stands closed with its front, and opens on a press to the message inside. */
+export const GreetingCard = defineComponent({
+  name: "GreetingCard",
+  description: "A greeting card that opens: a front with a title and one picture piece, and a message inside, signed. Enough by itself on the board.",
   props: z.object({
-    speed: z.number().describe("beats a minute, from 60 to 160"),
-    notes: z.array(z.string()).describe('where it starts, as "row:beat" from 0:0 to 5:7, where row 0 is the lowest note'),
+    front_title: z.string().max(60),
+    front: z.union([PicturePiece.ref, PhotoPiece.ref, StickerPiece.ref]),
+    message: z.string().max(600),
+    from: z.string().max(80),
+    colour: z.enum(COLOURS).optional(),
   }),
-  component: function BeatMakerView({ props }) {
-    const [placed, setPlaced] = useState<Set<string> | null>(null);
-    const on = placed ?? new Set(listOf(props.notes).map(shown));
-    const [beat, setBeat] = useState<number | null>(null);
-    const playing = useRef<{ stop: () => void } | null>(null);
-    const latest = useRef(on);
-    useEffect(() => {
-      latest.current = on;
-    });
-    useEffect(() => () => playing.current?.stop(), []);
-    const start = async () => {
-      if (playing.current) {
-        playing.current.stop();
-        playing.current = null;
-        setBeat(null);
-        return;
-      }
-      const Tone = await import("tone");
-      // Browsers only allow sound after a press, and this is one.
-      await Tone.start();
-      const voice = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.8 } }).toDestination();
-      voice.volume.value = -10;
-      let at = 0;
-      const loop = new Tone.Loop((time) => {
-        const now = at % BEATS;
-        NOTES.forEach((note, row) => latest.current.has(`${row}:${now}`) && voice.triggerAttackRelease(note, "8n", time));
-        Tone.getDraw().schedule(() => setBeat(now), time);
-        at++;
-      }, "8n").start(0);
-      Tone.getTransport().bpm.value = Math.min(160, Math.max(60, Number(props.speed) || 100));
-      Tone.getTransport().start();
-      playing.current = {
-        stop: () => {
-          loop.dispose();
-          Tone.getTransport().stop();
-          voice.dispose();
-        },
-      };
-      setBeat(0);
-    };
+  component: function GreetingCardView({ props, renderNode }) {
+    const [open, setOpen] = useState(false);
+    const leaf = useRef<HTMLDivElement>(null);
     return (
-      <div className="wt-beats">
-        <div className="wt-beat-grid" role="group" aria-label="Notes">
-          {NOTES.map((note, row) => row)
-            .reverse()
-            .flatMap((row) =>
-              Array.from({ length: BEATS }, (_, column) => {
-                const key = `${row}:${column}`;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={on.has(key)}
-                    aria-label={`${NOTES[row]}, beat ${column + 1}`}
-                    data-now={beat === column}
-                    onClick={() => {
-                      const next = new Set(on);
-                      if (!next.delete(key)) next.add(key);
-                      setPlaced(next);
-                    }}
-                  />
-                );
-              }),
-            )}
-        </div>
-        <button type="button" className="wt-button" onClick={() => void start()}>
-          {beat === null ? "Play" : "Stop"}
+      <div className="wt-greeting" data-open={open} data-colour={props.colour ?? "rose"}>
+        <button type="button" className="wt-greeting-card" aria-expanded={open} aria-label={open ? "Close the card" : `Open the card: ${shown(props.front_title)}`} onClick={() => setOpen(!open)}>
+          <div className="wt-greeting-inside">
+            <p>{shown(props.message)}</p>
+            <strong>{shown(props.from)}</strong>
+          </div>
+          <div className="wt-greeting-front" ref={leaf}>
+            <div className="wt-greeting-picture">{renderNode(props.front)}</div>
+            <h3>{shown(props.front_title)}</h3>
+            <small>{open ? "" : "Press to open"}</small>
+          </div>
         </button>
       </div>
     );
   },
 });
 
-const pieces = [TitlePiece, PhotoPiece, PicturePiece, NotePiece, StickerPiece, TicketPiece, DrawingPad, BeatMaker] as const;
+const pieces = [TitlePiece, PhotoPiece, PicturePiece, NotePiece, StickerPiece, TicketPiece, DrawingPad, GreetingCard] as const;
 
 export const Creation = defineComponent({
   name: "Creation",
-  description: "Something made: a scrapbook page, a card, a poster, a drawing or a tune, on a board of its own.",
+  description: "Something made: a scrapbook page, a greeting card or a drawing, on a board of its own.",
   props: z.object({ title: z.string(), board: z.enum(["cork", "linen", "night", "sky"]), pieces: z.array(z.union(pieces.map((piece) => piece.ref) as never)) }),
   component: function CreationView({ props, renderNode }) {
     const ready = usePaper();
@@ -266,9 +215,9 @@ export const library = createLibrary({
       name: "The board",
       components: ["Creation", ...pieces.map((piece) => piece.name)],
       notes: [
-        "- A scrapbook page, card or poster starts with a TitlePiece and has 3 to 7 pieces.",
-        "- Use DrawingPad when the person wants to draw, and BeatMaker when they want music. Each is enough by itself.",
-        "- A BeatMaker starts with 6 to 14 notes that make a pleasant tune.",
+        "- A scrapbook page starts with a TitlePiece and has 3 to 7 pieces.",
+        "- A greeting card is one GreetingCard: a warm front and a message inside in the person's own voice. A TitlePiece or a NotePiece may sit beside it.",
+        "- Use DrawingPad when the person wants to draw. It is enough by itself.",
       ],
     },
   ],

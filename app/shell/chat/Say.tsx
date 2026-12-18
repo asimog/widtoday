@@ -35,6 +35,11 @@ export function Say({ onMore, changes }: { onMore?: () => void; changes?: boolea
   // A chat that hasn't begun is their own, so everything in it is for WidToday.
   const always = !selected || thread?.always !== false;
   const card = draft?.how?.card ? cardOf(draft.how.card) : null;
+  // A story can have the family in it, and be as long as someone likes. Both go into the words asked.
+  const telling = card?.id === "story" || card?.id === "guided";
+  const lengths = card?.id === "guided" ? [6, 10, 15] : [10, 20, 30];
+  const [withFamily, setWithFamily] = useState(false);
+  const [length, setLength] = useState<number | null>(null);
 
   // Something elsewhere asked for this: words to finish in the box. Auto-sent drafts run after the new chat starts.
   useEffect(() => {
@@ -53,14 +58,18 @@ export function Say({ onMore, changes }: { onMore?: () => void; changes?: boolea
   }, [words]);
 
   const submit = () => {
-    const text = words.trim();
+    const said = words.trim();
     const how = draft?.how;
-    if ((!text && !how?.story) || running || busy) return;
+    if ((!said && !how?.story) || running || busy) return;
+    const unit = card?.id === "guided" ? "choices" : "pages";
+    const text = telling && said ? [said, withFamily ? "With my family in it, by name." : "", length && !/\d/.test(said) ? `${length} ${unit} long.` : ""].filter(Boolean).join(" ") : said;
     send(text || "Go on", { how, call: call || Boolean(how), text, things: photos.map((each) => each.id) });
     setPhotos([]);
     setWords("");
     setCall(false);
     setDraft(null);
+    setWithFamily(false);
+    setLength(null);
   };
   const attach = async (kind: "photo" | "voice", file: Blob, seconds?: number) => {
     setBusy(true);
@@ -91,6 +100,16 @@ export function Say({ onMore, changes }: { onMore?: () => void; changes?: boolea
         <div className={styles.kind}>
           <span>{draft.label ?? card?.name}</span>
           <button type="button" aria-label="Never mind" onClick={() => (setDraft(null), setWords(""))}><X aria-hidden /></button>
+        </div>
+      )}
+      {telling && (
+        <div className={styles.story_options} role="group" aria-label="How the story is made">
+          <button type="button" role="switch" aria-checked={withFamily} onClick={() => setWithFamily(!withFamily)}>With my family in it</button>
+          {lengths.map((each) => (
+            <button key={each} type="button" role="radio" aria-checked={length === each} onClick={() => setLength(length === each ? null : each)}>
+              {each} {card?.id === "guided" ? "choices" : "pages"}
+            </button>
+          ))}
         </div>
       )}
       {photos.length > 0 && (

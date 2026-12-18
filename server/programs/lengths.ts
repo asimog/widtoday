@@ -7,8 +7,9 @@ import { programStrings, statementsOf } from "./check";
  * so the rule is said in the prompt and checked here, from the same numbers.
  */
 const lengthsOf = (library: LibraryId) => {
-  const { storyPages, storyLeastPages, bookPageWords, slideWords, momentWords, storyPartWords } = limits();
-  const told = { least: storyLeastPages, most: storyPages };
+  const { storyMostLength, bookPageWords, slideWords, momentWords, storyPartWords } = limits();
+  // A told story is planned, then written a few pages at a time. Each asking says how many.
+  const told = { least: 1, most: storyMostLength };
   if (library === "book") return { pages: ["BookPage", "PhotoPage"], called: "page", words: bookPageWords, ...told };
   if (library === "slides") return { pages: ["StorySlide"], called: "slide", words: slideWords, ...told };
   if (library === "dream") return { pages: ["Moment", "DustMoment"], called: "moment", words: momentWords, ...told };
@@ -19,7 +20,7 @@ const lengthsOf = (library: LibraryId) => {
 export function lengthRule(library: LibraryId): string[] {
   const rule = lengthsOf(library);
   if (!rule) return [];
-  return [library === "guided" ? `Write only the one part you are asked for, in at most ${rule.words} words.` : `Write ${rule.least} to ${rule.most} ${rule.called}s, each with at most ${rule.words} words.`];
+  return [library === "guided" ? `Write only the one part you are asked for, in at most ${rule.words} words.` : `Write exactly the ${rule.called}s you are asked for, each a statement of its own with at most ${rule.words} words.`];
 }
 
 const count = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;

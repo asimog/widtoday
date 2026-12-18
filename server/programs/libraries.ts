@@ -7,7 +7,8 @@ import guidedSpec from "@/components/generated/guided.spec.json";
 import makeSpec from "@/components/generated/make.spec.json";
 import moduleSpec from "@/components/generated/module.spec.json";
 import slidesSpec from "@/components/generated/slides.spec.json";
-import treasureSpec from "@/components/generated/treasure.spec.json";
+import memorySpec from "@/components/generated/memory.spec.json";
+import learnSpec from "@/components/generated/learn.spec.json";
 import houseSpec from "@/components/generated/house.spec.json";
 import rotaSpec from "@/components/generated/rota.spec.json";
 import moneySpec from "@/components/generated/money.spec.json";
@@ -30,7 +31,7 @@ export type Spec = LibrarySpec & { schema: NonNullable<LibrarySpec["schema"]> };
 
 /** What each component library holds, made from the components themselves. */
 export const specs = {
-  module: moduleSpec, book: bookSpec, slides: slidesSpec, dream: dreamSpec, guided: guidedSpec, discover: discoverSpec, make: makeSpec, treasure: treasureSpec,
+  module: moduleSpec, book: bookSpec, slides: slidesSpec, dream: dreamSpec, guided: guidedSpec, discover: discoverSpec, make: makeSpec, memory: memorySpec, learn: learnSpec,
   house: houseSpec, rota: rotaSpec, money: moneySpec, shelf: shelfSpec, longstory: longstorySpec, recipes: recipesSpec, year: yearSpec, digital: digitalSpec, letters: lettersSpec, familytree: familytreeSpec, school: schoolSpec, pet: petSpec, council: councilSpec, skills: skillsSpec, borrow: borrowSpec, gifts: giftsSpec,
 } as unknown as Record<LibraryId, Spec>;
 

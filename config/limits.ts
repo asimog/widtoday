@@ -58,7 +58,7 @@ const definitions = {
   planChoices: limit("PLAN_CHOICES", 8, whole),
   planLooksToKeep: limit("PLAN_LOOKS_TO_KEEP", 12, whole),
   storySavedPoints: limit("STORY_SAVED_POINTS", 3, whole),
-  partCharacters: limit("STORY_PART_CHARACTERS", 8000, whole),
+  partCharacters: limit("STORY_PART_CHARACTERS", 40000, whole),
   placeCharacters: limit("PLACE_CHARACTERS", 50_000, whole),
   /** How far back the catch-up list goes. */
   catchUpDays: limit("CATCH_UP_DAYS", 14, whole),
@@ -80,8 +80,12 @@ const definitions = {
   chatSeconds: limit("CHAT_SECONDS", 6, whole),
 
   /** How long stories are. The prompt and the checks both read these. */
-  storyPages: limit("STORY_PAGES", 8, whole),
-  storyLeastPages: limit("STORY_LEAST_PAGES", 3, whole),
+  /** A told story is written this many pages at a time, the next ones while the reader is near the end. */
+  storyBatch: limit("STORY_BATCH", 5, whole),
+  /** Pages a told story has when no number is asked for, and the fewest it may have. */
+  storyLength: limit("STORY_LENGTH", 10, whole),
+  /** The most pages a told story may have, or steps an adventure may go. */
+  storyMostLength: limit("STORY_MOST_LENGTH", 60, whole),
   bookPageWords: limit("BOOK_PAGE_WORDS", 45, whole),
   slideWords: limit("SLIDE_WORDS", 28, whole),
   momentWords: limit("MOMENT_WORDS", 24, whole),

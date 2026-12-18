@@ -39,16 +39,16 @@ export const startStory = guarded(
     feature,
     kind: "save",
     begins: {
-      what: (input: { title: string; theme: Theme; shape?: StoryShape; share_with?: Share[] }) => `start a story called "${input.title}"`,
+      what: (input: { title: string; theme: Theme; shape?: StoryShape; share_with?: Share[]; length?: number; beats?: string[] }) => `start a story called "${input.title}"`,
       affects: (input) => (input.share_with ?? []).map((share) => share.person),
     },
   },
-  async (context, { title, theme, shape, share_with }) => {
+  async (context, { title, theme, shape, share_with, length, beats }) => {
     const name = title.trim();
     if (!name) throw new NotValid("Give the story a name first.");
     if (shape) mustFinish(checkStory(shape));
     const id = await createThing(context, "story", share_with);
-    await context.db.insert(stories).values({ id, title: name, theme, kind: shape ? "playable" : "told", shape });
+    await context.db.insert(stories).values({ id, title: name, theme, kind: shape ? "playable" : "told", shape, length: length ?? null, beats: beats ?? null });
     await index(context, { id, kind: "story", title: name, words: shape?.parts.map((part) => part.outline) });
     return { id, title: name, kind: shape ? ("playable" as const) : ("told" as const) };
   },
@@ -153,6 +153,37 @@ async function recordingOf(context: Context, id: string) {
 }
 
 /** Opens a story where this reader left it. `written` is false when the part still has to be written. */
+/** A told story's plan, and how far it is written, for writing the next pages. */
+export const toldPlan = guarded(
+  { name: "see_told_plan", feature, kind: "read", touches: (input: { id: string }) => at("see")(input) },
+  async (context, { id }) => {
+    const story = await storyOf(context, id);
+    if (story.shape) throw new NotValid("This story is played, not told.");
+    const [part] = await context.db.select().from(storyParts).where(and(eq(storyParts.storyId, id), eq(storyParts.key, "1")));
+    return { title: story.title, theme: story.theme, version: story.version, length: story.length, beats: story.beats ?? [], scene: part?.scene ?? null, narrative: part?.narrative ?? "" };
+  },
+);
+
+/**
+ * The next pages of a told story, as planned. Anyone who may read it brings them on by reading near
+ * the end, so this needs only "see". The new program must keep every page the old one had.
+ */
+export const growTold = guarded(
+  { name: "grow_told", feature, kind: "save", touches: (input: { id: string; narrative: string; scene: CheckedProgram; pages: number }) => at("see")(input) },
+  async (context, { id, narrative, scene, pages }) => {
+    const story = await storyOf(context, id, true);
+    if (story.shape || !story.length) throw new NotValid("This story doesn't go on.");
+    if (pages > story.length) throw new NotValid("That is more pages than the story has.");
+    const [part] = await context.db.select().from(storyParts).where(and(eq(storyParts.storyId, id), eq(storyParts.key, "1")));
+    if (!part?.scene) throw new NotFound();
+    const words = narrative.trim();
+    if (!words.startsWith(part.narrative.trim().slice(0, 200))) throw new NotValid("The pages already written must stay as they were.");
+    if (words.length > limits().partCharacters) throw new NotValid("That story is too long.");
+    await context.db.update(storyParts).set({ narrative: words, scene, library: libraryVersion }).where(and(eq(storyParts.storyId, id), eq(storyParts.key, "1")));
+    return { id, pages };
+  },
+);
+
 export const openStory = guarded(
   { name: "open_story", feature, kind: "read", touches: (input: Reading) => at("see")(input) },
   async (context, reading) => {
@@ -179,7 +210,7 @@ export const openStory = guarded(
       const part = await partAt(String(page));
       // A story written as one program keeps which of its own pages someone was on.
       const leaf = Number((place?.state as { leaf?: number } | undefined)?.leaf ?? 0);
-      return { ...about, leaf, key: String(page), written: part !== null, part, parts: all!.count, choices: [], ended: false, has: [], placeVersion: place?.version ?? 0 };
+      return { ...about, leaf, key: String(page), written: part !== null, part, parts: all!.count, choices: [], ended: false, has: [], placeVersion: place?.version ?? 0, length: story.length };
     }
     const state = (place?.state as StoryState | undefined) ?? begin(story.shape);
     const part = await partAt(state.at);
@@ -195,6 +226,7 @@ export const openStory = guarded(
       ended: partOf(story.shape, state.at)?.ending ?? false,
       has: state.has.map((item) => story.shape!.items[item] ?? item),
       placeVersion: place?.version ?? 0,
+      length: story.length,
     };
   },
 );

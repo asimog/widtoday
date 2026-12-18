@@ -147,16 +147,9 @@
 .wt-tree-alone { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .wt-tree-alone p { flex-basis: 100%; margin: 0; color: var(--quiet); }
 .wt-tree-paper > i { background: var(--edge) !important; }
-.wt-treasure { display: grid; gap: 1rem; }
-.wt-treasure h2 { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
-.wt-treasure > p { margin: 0; font-size: 1.125rem; line-height: 1.6; }
 .wt-came-from { color: var(--quiet); font-weight: 600; }
-.wt-turn-around { margin: 0; display: grid; gap: 0.75rem; }
-.wt-turn-around figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .wt-stage { block-size: 22rem; border-radius: 1.25rem; overflow: hidden; background: #ece6da; cursor: grab; touch-action: pan-y; }
 .wt-stage canvas { touch-action: pan-y !important; }
-.wt-treasure-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
-.wt-treasure-photos img { width: 100%; border-radius: 1rem; }
 .wt-page-photo { display: block; max-inline-size: 100%; max-block-size: 60%; margin-inline: auto; border-radius: 0.75rem; object-fit: contain; }
 .wt-sheet { display: grid; align-content: center; justify-items: center; gap: 1.5rem; min-block-size: 34rem; padding: 2rem; border-radius: 1rem; background: #fff; color: #2d2440; box-shadow: 0 2px 8px rgb(var(--shade) / 12%); break-inside: avoid; }
 .wt-sheet .wt-scene { max-inline-size: 34rem; }

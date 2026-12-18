@@ -120,7 +120,7 @@ export function LiveScreen({ module, fresh = false, draft }: { module: ModuleVie
           {!onHome && <Do onClick={() => (close(), void addToHome())}>Add to my home</Do>}
           {module.mine && others && <Do onClick={() => (close(), setSheet("share"))}>Share it</Do>}
           {module.mine && others && isScreen(library) && <Do onClick={() => (close(), setSheet("offer"))}>Put it on someone&apos;s home</Do>}
-          {["make", "treasure"].includes(library) && <StorybookButton id={id} />}
+          {["make", "memory"].includes(library) && <StorybookButton id={id} />}
           {library === "make" && <Do onClick={() => (close(), setTimeout(() => print(), 300))}>Print it</Do>}
           {module.mayChange && module.version > 1 && <Do onClick={() => (close(), setSheet("history"))}>Earlier versions</Do>}
           {module.mine && (
