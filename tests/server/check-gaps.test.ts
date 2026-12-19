@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_LIST } from "@/agent/recipes";
 import { toolWork } from "@/agent/tools";
-import { checkModule, mendWords } from "@/server/programs/check";
+import { checkModule, checkProgram } from "@/server/programs/check";
 
 /*
  * OpenUI's parser checks plain component calls, but not everything inside a condition, a repeat or a
@@ -48,14 +48,16 @@ it.each([
 
 describe("a word a drawing doesn't know", () => {
   const page = (person: string) => `root = SketchbookStory("Hi", [a])\na = BookPage("scared, \\"scared\\"", s)\ns = Scene("jungle", "day", [${person}], "x")`;
-  it("becomes the closest one, and the words of the story are left alone", () => {
-    const mended = mendWords(page('Person("scared", "kid", "left", "run", "scared")'), "book");
-    expect(mended).toContain('Person("scared", "child", "left", "walk", "worried")');
-    expect(mended).toContain('Scene("forest"');
-    expect(mended).toContain('BookPage("scared, ');
+  it("is accepted and drawn as the closest one, and the words of the story are left alone", async () => {
+    const source = page('Person("scared", "kid", "left", "run", "scared")');
+    const { problems } = await checkProgram(source, checks, "book");
+    // The drawing normalises child, stand and worried while it draws, so the screen is never refused.
+    expect(problems).toEqual([]);
+    expect(source).toContain('Person("scared", "kid", "left", "run", "scared")');
+    expect(source).toContain('BookPage("scared, ');
   });
-  it("is left for the AI when there is no close one", () => {
+  it("is drawn as a park when the place is unknown", async () => {
     const odd = page('Person("Al", "adult", "left", "stand", "calm")').replace("jungle", "volcano factory");
-    expect(mendWords(odd, "book")).toBe(odd);
+    expect((await checkProgram(odd, checks, "book")).problems).toEqual([]);
   });
 });

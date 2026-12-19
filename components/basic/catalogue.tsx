@@ -32,7 +32,7 @@ const act = action().optional();
 export const Divider = defineComponent({ name: "Divider", description: "A quiet line between two parts.", props: z.object({}), component: () => <hr className="wt-divider" /> });
 export const Badge = defineComponent({ name: "Badge", description: "A small word about how something stands, such as Due today.", props: z.object({ text, tone }), component: ({ props }) => <span className="wt-badge" data-tone={props.tone ?? "normal"}>{shown(props.text)}</span> });
 export const Empty = defineComponent({
-  name: "Empty", description: "What belongs here when nothing does yet, and one way to begin.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.string().optional().describe("a place to recognise above the words, such as kitchen, shop, garden, park or street; anything else shows a sprout with a sparkle") }),
+  name: "Empty", description: "What belongs here only when nothing does yet, and one way to begin. Put it behind @Count(rows.rows) == 0, so it never shows beside rows that are there.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.string().optional().describe("a place to recognise above the words, such as kitchen, shop, garden, park or street; anything else shows a sprout with a sparkle") }),
   component: function EmptyView({ props }) {
     const { press, busy } = usePress(props.label ?? "Begin", props.action);
     const place = props.picture && (PLACES as readonly string[]).includes(props.picture) ? (props.picture as PlaceName) : null;

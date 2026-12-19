@@ -7,8 +7,8 @@
 /* One thing to type and its button stand beside each other. Everything else takes the whole width. */
 :is(.wt-panel, .wt-section-in) > * { grid-column: 1 / -1; }
 /* A day picker keeps its input one level down, so it counts as a field too. */
-:is(.wt-panel, .wt-section-in) > .wt-field:is(:has(> input:not([type="range"])), .wt-day-picker):has(+ .wt-button):not(.wt-field + .wt-field) { grid-column: 1; }
-:is(.wt-panel, .wt-section-in) > .wt-field:is(:has(> input:not([type="range"])), .wt-day-picker):not(.wt-field + .wt-field) + .wt-button { grid-column: 2; align-self: end; min-inline-size: 0; }
+:is(.wt-panel, .wt-section-in, .wt-stack) > .wt-field:is(:has(> input:not([type="range"])), .wt-day-picker):has(+ .wt-button):not(.wt-field + .wt-field) { grid-column: 1; }
+:is(.wt-panel, .wt-section-in, .wt-stack) > .wt-field:is(:has(> input:not([type="range"])), .wt-day-picker):not(.wt-field + .wt-field) + .wt-button { grid-column: 2; align-self: end; min-inline-size: 0; }
 .wt-panel, .wt-section-in, .wt-stack, .wt-row, .wt-card { container-type: inline-size; }
 .wt-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; min-width: 0; }
 .wt-panel h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
@@ -462,7 +462,7 @@ ol.wt-lines { list-style: decimal; }
   :is(.wt-panel, .wt-section-in, .wt-stack) > .wt-card:not(.wt-piece-card):is(.wt-card + .wt-card, :has(+ .wt-card)) { grid-column: span 1; }
   :is(.wt-panel, .wt-section-in) > .wt-button { justify-self: start; min-inline-size: 12rem; }
   /* A button in a form is as wide as its words. The 12rem is for a panel that is only a button. */
-  :is(.wt-panel, .wt-section-in):has(.wt-field) > .wt-button { min-inline-size: 0; }
+  :is(.wt-panel, .wt-section-in, .wt-stack):has(.wt-field) > .wt-button { min-inline-size: 0; }
   .wt-card:only-child > img { aspect-ratio: 21 / 9; }
   .wt-field { max-inline-size: 32rem; }
   .wt-day-picker { max-inline-size: none; }

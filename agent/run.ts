@@ -27,7 +27,6 @@ import { peopleInChat, sendMessage, type ChatWith } from "@/server/family";
 import { blockedIn, soundsWorried } from "@/server/safety";
 import { cardOf, isScreen, type CardId, type LibraryId } from "@/shared/experiences";
 import { LIVES, type LifeId } from "@/shared/life";
-import { domains } from "@/shared/domains";
 import { isCancelled, reserve, saveDraft, setJob, startJob } from "@/server/jobs";
 import type { Session } from "@/server/people";
 import { discard } from "@/server/permissions/guard";
@@ -67,12 +66,32 @@ export type AskInput = {
 /** The app something is made for: one that is there, or one to make around it. */
 type ForApp = { id: string; title: string; subject: string } | { name: string; subject: string; icon: string };
 
-/** The words a part of home is asked about by, so a request can be recognised without the sorter. */
+/** The words each part of home is asked about by. Kept small on purpose: a broad word such as
+ * "things" or "home" must never make a child's own request look like it is about something off. */
+const KEYWORDS: Record<string, readonly string[]> = {
+  lists: ["list", "lists", "groceries", "shopping", "packing", "todo"],
+  tasks: ["task", "tasks", "chore", "chores", "job", "jobs", "rota", "duties"],
+  events: ["calendar", "event", "events", "birthday", "birthdays"],
+  expenses: ["money", "expense", "expenses", "spending", "budget", "bills", "income", "savings", "costs"],
+  reminders: ["reminder", "reminders"],
+  trackers: ["tracker", "trackers", "tracking"],
+  dreams: ["dream", "dreams", "hopes"],
+  careers: ["career", "careers"],
+  milestones: ["milestone", "milestones"],
+  projects: ["project", "projects"],
+  dependents: ["dependent", "dependents"],
+  documents: ["document", "documents", "passport", "papers"],
+  information: ["contact", "contacts", "emergency", "allergies", "allergy"],
+  family: ["messages", "groups", "feed", "vote"],
+  medicines: ["medicine", "medicines", "medication", "dose", "doses"],
+  appointments: ["doctor", "appointment", "appointments"],
+  routines: ["routine", "routines"],
+  checkins: ["checkin", "checkins"],
+  planning: ["will", "planner", "planning", "died", "estate"],
+  web: ["web", "internet", "online"],
+};
 const wordsAbout = (feature: { id: string; name: string }) =>
-  `${feature.name} ${domains[feature.id]?.about ?? ""}`
-    .toLowerCase()
-    .split(/[^a-z]+/)
-    .filter((word) => word.length >= 4);
+  (KEYWORDS[feature.id] ?? feature.name.toLowerCase().split(/[^a-z-]+/)).filter((word) => word.length >= 4);
 
 /** What happened inside one request, for tests and for studying failures. Never sent to a browser. */
 export type Trace = {
@@ -356,11 +375,9 @@ async function work(
       ...all.agentTools.map((tool) => tool.feature),
     ]);
     const missing = (before || app.for) ? [] : needed.filter((feature) => !allowed.has(feature));
-    if (missing.length) {
-      // Something private to others must not even be hinted at.
-      if (missing.some((id) => featureSettings.find((each) => each.id === id)?.onlyFor)) throw new NotFound();
-      throw new NotValid("That isn't turned on for you. Ask the person who runs your home.");
-    }
+    // Something private to others must not even be hinted at. Anything else that is off is caught
+    // by the request's own words below, so an incidental feature from the sorter cannot refuse it.
+    if (missing.some((id) => featureSettings.find((each) => each.id === id)?.onlyFor)) throw new NotFound();
     // Asking for a part of home they don't have, by its own words. This is checked on the request,
     // because the sorter can miss it, and a screen must never be made about a thing that is off.
     if (!before && !app.for) {

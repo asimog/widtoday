@@ -377,6 +377,12 @@ export async function checkProgram(source: string, { tools, mayUse, trackerField
   if (!parsed.root && !parsed.rootExpression) language("no-root", "There is no root statement to show.");
   if (parsed.meta.incomplete) language("incomplete", "The program was cut off before it finished.");
   for (const error of parsed.meta.errors) language(error.code, error.message, error.statementId);
+  // A $variable the program uses but never sets evaluates to nothing, so a button wired to it does nothing.
+  const declared = new Set([...source.matchAll(/^\s*\$([A-Za-z][\w]*)\s*=/gm)].map((found) => found[1]!));
+  const used = new Set([...source.matchAll(/\$([A-Za-z][\w]*)/g)].map((found) => found[1]!));
+  for (const name of used) {
+    if (!declared.has(name)) language("unset-variable", `$${name} is used but never set.`);
+  }
   for (const name of parsed.meta.unresolved) {
     if (name.startsWith("create_")) {
       problems.push({

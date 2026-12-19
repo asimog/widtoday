@@ -67,23 +67,29 @@ function useShows(ref: RefObject<HTMLElement | null>) {
 }
 
 const SPOTS = { "far left": 0.04, left: 0.27, middle: 0.5, right: 0.73, "far right": 0.96 } as const;
-const spot = z.enum(Object.keys(SPOTS) as [keyof typeof SPOTS, ...(keyof typeof SPOTS)[]]);
+const spot = z.string().describe("far left, left, middle, right or far right; anything else is drawn in the middle");
 const SIZES = { small: 11, medium: 20, large: 34 } as const;
 const FACES = ["fox", "owl", "cat", "raccoon", "panda", "shiba", "bunny", "bear", "frog", "otter"];
+/** Weather hangs in the sky, so it is drawn smaller and above the people, never over them. */
+const WEATHER = new Set(["🌧", "🌦", "🌤", "⛅", "☁", "❄", "⛄", "🌫", "🌈", "🌪", "⚡", "🌞", "☀", "🌩", "🌨"]);
+const weatherOf = (piece: { typeName?: string; props?: unknown }) =>
+  piece.typeName === "Thing" && WEATHER.has(shown((piece.props as { emoji?: unknown }).emoji).replace(/\ufe0f/g, ""));
 /** Other words people use for the ones that can be drawn with moving faces. */
 const SAME: Record<string, string> = { rabbit: "bunny", hare: "bunny", dog: "shiba", puppy: "shiba", kitten: "cat", cub: "bear" };
 const nothing = () => null;
+const oneOf = <T extends readonly string[]>(list: T, given: string | undefined, fallback: T[number]): T[number] =>
+  list.includes(given ?? "") ? (given as T[number]) : fallback;
 
 export const Person = defineComponent({
   name: "Person",
   description: "Somebody in a scene. The same name always looks the same.",
   props: z.object({
     name: z.string(),
-    age: z.enum(AGES),
+    age: z.string().describe("child, adult or elder"),
     spot,
-    pose: z.enum(POSES),
-    feeling: z.enum(FEELINGS),
-    faces: z.enum(["left", "right", "us"]).optional(),
+    pose: z.string().describe("stand, wave, walk, reach, crouch, think or cheer"),
+    feeling: z.string().describe("happy, sad, surprised, worried, cross or calm"),
+    faces: z.string().optional().describe("left, right or us"),
   }),
   component: nothing,
 });
@@ -93,10 +99,10 @@ export const Animal = defineComponent({
   description: "An animal in a scene.",
   props: z.object({
     kind: z.string().describe("any animal, in one word, such as fox or whale"),
-    feeling: z.enum(FEELINGS),
+    feeling: z.string().describe("happy, sad, surprised, worried, cross or calm"),
     spot,
     name: z.string().optional(),
-    size: z.enum(["small", "medium", "large"]).optional(),
+    size: z.string().optional().describe("small, medium or large"),
   }),
   component: nothing,
 });
@@ -104,7 +110,7 @@ export const Animal = defineComponent({
 export const Thing = defineComponent({
   name: "Thing",
   description: 'Any object, plant, food, vehicle or weather, drawn from one emoji such as "🚲" or "🔑".',
-  props: z.object({ emoji: z.string(), spot, size: z.enum(["small", "medium", "large"]).optional(), where: z.enum(["ground", "table", "air"]).optional() }),
+  props: z.object({ emoji: z.string(), spot, size: z.string().optional().describe("small, medium or large"), where: z.string().optional().describe("ground, table or air") }),
   component: nothing,
 });
 
@@ -139,15 +145,16 @@ function Extra({ piece, style, shows }: { piece: Piece; style: Style; shows: num
   const given = piece.props as { kind?: string; emoji?: string; feeling?: (typeof FEELINGS)[number]; spot?: keyof typeof SPOTS; size?: keyof typeof SIZES; where?: string; name?: string };
   const word = shown(given.kind).trim().toLowerCase();
   const face = piece.typeName === "Animal" ? (SAME[word] ?? word) : "";
-  const left = 8 + (SPOTS[given.spot ?? "middle"] ?? 0.5) * 84;
-  // As large beside the people as it is in a wide picture, within reason.
-  const wide = Math.min(52, (SIZES[given.size ?? "medium"] ?? SIZES.medium) / shows);
-  const up = given.where === "air" ? 58 : given.where === "table" ? 33 : 5;
+  const left = 8 + (SPOTS[given.spot as keyof typeof SPOTS] ?? 0.5) * 84;
+  // As large beside the people as it is in a wide picture, within reason. Weather is small and high.
+  const weather = weatherOf(piece);
+  const wide = Math.min(weather ? 16 : 52, (SIZES[given.size as keyof typeof SIZES] ?? SIZES.medium) / shows);
+  const up = weather ? 63 : given.where === "air" ? 58 : given.where === "table" ? 33 : 5;
   const live = FACES.includes(face) && style !== "ink" && style !== "pixel" && style !== "scratchboard";
   return (
     <span className="wt-extra" data-moves style={{ insetInlineStart: `${left}%`, insetBlockEnd: `${up}%`, inlineSize: `${wide}%` }}>
       {live ? (
-        <CritterHead character={face as CritterCharacter} expression={EXPRESSION[given.feeling ?? "calm"]} size={120} interactive={false} style={{ inlineSize: "100%", blockSize: "auto" }} />
+        <CritterHead character={face as CritterCharacter} expression={EXPRESSION[oneOf(FEELINGS, given.feeling, "calm")]} size={120} interactive={false} style={{ inlineSize: "100%", blockSize: "auto" }} />
       ) : (
         <Glyph name={piece.typeName === "Animal" ? word : shown(given.emoji)} pixels={style === "pixel"} />
       )}
@@ -159,8 +166,8 @@ export const Scene = defineComponent({
   name: "Scene",
   description: "One picture: a place, the time of day, and who and what is in it.",
   props: z.object({
-    place: z.enum(PLACES),
-    time: z.enum(TIMES),
+    place: z.string().describe("one of the drawn places, such as kitchen, garden, park or street; anything else is a park"),
+    time: z.string().describe("morning, day, evening or night"),
     cast: z.array(z.union([Person.ref, Animal.ref, Thing.ref])),
     description: z.string().describe("what the picture shows, for someone who can't see it"),
   }),
@@ -174,12 +181,18 @@ export const Scene = defineComponent({
     const place = (PLACES as readonly string[]).includes(props.place) ? (props.place as PlaceName) : "park";
     const time = (TIMES as readonly string[]).includes(props.time) ? (props.time as Time) : "day";
     const pieces = piecesOf(props.cast);
+    const extras = pieces.filter((piece) => piece.typeName !== "Person");
+    const weather = extras.filter(weatherOf);
+    const others = extras.filter((piece) => !weatherOf(piece));
     const people = listOf(pieces.filter((piece) => piece.typeName === "Person")).map(({ props: one }) => {
-      const given = one as { name?: string; age?: Look["age"]; spot?: keyof typeof SPOTS; pose?: never; feeling?: never; faces?: "left" | "right" | "us" };
+      const given = one as { name?: string; age?: string; spot?: string; pose?: string; feeling?: string; faces?: string };
       const name = shown(given.name).trim();
+      const spot = given.spot && given.spot in SPOTS ? (given.spot as keyof typeof SPOTS) : "middle";
+      const age = (AGES as readonly string[]).includes(given.age ?? "") ? (given.age as Look["age"]) : undefined;
+      const faces = given.faces === "left" || given.faces === "right" || given.faces === "us" ? (given.faces as "left" | "right" | "us") : undefined;
       return {
-        look: lookIn(looks, name, seeded, given.age),
-        at: 0.5 + ((SPOTS[given.spot ?? "middle"] ?? 0.5) - 0.5) * shows, pose: given.pose, feeling: given.feeling, faces: given.faces,
+        look: lookIn(looks, name, seeded, age),
+        at: 0.5 + ((SPOTS[spot] ?? 0.5) - 0.5) * shows, pose: oneOf(POSES, given.pose, "stand"), feeling: oneOf(FEELINGS, given.feeling, "calm"), faces,
       };
     });
     const apart = canMove(style) && people.length > 0;
@@ -188,13 +201,14 @@ export const Scene = defineComponent({
     return (
       <div ref={ref} className="wt-scene" data-style={style} role="img" aria-label={shown(props.description)}>
         <DrawnPicture className="wt-layer" picture={{ style, place, time, people: apart ? [] : people, layer: apart ? "place" : "both" }} />
+        {weather.map((piece, index) => <Extra key={piece.componentId ?? index} piece={piece} style={style} shows={shows} />)}
         <Living place={place} time={time} pixels={style === "pixel"} />
         {apart && (
           <span className="wt-layer" data-moves>
             <DrawnPicture className="wt-layer" picture={{ style, place, time, people, layer: "people" }} />
           </span>
         )}
-        {pieces.filter((piece) => piece.typeName !== "Person").map((piece, index) => <Extra key={piece.componentId ?? index} piece={piece} style={style} shows={shows} />)}
+        {others.map((piece, index) => <Extra key={piece.componentId ?? index} piece={piece} style={style} shows={shows} />)}
         <Painted description={shown(props.description)} />
       </div>
     );
