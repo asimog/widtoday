@@ -19,6 +19,9 @@ node_modules/
 *.tsbuildinfo
 next-env.d.ts
 
+# Vercel CLI's link to one project
+/.vercel/
+
 # One person's editor and agent settings
 .claude/settings.local.json
 .DS_Store
