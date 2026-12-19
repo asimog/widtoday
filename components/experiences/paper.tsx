@@ -359,6 +359,55 @@ const Picture = ({ picture }: { picture: string }) => {
 };
 
 /** A card as a small book: a cover that folds open, two to four spreads, and a signed ending. */
+export const PaperScroll = defineComponent({
+  name: "PaperScroll",
+  description:
+    "A paper story told by scrolling: two to five short scenes. Each scene has a few words and an optional emoji, and the paper stage stays while the words pass. It is enough by itself on the board.",
+  props: z.object({
+    title: z.string().max(80),
+    scenes: z
+      .array(
+        z.object({
+          words: z.string().max(240).describe("one or two short sentences for this scene"),
+          emoji: z.string().max(8).optional().describe("one emoji for the scene's paper marker"),
+        }),
+      )
+      .min(2)
+      .max(5),
+  }),
+  component: function PaperScrollView({ props }) {
+    const title = shown(props.title).trim() || "A paper story";
+    const scenes = (Array.isArray(props.scenes) ? props.scenes : []).flatMap((each) => {
+      if (!each || typeof each !== "object" || Array.isArray(each)) return [];
+      const words = shown((each as { words?: unknown }).words).trim();
+      return words ? [{ words, emoji: shown((each as { emoji?: unknown }).emoji).trim() }] : [];
+    });
+    return (
+      <section className="wt-paper-scroll" aria-label={title}>
+        <div className="wt-paper-scroll-stage" aria-hidden>
+          <span className="wt-paper-scroll-sun" />
+          <span className="wt-paper-scroll-hill" />
+          <span className="wt-paper-scroll-house" />
+          <span className="wt-paper-scroll-tree" />
+        </div>
+        <strong className="wt-paper-scroll-title">{title}</strong>
+        {scenes.map((scene, index) => (
+          <article className="wt-paper-scroll-scene" key={`${index}-${scene.words.slice(0, 12)}`}>
+            <small>{String(index + 1).padStart(2, "0")}</small>
+            {scene.emoji && (
+              <span className="wt-paper-scroll-mark" aria-hidden>
+                {/* eslint-disable-next-line @next/next/no-img-element -- Our own Fluent drawing, the same for everyone. */}
+                <img src={`/art/${encodeURIComponent(scene.emoji)}`} alt="" draggable={false} />
+              </span>
+            )}
+            <p>{scene.words}</p>
+          </article>
+        ))}
+      </section>
+    );
+  },
+});
+
 export const CardBook = defineComponent({
   name: "CardBook",
   description: "A greeting card as a small book: a cover with the title, two to four spreads to turn through with Back and Next, and a signed ending. The palette is rose, lemon, mint, sky, lilac or peach. One emoji or one of the family's photo ids may sit on a spread. Enough by itself on the board.",

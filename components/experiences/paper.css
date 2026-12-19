@@ -601,3 +601,178 @@
     transition: none !important;
   }
 }
+
+/* ---------- a paper scroll story ---------- */
+
+.wt-paper-scroll {
+  position: relative;
+  display: grid;
+  inline-size: min(100%, 42rem);
+  margin-inline: auto;
+  overflow: clip;
+  border-radius: 1.25rem;
+  background: #f4ead5;
+}
+
+.wt-paper-scroll-stage {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 0;
+  block-size: 16rem;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fdf8ec 0 58%, #e7efd7 58% 100%);
+  box-shadow: inset 0 -1px 0 rgb(120 100 70 / 18%);
+}
+
+.wt-paper-scroll-title {
+  position: sticky;
+  inset-block-start: 0.75rem;
+  z-index: 2;
+  display: block;
+  inline-size: fit-content;
+  block-size: max-content;
+  align-self: start;
+  max-inline-size: calc(100% - 2rem);
+  margin: -14.6rem auto 0;
+  overflow: hidden;
+  padding: 0.35rem 1.1rem;
+  border-radius: 0.5rem;
+  background: #fffaf0;
+  box-shadow: 0 2px 6px rgb(70 50 30 / 18%);
+  color: #2d2440;
+  font-size: 1.05rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  rotate: -1deg;
+}
+
+.wt-paper-scroll-sun,
+.wt-paper-scroll-hill,
+.wt-paper-scroll-house,
+.wt-paper-scroll-tree {
+  position: absolute;
+}
+
+.wt-paper-scroll-sun {
+  inset-block-start: 2.6rem;
+  inset-inline-end: 12%;
+  inline-size: 3.4rem;
+  block-size: 3.4rem;
+  border-radius: 50%;
+  background: #f6c95e;
+  box-shadow: 0 0 0 0.45rem rgb(246 201 94 / 22%), 0 0 0 0.9rem rgb(246 201 94 / 12%);
+}
+
+.wt-paper-scroll-hill {
+  inset-block-end: 0;
+  inset-inline-start: -12%;
+  inline-size: 78%;
+  block-size: 42%;
+  border-radius: 50% 50% 0 0;
+  background: #8fbf72;
+}
+
+.wt-paper-scroll-house {
+  inset-block-end: 17%;
+  inset-inline-start: 14%;
+  inline-size: 5rem;
+  block-size: 3.6rem;
+  background: #f1b6c8;
+  box-shadow: 0 4px 10px rgb(70 50 30 / 14%);
+}
+
+.wt-paper-scroll-house::before {
+  content: "";
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: -0.45rem;
+  inline-size: 0;
+  block-size: 0;
+  border-inline: 2.95rem solid transparent;
+  border-block-end: 2.1rem solid #b98aad;
+}
+
+.wt-paper-scroll-house::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 1.85rem;
+  inline-size: 1.3rem;
+  block-size: 2.2rem;
+  border-radius: 0.2rem 0.2rem 0 0;
+  background: #9a6f93;
+}
+
+.wt-paper-scroll-tree {
+  inset-block-end: 17%;
+  inset-inline-end: 20%;
+  inline-size: 0.45rem;
+  block-size: 4.1rem;
+  background: #9c7a52;
+}
+
+.wt-paper-scroll-tree::before {
+  content: "";
+  position: absolute;
+  inset-block-end: 55%;
+  inset-inline-start: 50%;
+  inline-size: 5.2rem;
+  block-size: 5.2rem;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: #7fbf8c;
+  box-shadow: 0 4px 10px rgb(70 50 30 / 14%);
+}
+
+.wt-paper-scroll-scene {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  gap: 0.8rem;
+  min-block-size: 70vh;
+  padding: 2rem 2.25rem;
+  border-block-start: 1px dashed rgb(120 100 70 / 26%);
+  background: color-mix(in srgb, #fffaf0 55%, transparent);
+  color: #2d2440;
+}
+
+.wt-paper-scroll-scene small {
+  color: #8a7f95;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.wt-paper-scroll-scene p {
+  margin: 0;
+  max-inline-size: 34rem;
+  font-size: clamp(1.15rem, 2.2cqi, 1.6rem);
+  line-height: 1.45;
+}
+
+.wt-paper-scroll-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 3.4rem;
+  block-size: 3.4rem;
+  border-radius: 0.75rem;
+  background: #f6edd9;
+  box-shadow: 0 2px 5px rgb(70 50 30 / 16%);
+  rotate: -3deg;
+}
+
+.wt-paper-scroll-mark img {
+  inline-size: 2.4rem;
+  block-size: auto;
+}
+
+@media (max-width: 30rem) {
+  .wt-paper-scroll-stage { block-size: 12rem; }
+  .wt-paper-scroll-title { margin-block-start: -10.6rem; }
+  .wt-paper-scroll-scene { min-block-size: 62vh; padding: 1.5rem 1.25rem; }
+  .wt-paper-scroll-sun { inline-size: 2.6rem; block-size: 2.6rem; inset-inline-end: 9%; }
+  .wt-paper-scroll-house { inline-size: 4rem; block-size: 2.9rem; }
+  .wt-paper-scroll-tree::before { inline-size: 4rem; block-size: 4rem; }
+}

@@ -38,13 +38,14 @@ afterEach(async () => {
   window.matchMedia = realMatchMedia;
 });
 
-const program = `root = Creation("Paper keepsakes", "linen", [di, book])
+const program = `root = Creation("Paper keepsakes", "linen", [di, book, story])
 di = PaperDiorama("Nani's garden in paper", "garden", [h, t, p, surprise])
 h = PaperPiece("house", "The house", "left", "large", "rose")
 t = PaperPiece("tree", "Apple tree", "middle", "medium", "mint")
 p = PaperPiece("person", "Nani", "right", "small", "peach")
 surprise = PaperPiece("dragon", "A surprise", "nowhere", "enormous", "plaid")
-book = CardBook("Eighty years of you", "Grandma", "Maya", "rose", [{headline: "Happy birthday", message: "Eighty years today.", picture: "🎂"}, {headline: "Things you taught me", message: "How to plant tomatoes."}, {headline: "This year", message: "More tea and more stories.", picture: "🫖"}])`;
+book = CardBook("Eighty years of you", "Grandma", "Maya", "rose", [{headline: "Happy birthday", message: "Eighty years today.", picture: "🎂"}, {headline: "Things you taught me", message: "How to plant tomatoes."}, {headline: "This year", message: "More tea and more stories.", picture: "🫖"}])
+story = PaperScroll("The day we moved", [{words: "The van came before breakfast.", emoji: "🚚"}, {words: "By afternoon the garden had a new apple tree.", emoji: "🌳"}])`;
 
 const render = (source = program) =>
   renderToString(<Renderer library={makeLibrary} response={source} isStreaming={false} toolProvider={{}} />).replaceAll("<!-- -->", "");
@@ -160,5 +161,17 @@ b = CardBook("Card", null, null, "plaid", [{headline: "One", message: "First"}, 
     expect(host.querySelector(".wt-cardbook-spread")).toBeNull();
     expect(cover.getAttribute("aria-expanded")).toBe("false");
     expect(host.querySelector(".wt-cardbook-tools span")?.textContent).toBe("The card is closed");
+  });
+});
+
+describe("PaperScroll", () => {
+  it("draws the paper stage and every scene on the server", () => {
+    const html = render();
+    expect(html).toContain("wt-paper-scroll");
+    expect(html).toContain("The day we moved");
+    expect(html).toContain("The van came before breakfast.");
+    expect(html).toContain("By afternoon the garden had a new apple tree.");
+    expect(html).toContain("01");
+    expect(html).toContain("02");
   });
 });

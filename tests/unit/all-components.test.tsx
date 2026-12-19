@@ -263,7 +263,7 @@ gr = Graph("Sugar", ["sugar"], "amount")
 di = Slider("Scale factor", $dial, 1, 10, 1)
 fc = Fact("Result", $dial * 2)`;
 
-const makeAllProgram = `root = Creation("Scrapbook keepsake", "cork", [t, p, pp, n, s, tk, dp, gc, di, book])
+const makeAllProgram = `root = Creation("Scrapbook keepsake", "cork", [t, p, pp, n, s, tk, dp, gc, di, book, story])
 t = TitlePiece("Weekend memories")
 p = PhotoPiece("${UUID_1}", "In the garden")
 pp = PicturePiece("garden", "morning", "Sunny steps", "Leo", "child", "wave", "happy")
@@ -276,7 +276,8 @@ di = PaperDiorama("Nani's garden", "garden", [house, tree, nani])
 house = PaperPiece("house", "The house", "left", "large", "rose")
 tree = PaperPiece("tree", "The old apple tree", "middle", "large", "mint")
 nani = PaperPiece("person", "Nani", "right", "small", "peach")
-book = CardBook("Eighty years of you", "Grandma", "Maya", "rose", [{headline: "Happy birthday", message: "Eighty years today."}, {headline: "Things you taught me", message: "How to plant tomatoes."}])`;
+book = CardBook("Eighty years of you", "Grandma", "Maya", "rose", [{headline: "Happy birthday", message: "Eighty years today."}, {headline: "Things you taught me", message: "How to plant tomatoes."}])
+story = PaperScroll("The day we moved", [{words: "The van came before breakfast.", emoji: "🚚"}, {words: "By afternoon the garden had a new apple tree.", emoji: "🌳"}])`;
 
 const memoryAllProgram = `root = Memory("The rainy day at the sea", "Summer 1998", "Murud beach", ["Nani", "Leo"], [told, snap, v, feel, smell, sc])
 told = Told("We ate the sandwiches in the car and laughed until we cried.", "Nani")

@@ -48,6 +48,7 @@ type Surface = {
   lightbox?: string;
   folded?: string;
   book?: string;
+  scroll?: string;
 };
 const surfaces: Surface[] = [];
 
@@ -194,6 +195,7 @@ for (let run = 1; run <= runs; run++) {
   await make(`make-${run}`, "A birthday card for Grandma with a garden on it", "make");
   await make(`paper-${run}`, "Make a paper diorama of Nani's garden: a pink house, an old apple tree, Nani, and a dog", "make");
   await make(`cardbook-${run}`, "Make a birthday card book for Grandma with three short pages", "make");
+  await make(`scroll-${run}`, "Make a paper scroll story about the day we moved, in three scenes", "make");
   await make(`memory-${run}`, "Keep the memory of the day we drove to the sea and it rained", "memory");
   await make(`family-${run}`, "Make me a page of the family, one PersonCard for each person");
   // Two real things, with no card: a gallery of the seeded photos, and the weather for a named place.
@@ -395,6 +397,26 @@ try {
     await page.context.close();
   }
 
+  // The paper scroll story must keep its stage while the scenes pass.
+  const scroll = surfaces.find((surface) => surface.name.startsWith("scroll"));
+  if (scroll?.url) {
+    const page = await open({ width: 1180, height: 900 });
+    await page.page.goto(scroll.url);
+    const stage = page.page.locator(".wt-paper-scroll-stage");
+    const there = await stage.waitFor({ timeout: 30_000 }).then(() => true, () => false);
+    const scenes = page.page.locator(".wt-paper-scroll-scene");
+    const count = await scenes.count();
+    if (count > 0) await scenes.last().scrollIntoViewIfNeeded();
+    await page.page.waitForTimeout(900);
+    const box = await stage.boundingBox();
+    const held = Boolean(box && box.y > -40 && box.y < 260);
+    scroll.scroll = `${shots}/${scroll.name}-scrolled.png`;
+    await page.page.screenshot({ path: scroll.scroll });
+    scroll.checks.push({ name: "a paper scroll story", ok: there && count >= 2 && held, detail: `${count} scenes; stage at y=${box ? Math.round(box.y) : "gone"}` });
+    console.log(`${scroll.checks.every((each) => each.ok) ? "ok  " : "WRONG"} ${scroll.name} scroll: ${scroll.checks.filter((each) => !each.ok).map((each) => `${each.name} (${each.detail})`).join("; ") || "every check passed"}`);
+    await page.context.close();
+  }
+
   // The falling-ball Discover world should offer its 3D view; press it and prove a Rapier canvas appears.
   const fall = surfaces.find((surface) => surface.name.startsWith("three")) ?? surfaces.find((surface) => surface.name.startsWith("drop")) ?? surfaces.find((surface) => surface.name.startsWith("discover"));
   if (fall?.url) {
@@ -447,6 +469,7 @@ const report = [
     ...(surface.lightbox ? ["", `[Open photo](${surface.lightbox.replace(folder, ".")})`] : []),
     ...(surface.folded ? ["", `[Folded](${surface.folded.replace(folder, ".")})`] : []),
     ...(surface.book ? ["", `[Card book](${surface.book.replace(folder, ".")})`] : []),
+    ...(surface.scroll ? ["", `[Scroll story](${surface.scroll.replace(folder, ".")})`] : []),
     "",
   ]),
 ].join("\n");
