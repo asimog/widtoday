@@ -2,6 +2,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { promisify } from "node:util";
 
 const libraries = {
@@ -33,13 +34,24 @@ const ready = existsSync(note) && readFileSync(note, "utf8") === now && Object.k
 
 if (!ready) {
   const run = promisify(execFile);
+  // Each worker starts its own esbuild service and reads the libraries it imports. A host with two
+  // cores, such as a build machine, can't run all of them at once: the services get stopped. Two at a
+  // time is enough, and a bigger computer can take four.
+  const queue = Object.entries(libraries);
+  const workers = Math.max(1, Math.min(4, availableParallelism()));
+  let next = 0;
   await Promise.all(
-    Object.entries(libraries).map(([name, file]) =>
-      run(process.execPath, ["node_modules/@openuidev/cli/dist/index.js", "generate", file, "--spec", "--out", `${folder}/${name}.spec.json`, "--no-interactive"]).catch((error) => {
-        console.error(error.stderr || error.message);
-        process.exit(1);
-      }),
-    ),
+    Array.from({ length: Math.min(workers, queue.length) }, async () => {
+      while (next < queue.length) {
+        const [name, file] = queue[next++];
+        try {
+          await run(process.execPath, ["node_modules/@openuidev/cli/dist/index.js", "generate", file, "--spec", "--out", `${folder}/${name}.spec.json`, "--no-interactive"]);
+        } catch (error) {
+          console.error(error.stderr || error.message);
+          process.exit(1);
+        }
+      }
+    }),
   );
   writeFileSync(note, now);
 }
