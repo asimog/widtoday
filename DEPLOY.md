@@ -30,6 +30,12 @@ Create a Postgres database (Vercel's Neon marketplace add-on, Neon, Supabase, or
 the pooled connection string, with `?sslmode=require` if the provider gives it. WidToday creates and
 changes tables only through `drizzle/`, never at request time.
 
+If the provider is Supabase, its Vercel integration writes `POSTGRES_URL` with `sslmode=require`.
+`pg` 8.23 reads `require` as `verify-full`, and Supabase's pooler certificate chain does not pass that
+check. Set `DATABASE_URL` yourself as well, to the pooled address on port 6543 with
+`?sslmode=require&uselibpqcompat=true`: the connection stays encrypted, with libpq's meaning of
+`require`. `DATABASE_URL` is read first, so it wins over the integration's value.
+
 ### 2. A bucket
 
 Create an S3-compatible bucket: Cloudflare R2, AWS S3, Supabase Storage's S3 endpoint, or Tigris.
@@ -141,10 +147,11 @@ npx vercel@latest deploy --prod
 
 ## Vercel MCP for coding agents
 
-`opencode.json` adds Vercel's official MCP server (`https://mcp.vercel.com`) to this repository, so an
-agent can read deployments, logs and Web Analytics and manage the project. Each person signs in to
-their own Vercel account: in OpenCode, run `/mcps`, choose `vercel` and finish the browser sign-in.
-The OAuth grant is never written to this repository.
+The Vercel plugin (`github:vercel/vercel-plugin`, installed with
+`opencode plugin add github:vercel/vercel-plugin`) adds Vercel's official MCP server,
+`https://mcp.vercel.com`, once for every project on the machine. Do not also add it to a repository
+config: two entries with the same name ask for authorization twice. Each person signs in to their own
+Vercel account with `/mcps` → `vercel`; the OAuth grant is never written to this repository.
 
 Useful when a deploy fails: the MCP server can list the latest deployment and read its build logs,
 which is faster than copying them out of the dashboard. It cannot be used until someone has signed
