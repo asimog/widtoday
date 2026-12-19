@@ -7,7 +7,8 @@ import { z } from "zod/v4";
 import { ART } from "@/components/art/surfaces";
 import { listOf, shown, usePress } from "@/components/kit";
 import { Face } from "./face";
-import { sayWhen } from "./pieces";
+import { isFile } from "./bits";
+import { Facts, sayWhen } from "./pieces";
 
 /*
  * Pieces made for one side of running a home: a chore, a bill, a dose, a day, a goal, a contact, a
@@ -224,36 +225,95 @@ export const Paper = defineComponent({
 
 export const Recipe = defineComponent({
   name: "Recipe",
-  description: "A family recipe as a card: its name, whose it is, how long and how many it feeds, then what goes in and the steps. Use the person's own words.",
+  description: "A family recipe: its name, whose it is, how long and how many it feeds, then what goes in and the steps. With a photo or steps it is a card; with neither it stays a quiet row. Use the person's own words.",
   props: z.object({
     name: z.string(),
     from: z.string().optional().describe("whose recipe it is"),
     minutes: z.number().optional(),
     serves: z.number().optional(),
-    ingredients: z.array(z.string()),
-    steps: z.array(z.string()),
+    ingredients: z.array(z.string()).optional().describe("what goes in, in the words it was given"),
+    steps: z.array(z.string()).optional().describe("how to make it, in order"),
+    photo: z.string().optional().describe("a photo's file id"),
+    action: action().optional().describe("does something with the recipe"),
   }),
-  component: ({ props }) => (
-    <article className="wt-recipe">
-      <header>
-        <i aria-hidden><UtensilsCrossed /></i>
-        <div>
-          <strong>{shown(props.name)}</strong>
-          <small>{[shown(props.from) && `From ${shown(props.from)}`, props.minutes ? `${props.minutes} min` : "", props.serves ? `Feeds ${props.serves}` : ""].filter(Boolean).join(" · ")}</small>
+  component: function RecipeView({ props }) {
+    const { press, busy } = usePress(props.name, props.action);
+    const name = shown(props.name);
+    const from = shown(props.from).trim();
+    const ingredients = listOf(props.ingredients).map(shown).map((each) => each.trim()).filter(Boolean);
+    const steps = listOf(props.steps).map(shown).map((each) => each.trim()).filter(Boolean);
+    const photo = shown(props.photo);
+    const card = isFile(photo) || steps.length > 0;
+    const facts = [
+      ...(from ? [{ label: "From", value: from }] : []),
+      ...(props.minutes ? [{ label: "Takes", value: `${props.minutes} min` }] : []),
+      ...(props.serves ? [{ label: "Feeds", value: `${props.serves}` }] : []),
+    ];
+    const summary = [from && `From ${from}`, props.minutes ? `${props.minutes} min` : "", props.serves ? `Feeds ${props.serves}` : ""].filter(Boolean).join(" · ");
+    const button = props.action ? <button type="button" className="wt-button" data-style="quiet" aria-busy={busy} onClick={() => void press()}>Open</button> : null;
+    if (!card) {
+      return (
+        <div className="wt-recipe wt-recipe-row">
+          <i aria-hidden><UtensilsCrossed /></i>
+          <div>
+            <strong>{name}</strong>
+            {summary && <small>{summary}</small>}
+          </div>
+          {button}
         </div>
-      </header>
-      <div className="wt-recipe-body">
-        <section aria-label="What goes in">
-          <h4>What goes in</h4>
-          <ul>{listOf(props.ingredients).map((each, index) => <li key={index}>{shown(each)}</li>)}</ul>
-        </section>
-        <section aria-label="How to make it">
-          <h4><BookOpen aria-hidden /> How to make it</h4>
-          <ol>{listOf(props.steps).map((each, index) => <li key={index}>{shown(each)}</li>)}</ol>
-        </section>
-      </div>
-    </article>
-  ),
+      );
+    }
+    const firstIngredients = ingredients.slice(0, 2);
+    const moreIngredients = ingredients.slice(2);
+    const firstSteps = steps.slice(0, 3);
+    const moreSteps = steps.slice(3);
+    return (
+      <article className="wt-recipe wt-recipe-card" data-card="true">
+        {isFile(photo) && (
+          // eslint-disable-next-line @next/next/no-img-element -- It comes through our own permission check, so no optimiser may keep a copy.
+          <img className="wt-recipe-photo" src={`/api/files/${photo}`} alt={name} loading="lazy" />
+        )}
+        <header>
+          <i aria-hidden><UtensilsCrossed /></i>
+          <div>
+            <strong>{name}</strong>
+            {from && <small>From {from}</small>}
+          </div>
+        </header>
+        {facts.length > 0 && (
+          <Facts.component
+            props={{ labels: facts.map((each) => each.label), values: facts.map((each) => each.value) }}
+            renderNode={() => null}
+          />
+        )}
+        {ingredients.length > 0 && (
+          <section className="wt-recipe-part" aria-label="What goes in">
+            <h4>What goes in</h4>
+            <ul>{firstIngredients.map((each, index) => <li key={index}>{each}</li>)}</ul>
+            {moreIngredients.length > 0 && (
+              <details>
+                <summary>{moreIngredients.length} more</summary>
+                <ul>{moreIngredients.map((each, index) => <li key={index}>{each}</li>)}</ul>
+              </details>
+            )}
+          </section>
+        )}
+        {steps.length > 0 && (
+          <section className="wt-recipe-part" aria-label="How to make it">
+            <h4><BookOpen aria-hidden /> How to make it</h4>
+            <ol>{firstSteps.map((each, index) => <li key={index}>{each}</li>)}</ol>
+            {moreSteps.length > 0 && (
+              <details>
+                <summary>{moreSteps.length} more</summary>
+                <ol start={firstSteps.length + 1}>{moreSteps.map((each, index) => <li key={index}>{each}</li>)}</ol>
+              </details>
+            )}
+          </section>
+        )}
+        {button}
+      </article>
+    );
+  },
 });
 
 /** Every piece made for one side of running a home. */

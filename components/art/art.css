@@ -1,0 +1,112 @@
+/*
+ * Art surfaces: the quiet backdrops, and the small amount of positioning they need. Kept here, not in
+ * components.css, so drawings and their surroundings can change together.
+ */
+
+/* ---------- Aurora and Grain ---------- */
+
+.wt-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  contain: paint;
+}
+
+.wt-backdrop[data-tone="warm"] { --aurora-a: var(--accent-food, #f2a35b); --aurora-b: var(--warm, #f2a35b); --aurora-c: var(--accent-money, #3cc7dd); }
+.wt-backdrop[data-tone="cool"] { --aurora-a: var(--accent-money, #3cc7dd); --aurora-b: var(--action, #7d86ff); --aurora-c: var(--accent-care, #4ccb7a); }
+.wt-backdrop[data-tone="green"] { --aurora-a: var(--accent-care, #4ccb7a); --aurora-b: var(--accent-food, #f2a35b); --aurora-c: var(--accent-money, #3cc7dd); }
+.wt-backdrop[data-tone="rose"] { --aurora-a: var(--accent-family, #f0679f); --aurora-b: var(--accent-food, #f2a35b); --aurora-c: var(--private, #a68bff); }
+
+.wt-backdrop[data-backdrop="aurora"] {
+  background: radial-gradient(58% 62% at 50% 48%, color-mix(in srgb, var(--aurora-b) 13%, transparent), transparent 72%);
+}
+
+.wt-backdrop[data-backdrop="aurora"]::before,
+.wt-backdrop[data-backdrop="aurora"]::after {
+  content: "";
+  position: absolute;
+  inline-size: 78%;
+  block-size: 78%;
+  border-radius: 50%;
+  filter: blur(42px);
+  opacity: 0.55;
+  will-change: transform;
+}
+
+.wt-backdrop[data-backdrop="aurora"]::before {
+  inset-block-start: -18%;
+  inset-inline-start: -10%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--aurora-a) 34%, transparent), transparent 76%);
+  animation: wt-aurora-drift-a 26s ease-in-out infinite alternate;
+}
+
+.wt-backdrop[data-backdrop="aurora"]::after {
+  inset-block-end: -22%;
+  inset-inline-end: -12%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--aurora-c) 32%, transparent), transparent 78%);
+  animation: wt-aurora-drift-b 33s ease-in-out infinite alternate;
+}
+
+@keyframes wt-aurora-drift-a {
+  from { transform: translate3d(-5%, -3%, 0) scale(1); }
+  to { transform: translate3d(7%, 5%, 0) scale(1.12); }
+}
+
+@keyframes wt-aurora-drift-b {
+  from { transform: translate3d(4%, -2%, 0) scale(1.06); }
+  to { transform: translate3d(-6%, 4%, 0) scale(0.96); }
+}
+
+.wt-backdrop[data-backdrop="grain"] {
+  background: none;
+  mix-blend-mode: overlay;
+  opacity: 0.05;
+}
+
+.wt-backdrop[data-backdrop="grain"] .wt-backdrop-grain {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Where a backdrop sits, the words stay above it. */
+.wt-empty,
+.wt-home-empty {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The halo behind the picture in an Empty card: it fades out before the words begin. */
+.wt-empty .wt-empty-aurora {
+  inset: 0 0 auto;
+  block-size: min(11.5rem, 58%);
+  mask-image: linear-gradient(#000 34%, transparent 94%);
+  border-radius: inherit;
+}
+
+/* Behind an empty Home: a warm edge around the drawing, never over the words. */
+.wt-home-empty .wt-home-empty-backdrop {
+  inset: -1.5rem -1.5rem auto;
+  block-size: min(22rem, 64%);
+  mask-image: linear-gradient(#000 32%, transparent 92%);
+  border-radius: 2rem;
+}
+
+/* Grain is a sheet, not a halo: it covers the quiet section and fades under the words. */
+.wt-home-empty .wt-home-empty-backdrop[data-backdrop="grain"] {
+  inset: 0;
+  block-size: 100%;
+  mask-image: linear-gradient(#000 72%, transparent 100%);
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wt-backdrop[data-backdrop="aurora"]::before,
+  .wt-backdrop[data-backdrop="aurora"]::after {
+    animation: none;
+  }
+}

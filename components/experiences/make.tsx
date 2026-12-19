@@ -11,6 +11,7 @@ import { lookIn } from "@/components/art/doodle/people";
 import { keyed, shown } from "@/components/kit";
 import { AGES, FEELINGS, POSES, type Look } from "@/shared/looks";
 import { seeded } from "@/shared/seed";
+import { CardBook, PaperDiorama, PaperPiece, PaperScroll } from "./paper";
 
 /** Where a drawing goes when someone keeps it. The app saves it to their own files. */
 export const KeepDrawing = createContext<((png: Blob) => Promise<void>) | null>(null);
@@ -189,11 +190,11 @@ export const GreetingCard = defineComponent({
   },
 });
 
-const pieces = [TitlePiece, PhotoPiece, PicturePiece, NotePiece, StickerPiece, TicketPiece, DrawingPad, GreetingCard] as const;
+const pieces = [TitlePiece, PhotoPiece, PicturePiece, NotePiece, StickerPiece, TicketPiece, DrawingPad, GreetingCard, PaperDiorama, CardBook, PaperScroll] as const;
 
 export const Creation = defineComponent({
   name: "Creation",
-  description: "Something made: a scrapbook page, a greeting card or a drawing, on a board of its own.",
+  description: "Something made: a scrapbook page, a paper diorama, a card book, a paper scroll story or a drawing, on a board of its own.",
   props: z.object({ title: z.string(), board: z.enum(["cork", "linen", "night", "sky"]), pieces: z.array(z.union(pieces.map((piece) => piece.ref) as never)) }),
   component: function CreationView({ props, renderNode }) {
     const ready = usePaper();
@@ -209,14 +210,17 @@ export const Creation = defineComponent({
 export const library = createLibrary({
   id: "widtoday-make",
   root: "Creation",
-  components: [Creation, ...pieces],
+  components: [Creation, ...pieces, PaperPiece],
   componentGroups: [
     {
       name: "The board",
-      components: ["Creation", ...pieces.map((piece) => piece.name)],
+      components: ["Creation", ...pieces.map((piece) => piece.name), "PaperPiece"],
       notes: [
         "- A scrapbook page starts with a TitlePiece and has 3 to 7 pieces.",
         "- A greeting card is one GreetingCard: a warm front and a message inside in the person's own voice. A TitlePiece or a NotePiece may sit beside it.",
+        "- A paper diorama is one PaperDiorama: a title, a palette (warm, night, garden or sky) and five to ten PaperPiece cut-outs, each with a name. PaperPiece kinds are house, tree, person, animal, cloud, sun, hill, cake, star, boat, tent and balloon; at is left, middle or right; size is small, medium or large. PaperPiece is only used inside a PaperDiorama, never on the board by itself.",
+        "- A card book is one CardBook: two to four short spreads, each a headline and a message, with one emoji or one of the family's photo ids. Its palette is rose, lemon, mint, sky, lilac or peach. It opens on a press and pages with Back and Next. Enough by itself on the board.",
+        "- A paper scroll is one PaperScroll: a title and two to five short scenes. Each scene is a few words and an optional emoji; the paper stage stays while the words pass. Enough by itself on the board.",
         "- Use DrawingPad when the person wants to draw. It is enough by itself.",
       ],
     },

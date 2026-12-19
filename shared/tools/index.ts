@@ -5,3 +5,4 @@ export * from "./everyday";
 export * from "./experiences";
 export * from "./care";
 export * from "./history";
+export * from "./weather";

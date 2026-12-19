@@ -87,8 +87,8 @@ export const Person = defineComponent({
     name: z.string(),
     age: z.string().describe("child, adult or elder"),
     spot,
-    pose: z.string().describe("stand, wave, walk, reach, crouch, think or cheer"),
-    feeling: z.string().describe("happy, sad, surprised, worried, cross or calm"),
+    pose: z.string().describe("stand, wave, walk, reach, crouch, think, cheer, sit or kneel"),
+    feeling: z.string().describe("happy, sad, surprised, worried, cross, calm, thinking or sleepy"),
     faces: z.string().optional().describe("left, right or us"),
   }),
   component: nothing,
@@ -99,7 +99,7 @@ export const Animal = defineComponent({
   description: "An animal in a scene.",
   props: z.object({
     kind: z.string().describe("any animal, in one word, such as fox or whale"),
-    feeling: z.string().describe("happy, sad, surprised, worried, cross or calm"),
+    feeling: z.string().describe("happy, sad, surprised, worried, cross, calm, thinking or sleepy"),
     spot,
     name: z.string().optional(),
     size: z.string().optional().describe("small, medium or large"),
@@ -115,7 +115,7 @@ export const Thing = defineComponent({
 });
 
 const EXPRESSION: Record<(typeof FEELINGS)[number], CritterExpression> = {
-  happy: "happy", sad: "sad", surprised: "surprised", worried: "thinking", cross: "thinking", calm: "idle",
+  happy: "happy", sad: "sad", surprised: "surprised", worried: "thinking", cross: "thinking", calm: "idle", thinking: "thinking", sleepy: "sleeping",
 };
 
 /** A small drawing from the emoji set, made of big pixels when everything around it is. */

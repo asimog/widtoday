@@ -10,6 +10,7 @@ export const H = 900;
 export const PLACES = [
   "kitchen", "bedroom", "living room", "classroom", "library", "shop", "hospital", "train", "castle", "cave", "ship", "spaceship",
   "street", "market", "garden", "park", "beach", "sea", "underwater", "forest", "mountains", "desert", "snow", "farm", "river", "sky", "space",
+  "balcony", "terrace", "attic", "nursery", "workshop", "bus",
 ] as const;
 export type PlaceName = (typeof PLACES)[number];
 export const TIMES = ["morning", "day", "evening", "night"] as const;
@@ -402,6 +403,120 @@ export function place(name: PlaceName, time: Time, random: Random): Place {
       add("#b9bfd9", [round(220, 170, 52)]);
       add("#8f96c4", [[...round(600, 1180, 1000, 480, Math.PI, Math.PI * 2)]], { marks: lines("#6f77ab", [round(300, 800, 60, 16), round(820, 770, 80, 18), round(560, 850, 46, 12)], 4) });
       return done(740, "#1b1f4b", "#8f96c4", false);
+    }
+    case "balcony": {
+      outside(430);
+      // The house behind, with one window looking the same way we are.
+      add(at("#e8dcc4"), [box(-20, 140, 360, 480)]);
+      window(make, 50, 250, 210, 180, sky);
+      add(at("#d6c3a4"), [box(-20, 600, 360, 60)]);
+      // A low wall, and the railing above it.
+      add(at("#d8c7ae"), [box(300, 560, W - 280, 90)]);
+      add("#6f7a83", [box(290, 446, W - 270, 16), box(290, 446, 14, 130), box(W - 34, 446, 14, 130)]);
+      for (let x = 324; x < W - 50; x += 52) add("#7d8790", [box(x, 462, 7, 100)]);
+      add(at("#c9b28e"), [box(-20, 650, W + 40, 270)], { marks: lines(shadeOf("#c9b28e", 0.2), [[[-20, 740], [W + 20, 700]], [[-20, 830], [W + 20, 790]]], 1.4) });
+      table(make, 690, 560, 250, "#a9775a");
+      add("#a9775a", [box(700, 590, 34, 60), box(900, 590, 34, 60)]);
+      plant(make, 500, 660, 94);
+      plant(make, 1090, 660, 116);
+      return done(650, sky, "#c9b28e", false);
+    }
+    case "terrace": {
+      outside(440);
+      // A low garden wall, then warm paving.
+      add(at("#b7ac9a"), [box(-20, 560, W + 40, 92)]);
+      for (let x = 0; x < W; x += 74) add("#a89d8b", [box(x + 8, 548, 52, 16)]);
+      add(at("#cdbda3"), [box(-20, 650, W + 40, 270)], { marks: lines(shadeOf("#cdbda3", 0.18), [[[60, 740], [W, 700]], [[-20, 820], [W + 20, 780]]], 1.4) });
+      // One parasol over a long table.
+      add("#8a6246", [box(636, 250, 12, 400)]);
+      add(random.pick(["#e8604c", "#3f8f86", "#e0a03c"]), [[[370, 300], [900, 300], [980, 170], [310, 170]]], { marks: lines("#fff6e4", [[[636, 170], [636, 300]], [[450, 180], [636, 292]], [[820, 180], [636, 292]]], 5) });
+      table(make, 500, 620, 270, "#9a6b4a");
+      plant(make, 190, 660, 100);
+      plant(make, 1090, 660, 118);
+      // Warm bulbs strung along the wall.
+      add("#ffe08a", [140, 340, 540, 740, 940].map((x) => round(x, 470 - Math.abs(600 - x) * 0.05, 9)), { line: false });
+      return done(650, sky, "#cdbda3", false);
+    }
+    case "attic": {
+      const floor = room("#d8c7ae", "#9a7a5c", 650);
+      // Sloping rafters under the roof, and a round window in the gable.
+      add("#6d5848", [[[-20, 340], [560, 10], [588, 10], [-20, 380]]]);
+      add("#6d5848", [[[W + 20, 360], [650, 10], [622, 10], [W + 20, 400]]]);
+      add("#7a624e", [box(-20, 40, W + 40, 26)]);
+      add("#f3ead9", [round(600, 168, 96)]);
+      add(sky, [round(600, 168, 76)]);
+      add("#f3ead9", [box(593, 66, 14, 204), box(508, 161, 198, 14)]);
+      // Boxes and a trunk, stacked the way an attic keeps things.
+      add(random.pick(["#c98a5a", "#b5724a"]), [box(56, 470, 230, 180)]);
+      add("#e0c39a", [box(84, 500, 174, 34)]);
+      add(random.pick(["#8f9a7a", "#a98b6a"]), [box(300, 520, 180, 130)]);
+      add("#6f5a48", [box(760, 470, 300, 180)]);
+      add("#8a6f56", [box(780, 494, 260, 18), box(890, 470, 20, 180)]);
+      add("#e0b955", [round(880, 528, 16)]);
+      lamp(make, 430, 120, "#f2b84b");
+      // Dust in the one beam of light.
+      add("#fff2c8", Array.from({ length: 24 }, () => round(random.between(520, 900), random.between(180, 560), random.between(1.5, 4))), { line: false });
+      return done(floor, "#d8c7ae", "#9a7a5c", true);
+    }
+    case "nursery": {
+      const floor = room("#f7e6ee", "#d8b49a");
+      window(make, 780, 130, 230, 190, sky);
+      // Stars on the wall.
+      add("#f0c75e", [180, 250, 330, 720, 980].map((x) => round(x, random.between(170, 280), random.between(6, 10))), { line: false });
+      // A cot with a soft blanket, and a mobile above it.
+      add("#c98a6a", [box(100, 430, 430, 26), box(100, 470, 430, 200)]);
+      add("#f7f0e6", [box(128, 482, 374, 160)]);
+      for (let x = 140; x < 500; x += 54) add("#c98a6a", [box(x, 470, 8, 160)]);
+      add("#e88f9f", [round(310, 500, 68, 26)]);
+      add("#fff7ea", [round(222, 486, 52, 28)]);
+      add("#8a6246", [box(820, 0, 6, 250)]);
+      add("#8a6246", [box(724, 246, 192, 8)]);
+      for (const x of [742, 820, 898]) {
+        add("#8a6246", [box(x - 1, 254, 2, 32)]);
+        add(random.pick(["#f0c75e", "#e88f9f", "#7ac1b8"]), [round(x, 296, 13)], { line: false });
+      }
+      // A rug and two blocks left out.
+      add("#cfe0c0", [round(700, 830, 300, 54)], { line: false });
+      add("#e88f9f", [box(560, 760, 64, 64)]);
+      add("#7ac1b8", [box(640, 720, 56, 56)]);
+      return done(floor, "#f7e6ee", "#d8b49a", true);
+    }
+    case "workshop": {
+      const floor = room("#cdbfa8", "#8f6d4e");
+      // A pegboard with the tools that are not being used.
+      add("#b9a282", [box(40, 120, 440, 300)], { marks: lines("#8f7a5c", [[[40, 220], [480, 220]], [[40, 320], [480, 320]]], 1.6) });
+      add("#5c6470", [box(120, 158, 18, 130), box(96, 140, 66, 24)]);
+      add("#8a6246", [box(260, 160, 18, 120)]);
+      add("#9aa2a8", [[[240, 282], [300, 282], [320, 300], [292, 320], [246, 318], [236, 302]]]);
+      add("#c98f5a", [[[382, 168], [430, 168], [452, 280], [408, 280]]]);
+      // A heavy bench, with a vice at one end.
+      add("#6e4c33", [box(520, 600, 22, 160), box(1080, 600, 22, 160)]);
+      add("#8a6246", [box(500, 558, 620, 44)]);
+      add("#b98a64", [box(520, 520, 580, 40)]);
+      add("#5c6470", [box(1010, 470, 80, 54)], { marks: lines("#3f474c", [[[1010, 494], [1090, 494]]], 6) });
+      // Planks leaning on the wall, and sawdust on the floor.
+      add("#c98f5a", [[[120, 650], [156, 390], [200, 390], [168, 650]]]);
+      add("#b58252", [[[212, 650], [252, 420], [292, 420], [256, 650]]]);
+      add("#d9c4a0", Array.from({ length: 26 }, () => round(random.between(480, 1120), random.between(670, 860), random.between(2, 5))), { line: false });
+      return done(floor, "#cdbfa8", "#8f6d4e", true);
+    }
+    case "bus": {
+      const floor = room("#dfd1b5", "#8e7a63", 660);
+      for (const x of [40, 430, 820]) window(make, x, 140, 300, 190, sky);
+      // Two long benches with a narrow aisle between them.
+      for (const x of [24, 618]) {
+        add("#a8483f", [box(x, 402, 476, 116)]);
+        add("#c25d4f", [box(x + 18, 518, 438, 70)]);
+        add("#8f3c36", [box(x + 18, 588, 438, 22)]);
+        add("#8f3c36", [box(x + 44, 588, 18, 72), box(x + 414, 588, 18, 72)]);
+      }
+      // The rail along the ceiling, its hanging straps, and the stop button.
+      add("#8f979c", [box(-20, 82, W + 40, 12), box(130, 82, 10, 110), box(1080, 82, 10, 110)]);
+      for (const x of [220, 460, 700, 940]) add("#5c6470", [[[x - 10, 94], [x + 10, 94], [x + 10, 150], [x, 172], [x - 10, 150]]]);
+      add("#e6b44c", [round(1080, 430, 24)]);
+      add("#d9534f", [round(1090, 452, 8)], { line: false });
+      add("#a89d8b", [box(-20, 660, W + 40, 16)]);
+      return done(floor, "#dfd1b5", "#8e7a63", true);
     }
   }
 }

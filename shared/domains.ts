@@ -27,7 +27,7 @@ export const domains: Record<string, Domain> = {
     about: "memories, recordings, photos, albums, family recipes, the family tree and the family's history",
     capabilities: ["media", "history", "people"],
     pieces: ["Recipe"],
-    notes: ["Someone's own words are shown as they said them, with Quote. Never rewrite them.", "A family recipe is a Recipe, in the words it was given."],
+    notes: ["Someone's own words are shown as they said them, with Quote. Never rewrite them.", "A family recipe is a Recipe, in the words it was given.", "Several photos at once are a Gallery, laid out rows, grid or masonry; one photo is a Photo.", "A Recipe with a photo or steps is a card; with neither it stays a quiet row."],
     safety: ["Never say who a treasured thing goes to outside the private planner."],
   },
   collections: { about: "things someone has made, found or finished", capabilities: ["starting", "records"] },
@@ -69,11 +69,15 @@ export const domains: Record<string, Domain> = {
     about: "contacts, household facts, cards about people, who is responsible for what and who can step in, how things at home are done, and what was decided and why",
     capabilities: ["people", "records"],
     pieces: ["Contact", "Paper"],
-    notes: ["Someone to call is a Contact.", "A how-to's steps go in Lines with numbered true."],
+    notes: ["Someone to call is a Contact.", "A person with their facts or tags is a PersonCard; give their role in words and keep it one card.", "A how-to's steps go in Lines with numbered true."],
     safety: [SECRET],
   },
 
-  family: { about: "private chats, groups, votes, the family feed, what two people share, and the family storybook", capabilities: ["people", "deciding", "sharing", "media", "history", "starting", "simple"] },
+  family: {
+    about: "private chats, groups, votes, the family feed, what two people share, and the family storybook",
+    capabilities: ["people", "deciding", "sharing", "media", "history", "starting", "simple"],
+    notes: ["Someone in the family is a PersonCard, never a Card built from a Heading and Facts.", "Several photos at once are a Gallery; one photo is a Photo."],
+  },
 
   medicines: {
     about: "what to take and when, as it was recorded",
@@ -85,6 +89,18 @@ export const domains: Record<string, Domain> = {
   appointments: { about: "what to bring and ask before a visit, and what was said after", capabilities: ["simple", "records", "time", "people"], pieces: ["DateTile", "Contact"], notes: ["What to bring and what to ask go in Lines."] },
   routines: { about: "a gentle shape for the day", capabilities: ["simple", "records"] },
   checkins: { about: "a simple how are you today", capabilities: ["checkins", "simple", "people"] },
+
+  weather: {
+    about: "the weather where the family lives",
+    capabilities: ["time"],
+    pieces: ["WeatherCard"],
+    notes: [
+      "The weather is for a place the request names, never where the device is. Never guess a temperature or a forecast.",
+      'Load it once with Query("weather", {place: "Pune"}, {place: "", now: null, rows: []}), then show WeatherCard(data.place, data.now, data.rows).',
+      "A weather screen also needs one thing to press, such as a Button that asks for another place. WeatherCard itself is not an action.",
+      "Without a place in the request, show one TextBox for the place and a Button that asks, rather than guessing.",
+    ],
+  },
 
   planning: { about: "what the family would need if one of the couple couldn't be there" },
   web: { about: "finding facts and pictures on the web", capabilities: ["records", "media"] },

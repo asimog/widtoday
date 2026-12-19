@@ -538,16 +538,75 @@ ol.wt-lines { list-style: decimal; }
 .wt-contact { --face: 2.5rem; }
 .wt-call { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%; background: var(--done); color: var(--on-action); }
 .wt-call svg { inline-size: 1.25rem; }
-.wt-recipe { display: grid; gap: 0.875rem; padding: 1rem; border-radius: 1.25rem; background: var(--soft); }
+.wt-recipe { display: grid; gap: 0.875rem; border-radius: 1.25rem; background: var(--soft); }
+.wt-recipe-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; padding: 0.75rem 0.875rem; }
+.wt-recipe-row > i, .wt-recipe header i { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 0.875rem; background: color-mix(in srgb, var(--accent-food) 20%, var(--card)); color: var(--accent-food); }
 .wt-recipe header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem; }
-.wt-recipe header i { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 0.875rem; background: color-mix(in srgb, var(--accent-food) 20%, var(--card)); color: var(--accent-food); }
 .wt-recipe header > div { display: grid; }
+.wt-recipe-row > div { display: grid; gap: 0.125rem; min-inline-size: 0; }
+.wt-recipe-row strong { overflow-wrap: anywhere; }
+.wt-recipe-card { padding: 0 0 1rem; overflow: hidden; }
+.wt-recipe-card > header, .wt-recipe-card > .wt-facts-list, .wt-recipe-card > .wt-recipe-part, .wt-recipe-card > .wt-button { margin-inline: 1rem; }
+.wt-recipe-card > header { padding-block-start: 0.875rem; }
+.wt-recipe-card > .wt-button { justify-self: start; }
+.wt-recipe-photo { display: block; inline-size: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.wt-recipe-part { display: grid; gap: 0.375rem; }
 .wt-recipe-body { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
 .wt-recipe h4 { display: flex; align-items: center; gap: 0.375rem; margin: 0 0 0.375rem; font-size: 0.9375rem; color: var(--quiet); }
 .wt-recipe h4 svg { inline-size: 1rem; }
 .wt-recipe ul, .wt-recipe ol { display: grid; gap: 0.375rem; margin: 0; padding-inline-start: 1.25rem; }
 .wt-recipe ul { list-style: disc; }
 .wt-recipe ol { list-style: decimal; }
-/* Tiles: a bento grid. The first tile is wide where there is room. */
-.wt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem; }
-@container (min-width: 32rem) { .wt-tiles > :first-child { grid-column: span 2; } }
+.wt-recipe details summary { margin-block-start: 0.375rem; color: var(--quiet); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+/* Tiles: a bento grid. Auto-fit keeps 1, 2, 3 or 4 columns as the room allows; the first Card may
+   take two of them. Every tile fills its row, so rows stay level. */
+.wt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 1rem; align-items: stretch; }
+.wt-tiles > * { min-inline-size: 0; block-size: 100%; }
+.wt-tiles > .wt-card { block-size: 100%; }
+@container (min-width: 32rem) { .wt-tiles > :first-child:is(.wt-card) { grid-column: span 2; } }
+/* One person, with their face, their place in the home, a few facts and tags. */
+.wt-person-card > * { position: relative; z-index: 1; }
+.wt-person-card > .wt-card-open { z-index: 0; }
+.wt-person-card > .wt-person-head { min-block-size: 3.25rem; }
+.wt-person-card > .wt-person-head > .wt-face { --face: 3.25rem; }
+.wt-person-card > .wt-person-head > div { display: grid; gap: 0.125rem; min-inline-size: 0; }
+.wt-person-card > .wt-person-head strong { font-size: 1.125rem; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.wt-person-card > .wt-person-head small { color: var(--quiet); font-size: 0.9375rem; }
+.wt-person-tags { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0; }
+.wt-person-card > .wt-text { margin: 0; }
+.wt-person-card[data-compact] { gap: 0.5rem; padding: 0.75rem 0.875rem 0.875rem; }
+.wt-person-card[data-compact] .wt-person-head { min-block-size: 2.5rem; }
+.wt-person-card[data-compact] .wt-person-head > .wt-face { --face: 2.5rem; }
+.wt-person-card[data-compact] .wt-person-head strong { font-size: 1rem; }
+/* Photos: three layouts, one lightbox. The caption is the alt text and the title. */
+.wt-gallery { gap: 0.75rem; margin: 0; }
+.wt-gallery-label { color: var(--quiet); font-size: 0.9375rem; font-weight: 600; }
+.wt-gallery .react-photo-album--photo { border-radius: 0.875rem; overflow: hidden; }
+.wt-gallery .react-photo-album--image { transition: transform 160ms ease-out; }
+.wt-gallery .react-photo-album--button:hover .react-photo-album--image { transform: scale(1.02); }
+.wt-gallery-action { justify-self: start; }
+@media (prefers-reduced-motion: reduce) { .wt-gallery .react-photo-album--image { transition: none; } .wt-gallery .react-photo-album--button:hover .react-photo-album--image { transform: none; } }
+/* The 3D view of the lab keeps the 2D view's frame, so nothing moves when it loads. */
+.wt-world3d { position: relative; aspect-ratio: 4 / 3; cursor: default; overflow: hidden; }
+.wt-world3d canvas { display: block; inline-size: 100% !important; block-size: 100% !important; }
+.wt-world3d .wt-waiting { margin: 0; padding: 1rem; }
+
+/* One place's weather: today large, then the next few days. Every value comes from the weather tool. */
+.wt-weather-card { gap: 0.5rem; }
+.wt-weather-head { display: flex; align-items: center; gap: 0.75rem; }
+.wt-weather-head > i { flex: none; display: grid; place-items: center; inline-size: 3rem; block-size: 3rem; border-radius: 1rem; background: color-mix(in srgb, var(--action) 12%, var(--card)); }
+.wt-weather-head > div { display: grid; gap: 0.125rem; min-inline-size: 0; }
+.wt-weather-head strong { font-size: 1.125rem; line-height: 1.25; text-wrap: balance; }
+.wt-weather-head small { color: var(--quiet); font-size: 0.9375rem; }
+.wt-weather-emoji { display: grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; }
+.wt-weather-emoji img { inline-size: 100%; block-size: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px rgb(var(--shade) / 30%)); }
+.wt-weather-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin: 0; }
+.wt-weather-now b { font-size: clamp(2.75rem, 2rem + 5cqi, 3.5rem); font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wt-weather-now span { color: var(--quiet); font-size: 0.9375rem; }
+.wt-weather-days { display: grid; margin: 0.25rem 0 0; padding: 0; border-block-start: 1px solid color-mix(in srgb, var(--sign) 16%, var(--card)); list-style: none; }
+.wt-weather-days li { display: grid; grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 1.6fr) auto; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-block-end: 1px solid color-mix(in srgb, var(--sign) 10%, var(--card)); }
+.wt-weather-days li:last-child { padding-block-end: 0.125rem; border-block-end: 0; }
+.wt-weather-days > li > span:first-child { font-weight: 600; }
+.wt-weather-day { display: inline-flex; align-items: center; gap: 0.375rem; min-inline-size: 0; color: var(--quiet); font-size: 0.9375rem; }
+.wt-weather-day .wt-weather-emoji { inline-size: 1.25rem; block-size: 1.25rem; }
+.wt-weather-days b { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }

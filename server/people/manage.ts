@@ -51,8 +51,11 @@ export const everyone = guarded(
 );
 
 /** The names of the people in the household, for choosing someone. Everyone may see these. */
+/** Their role at home in words, so a card can say Partner or Child rather than owner_delegate. */
+const ROLE_WORDS: Record<string, string> = { owner: "Owner", owner_delegate: "Partner", adult: "Adult", child: "Child", grandparent: "Grandparent" };
+
 export const listHousehold = guarded({ name: "see_names", feature, kind: "read" }, async ({ db, person }) =>
-  (await householdPeople(db, person.household.id)).map(({ id, name }) => ({ id, name, me: id === person.id })),
+  (await householdPeople(db, person.household.id)).map(({ id, name, role }) => ({ id, name, role: ROLE_WORDS[role] ?? role, me: id === person.id })),
 );
 
 /** Only one person helps run the household. One at a time, so two can't be added at once. */

@@ -8,6 +8,7 @@ import GridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import { Renderer } from "@openuidev/react-lang";
 import { DrawnPicture } from "@/components/art/picture";
+import { Backdrop } from "@/components/art/backdrop";
 import { lookFrom } from "@/components/art/doodle/people";
 import { PLACES, type PlaceName, type Time } from "@/components/art/doodle/places";
 import { ProgramView } from "@/components/ProgramView";
@@ -151,7 +152,8 @@ export function Home({ home, due }: { home: HomeView; due: { now: { time: string
         </>
       )}
       {!home.modules.length && home.started && (
-        <section className={styles.empty}>
+        <section className={`${styles.empty} wt-home-empty`}>
+          <Backdrop kind="grain" tone="warm" className="wt-home-empty-backdrop" />
           <DrawnPicture
             className={styles.empty_room}
             width={720}

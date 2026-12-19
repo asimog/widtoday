@@ -6,6 +6,7 @@ import { Plus_Jakarta_Sans, Press_Start_2P } from "next/font/google";
 import "./globals.css";
 import "@/components/components.css";
 import "@/components/theme.css";
+import "@/components/art/art.css";
 
 const font = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-home" });
 // Only 8-bit stories use it, so it isn't loaded until one is opened.

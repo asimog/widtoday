@@ -8,6 +8,7 @@ import {
 import { z } from "zod/v4";
 import { TONES } from "@/components/tokens";
 import { PLACES, type PlaceName } from "@/components/art/doodle/places";
+import { Backdrop } from "@/components/art/backdrop";
 import { EmojiArt } from "@/components/art/emoji";
 import { ART, EMPTY_PLACES, NOTHING_YET } from "@/components/art/surfaces";
 import { Doing } from "@/components/doing";
@@ -38,6 +39,7 @@ export const Empty = defineComponent({
     const place = props.picture && (PLACES as readonly string[]).includes(props.picture) ? (props.picture as PlaceName) : null;
     return (
       <div className="wt-empty" data-art={ART.empty} data-picture={place ? true : undefined}>
+        <Backdrop kind="aurora" tone={place ? "green" : "warm"} className="wt-empty-aurora" />
         <EmojiArt className="wt-empty-art" emoji={place ? EMPTY_PLACES[place] : NOTHING_YET} />
         <p>{shown(props.text)}</p>
         {props.action && <button type="button" className="wt-button" aria-busy={busy} onClick={() => void press()}>{shown(props.label) || "Begin"}</button>}

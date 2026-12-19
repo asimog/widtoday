@@ -41,6 +41,10 @@ const FACES: Record<Feeling, Record<string, number>> = {
   worried: { browSad: 0.7, smile: -0.25, lookX: 0.4 },
   cross: { browFurrow: 1, smile: -0.5, lidUpper: 0.2 },
   calm: { smile: 0.35, cheek: 0.15 },
+  // Looking away and up, with the brows pulled in: a person working something out.
+  thinking: { browRaise: 0.2, browFurrow: 0.45, lookX: 0.55, lookY: -0.35, smile: -0.15, lidUpper: 0.14 },
+  // Almost closed eyes and a small, easy mouth.
+  sleepy: { lidUpper: 0.78, lidLower: 0.15, smile: 0.2, browRaise: 0.05, lookY: 0.15, mouthWide: -0.25 },
 };
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -83,6 +87,16 @@ function poseOf(figure: FigureSpec, name: PoseName, feeling: Feeling, yaw: numbe
       const pose = base({ ...contrapposto("L", 0.6), headTilt: 8, shoulderRaiseR: 30, shoulderSwingR: 70, elbowR: 130 });
       const chin = rigFor(figure, { ...pose, plant: false }).head.p;
       return { ...reach(dims, pose, "R", [chin[0] + T([-0.04, 0, dims.hh * 0.5])[0], chin[1] - dims.hh * 0.12, chin[2] + T([-0.04, 0, dims.hh * 0.5])[2]]), hands: { L: "relaxed", R: "fist" } };
+    }
+    case "sit": {
+      // Hips low and feet well out in front, so the legs fold like someone on a low seat.
+      const low: Pose = { ...base({ spineBend: -3, headNod: 2, toeL: 6, toeR: 6 }), root: T([0, figure.height * 0.26, 0.04]), plant: false };
+      return stand(dims, low, { L: T([apart * 0.78, dims.ankleH + 0.02, 0.8]), R: T([-apart * 0.78, dims.ankleH + 0.02, 0.7]) }, null, { L: -6, R: -6 }, 6, 0);
+    }
+    case "kneel": {
+      // One foot planted in front, the other tucked behind with the toes down: a knee rests near the floor.
+      const low: Pose = { ...base({ spineBend: 5, headNod: -3, toeR: 50 }), root: T([0, figure.height * 0.3, 0]), plant: false };
+      return stand(dims, low, { L: T([apart, dims.ankleH, 0.44]), R: T([-apart * 0.88, dims.ankleH, -0.36]) }, null, { L: 2, R: -44 }, 6, 0);
     }
     default:
       return base(contrapposto("L", 0.5));

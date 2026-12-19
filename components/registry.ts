@@ -99,11 +99,13 @@ export const REGISTRY: Record<string, Entry> = {
   Cover: can("people"),
   StandIn: can("people", "card"),
   Relation: can("people"),
+  PersonCard: can("people", "card"),
   Week: can("time"),
   Countdown: can("time", "piece", { presses: true }),
   Photo: can("media"),
   PhotoCard: can("media", "card"),
   PhotoAlbum: can("media"),
+  Gallery: can("media", "card", { presses: true }),
   AddPhoto: can("media", "piece", { presses: true }),
   RecordVoice: can("media", "piece", { presses: true }),
   Recording: can("media", "piece", { presses: true }),
@@ -134,7 +136,10 @@ export const REGISTRY: Record<string, Entry> = {
   Goal: { tier: "domain", holds: "piece" },
   Contact: { tier: "domain", holds: "piece", presses: true, safety: [SAFETY.secret] },
   Paper: { tier: "domain", holds: "piece", safety: [SAFETY.secret] },
+  // A Recipe draws a card when it has a photo or steps; it still holds like a piece in a list.
   Recipe: { tier: "domain", holds: "piece" },
+  // One place's weather, from the weather tool: a card of its own, never inside another Card.
+  WeatherCard: { tier: "domain", holds: "card" },
 
   // Roots
   Panel: { tier: "root", holds: "root" },

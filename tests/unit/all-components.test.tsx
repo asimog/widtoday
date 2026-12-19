@@ -159,7 +159,7 @@ dp = DatePicker("Pick date", $when)
 chk = CheckItem("Milk", false, @ToAssistant("tick_milk"))
 rat = Rating("How was it?", $stars)`;
 
-const moduleCapabilitiesProgram = `root = Panel("All capability components", [hh, it, stp, tbl, mny, bar, line, parts, partsNamed, spark, prog, ppl, faces, cov, stand, rel, wk, cd, ph, phCard, alb, addPh, recV, rec, vn, ps, tl, vRow, vCard, appCard, pend, bigT, bigC, oneT, fRow, sCard, shf, fTree, fSto, chkCard, aud, nf])
+const moduleCapabilitiesProgram = `root = Panel("All capability components", [hh, it, stp, tbl, mny, bar, line, parts, partsNamed, spark, prog, ppl, faces, cov, stand, rel, wk, cd, ph, phCard, alb, addPh, recV, rec, vn, ps, tl, vRow, vCard, appCard, pend, bigT, bigC, oneT, fRow, sCard, shf, fTree, fSto, chkCard, aud, nf, pc, gall, wc])
 $st = 0
 $chosen = "Sam"
 $day = "Mon"
@@ -209,7 +209,10 @@ fTree = FamilyTree(["${UUID_1}", "${UUID_2}"], ["Sam", "Leo"], [[], ["${UUID_1}"
 fSto = FamilyStories(["Garden day", "Winter walk"], ["Sunlight everywhere", "Snow on the roof"], ["${UUID_1}", "${UUID_2}"])
 chkCard = CheckInCard("How are you today?", ["Good", "Tired"], $cin, @ToAssistant("save_checkin"))
 aud = AudienceBadge("Sam and Maya")
-nf = NewFrom("Maya")`;
+nf = NewFrom("Maya")
+pc = PersonCard("Sam", "Partner", @ToAssistant("open_person"), "Grows the tomatoes", "${UUID_1}", [{label: "Birthday", value: "4 May"}], ["Owner", "Gardener"], false)
+gall = Gallery(["${UUID_1}", "${UUID_2}"], ["Garden bench", "First steps"], "rows", @ToAssistant("open_photo_album"), "Photos")
+wc = WeatherCard("Pune, India", {temperature: 27, condition: "Mostly clear", emoji: "🌤️", high: 31, low: 17, wind: 7}, [{name: "Tomorrow", condition: "Cloudy", emoji: "☁️", high: 30, low: 18}])`;
 
 const discoverAllProgram = `root = Discovery("How everything interacts", mainWorld, "Laws work out the motion.", WhatIf("Try without air", @ToAssistant("what_if")), [gu, sl, sw, ch, co, ph, mt, gr, di, fc])
 $g = 9.8
@@ -260,7 +263,7 @@ gr = Graph("Sugar", ["sugar"], "amount")
 di = Slider("Scale factor", $dial, 1, 10, 1)
 fc = Fact("Result", $dial * 2)`;
 
-const makeAllProgram = `root = Creation("Scrapbook keepsake", "cork", [t, p, pp, n, s, tk, dp, gc])
+const makeAllProgram = `root = Creation("Scrapbook keepsake", "cork", [t, p, pp, n, s, tk, dp, gc, di, book, story])
 t = TitlePiece("Weekend memories")
 p = PhotoPiece("${UUID_1}", "In the garden")
 pp = PicturePiece("garden", "morning", "Sunny steps", "Leo", "child", "wave", "happy")
@@ -268,7 +271,13 @@ n = NotePiece("Pack warm scarves", "lemon")
 s = StickerPiece("⭐")
 tk = TicketPiece("Train to the hills", "Seat 12")
 dp = DrawingPad("Draw the garden gate")
-gc = GreetingCard("Happy birthday!", StickerPiece("🎂"), "Thank you for every story.", "Love, Leo", "sky")`;
+gc = GreetingCard("Happy birthday!", StickerPiece("🎂"), "Thank you for every story.", "Love, Leo", "sky")
+di = PaperDiorama("Nani's garden", "garden", [house, tree, nani])
+house = PaperPiece("house", "The house", "left", "large", "rose")
+tree = PaperPiece("tree", "The old apple tree", "middle", "large", "mint")
+nani = PaperPiece("person", "Nani", "right", "small", "peach")
+book = CardBook("Eighty years of you", "Grandma", "Maya", "rose", [{headline: "Happy birthday", message: "Eighty years today."}, {headline: "Things you taught me", message: "How to plant tomatoes."}])
+story = PaperScroll("The day we moved", [{words: "The van came before breakfast.", emoji: "🚚"}, {words: "By afternoon the garden had a new apple tree.", emoji: "🌳"}])`;
 
 const memoryAllProgram = `root = Memory("The rainy day at the sea", "Summer 1998", "Murud beach", ["Nani", "Leo"], [told, snap, v, feel, smell, sc])
 told = Told("We ate the sandwiches in the car and laughed until we cried.", "Nani")

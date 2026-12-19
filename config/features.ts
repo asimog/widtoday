@@ -44,6 +44,7 @@ export const features: Feature[] = [
   { id: "dependents", name: "Dependents", group: "everyday" },
   { id: "documents", name: "Documents", group: "everyday" },
   { id: "information", name: "What our home knows", group: "everyday" },
+  { id: "weather", name: "Weather", group: "everyday" },
 
   { id: "family", name: "Messages, groups and the feed", group: "together" },
 
