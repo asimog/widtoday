@@ -8,4 +8,6 @@ Built with [OpenUI](https://www.openui.com) for the "Burn the Chat" buildathon. 
 
 To run it for your own family, copy `.env.example` to `.env.local`, then run `npm install` and `npm run dev`. Open it, and set up your home with your name, a username and a password: you become its Owner. If the Owner ever loses every way in, `npm run owner-link` prints a one-time link.
 
+To put it on the internet, follow `DEPLOY.md`: Vercel deploys `main`, and needs a Postgres database and an S3 bucket because a function has no disk. `vercel.json` also runs the daily tidy once a day.
+
 Coding agents: start with `AGENTS.md`.
