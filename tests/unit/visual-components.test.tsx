@@ -53,8 +53,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("PersonCard", () => {
   const program = `root = Panel("People", [sam, maya])
-sam = PersonCard("Sam", "Partner", "Grows the tomatoes", "photo-12345678", [{label: "Birthday", value: "4 May"}, {label: "Loves", value: "gardening"}], ["Owner", "Gardener"], @ToAssistant("Open Sam"), false)
-maya = PersonCard("Maya", "Keeper of the garden gate", null, null, null, ["Child"], null, true)`;
+sam = PersonCard("Sam", "Partner", @ToAssistant("Open Sam"), "Grows the tomatoes", "photo-12345678", [{label: "Birthday", value: "4 May"}, {label: "Loves", value: "gardening"}], ["Owner", "Gardener"], false)
+maya = PersonCard("Maya", "Keeper of the garden gate", @ToAssistant("Open Maya"), null, null, null, ["Child"], true)`;
 
   it("draws a person with a photo, their role, facts and tags, and one place to press", () => {
     const html = render(program);

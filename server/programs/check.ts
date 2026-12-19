@@ -147,7 +147,12 @@ function libraryOf(id: LibraryId): Library {
 function wrongValues(call: Comp, byName: Map<string, ASTNode>, { propsOf, actions }: Library): string[] {
   const props = propsOf.get(call.name) ?? [];
   const wrong: string[] = [];
-  if (call.args.length > props.length) wrong.push(`${call.name} takes ${props.length} values, not ${call.args.length}.`);
+  if (call.args.length > props.length) {
+    // OpenUI drops values past the signature. Empty trailing values are exactly that: harmless.
+    // A real value after the end is still a mistake worth asking about.
+    const extras = call.args.slice(props.length);
+    if (extras.some((each) => each.k !== "Null")) wrong.push(`${call.name} takes ${props.length} values, not ${call.args.length}.`);
+  }
 
   /** Everything a value could turn out to be, following conditions and names. */
   const couldBe = (node: ASTNode, depth = 0): ASTNode[] => {

@@ -109,7 +109,7 @@ rows = @Each(vote.rows, "o", VoteRow(o.name, o.count, o.who, o.mine, Action([@Se
     feature: "family",
     program: `root = Panel("Our family", [cards])
 people = Query("list_people", {}, {rows: []})
-cards = @Each(people.rows, "person", PersonCard(person.name, person.role, null, null, null, null, @ToAssistant("Tell me about " + person.name)))`,
+cards = @Each(people.rows, "person", PersonCard(person.name, person.role, @ToAssistant("Tell me about " + person.name)))`,
   },
   {
     name: "The family tree, where pressing a face shows that life, with a form to add a relative",

@@ -27,11 +27,11 @@ export const PersonCard = defineComponent({
   props: z.object({
     name: z.string().describe("their name, as the family says it"),
     role: z.string().max(80).optional().describe("what they are to the home, in words, such as Partner, Child or Nani"),
+    action: action().optional().describe("opens the person. The whole card is the one place to press"),
     under: z.string().max(160).optional().describe("one quiet line under the name, such as where they live or what they are known for"),
     photo: z.string().optional().describe("a photo's file id. Left out, their drawn face is shown"),
     facts: z.array(fact).max(8).optional().describe("facts about them, each a label and a value, such as Birthday: 4 May"),
     tags: z.array(z.string().max(40)).max(6).optional().describe("a few short words about them, such as Owner or Gardener"),
-    action: action().optional().describe("opens the person. The whole card is the one place to press"),
     compact: z.union([z.boolean(), z.enum(["true", "false"])]).optional().describe("true for a smaller card, for long lists of them"),
   }),
   component: function PersonCardView({ props }) {

@@ -210,7 +210,7 @@ fSto = FamilyStories(["Garden day", "Winter walk"], ["Sunlight everywhere", "Sno
 chkCard = CheckInCard("How are you today?", ["Good", "Tired"], $cin, @ToAssistant("save_checkin"))
 aud = AudienceBadge("Sam and Maya")
 nf = NewFrom("Maya")
-pc = PersonCard("Sam", "Partner", "Grows the tomatoes", "${UUID_1}", [{label: "Birthday", value: "4 May"}], ["Owner", "Gardener"], @ToAssistant("open_person"), false)
+pc = PersonCard("Sam", "Partner", @ToAssistant("open_person"), "Grows the tomatoes", "${UUID_1}", [{label: "Birthday", value: "4 May"}], ["Owner", "Gardener"], false)
 gall = Gallery(["${UUID_1}", "${UUID_2}"], ["Garden bench", "First steps"], "rows", @ToAssistant("open_photo_album"), "Photos")`;
 
 const discoverAllProgram = `root = Discovery("How everything interacts", mainWorld, "Laws work out the motion.", WhatIf("Try without air", @ToAssistant("what_if")), [gu, sl, sw, ch, co, ph, mt, gr, di, fc])
