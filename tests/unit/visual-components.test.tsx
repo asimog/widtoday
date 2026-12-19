@@ -121,7 +121,7 @@ card = Recipe("Kheer", "Nani", 40, 6, ["Rice", "Milk", "Sugar", "Cardamom"], ["W
 describe("registry and prompt groups", () => {
   it("registers PersonCard and Gallery as capability cards", () => {
     expect(REGISTRY.PersonCard).toEqual({ tier: "capability", capability: "people", holds: "card" });
-    expect(REGISTRY.Gallery).toEqual({ tier: "capability", capability: "media", holds: "card" });
+    expect(REGISTRY.Gallery).toEqual({ tier: "capability", capability: "media", holds: "card", presses: true });
     expect(REGISTRY.Recipe).toEqual({ tier: "domain", holds: "piece" });
   });
 

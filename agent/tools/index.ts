@@ -22,6 +22,7 @@ import { listDuties } from "@/server/records/duties";
 import { householdKnows } from "@/server/records/continuity";
 import { remember } from "@/server/records/memory";
 import { myStories, startStory } from "@/server/records/stories";
+import { weatherIn } from "@/server/records/weather";
 import * as tasks from "@/server/records/tasks";
 import * as trackers from "@/server/records/trackers";
 import { blockedIn, type Safety } from "@/server/safety";
@@ -152,6 +153,7 @@ export const toolWork: Work[] = [
   work(tools.householdKnowsTool, householdKnows, rows),
   work(tools.listDutiesTool, listDuties, rows),
 
+  work(tools.weatherTool, weatherIn),
   work(tools.searchWebTool, lookUp, rows),
   work(tools.webResultsTool, lookUp, rows),
   work(tools.rememberTool, remember),

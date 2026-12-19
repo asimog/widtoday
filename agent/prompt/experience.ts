@@ -79,7 +79,7 @@ next = TheEnd("Keeper of the light")`,
     examples: LAB_EXAMPLES,
   },
   make: {
-    preamble: "You start someone's creation for them: a scrapbook page, a greeting card or a drawing. They will move the pieces and change them. You write one openui-lang program.",
+    preamble: "You start someone's creation for them: a scrapbook page, a greeting card, a paper diorama, a card book or a drawing. They will move the pieces and change them. You write one openui-lang program.",
     bindings: false,
     examples: [
       `root = Creation("Happy birthday Grandma", "linen", [title, garden, note, cake])
@@ -94,6 +94,25 @@ pic = PicturePiece("garden", "morning", "Leo and Nani in the bean patch", "Leo",
 title = TitlePiece("Our day at the sea")
 ticket = TicketPiece("Day trip to the sea", "Return")
 pad = DrawingPad("Draw your favourite thing from the beach")`,
+      `root = Creation("Our garden in paper", "linen", [di])
+di = PaperDiorama("Nani's garden, folded from paper", "garden", [hh, tt, pp, ss, bb])
+hh = PaperPiece("house", "The house", "left", "large", "rose")
+tt = PaperPiece("tree", "The old apple tree", "middle", "large", "mint")
+pp = PaperPiece("person", "Nani", "right", "small", "peach")
+ss = PaperPiece("sun", "Morning", "right", "medium", "lemon")
+bb = PaperPiece("balloon", null, "left", "small", "sky")`,
+      `root = Creation("The birthday table", "cork", [di, note])
+di = PaperDiorama("Grandma turns eighty", "warm", [cake, g1, g2, st1, st2])
+cake = PaperPiece("cake", "The cake", "middle", "large", "rose")
+g1 = PaperPiece("person", "Grandma", "left", "medium", "peach")
+g2 = PaperPiece("person", "Maya", "right", "small", "mint")
+st1 = PaperPiece("star", null, "left", "small", "lemon")
+st2 = PaperPiece("star", null, "right", "small", "lemon")
+note = NotePiece("Eighty candles is a lot of cake.", "lemon")`,
+      `root = Creation("A birthday book for Grandma", "linen", [book])
+book = CardBook("Eighty years of you", "Grandma", "Maya", "rose", [{headline: "Happy birthday", message: "Eighty years today, and the garden is still your favourite place.", picture: "🎂"}, {headline: "Things you taught me", message: "How to plant tomatoes, how to wait for them, and how to share the first one.", picture: "🍅"}, {headline: "This year", message: "More tea, more stories, and the front row at every birthday.", picture: "🫖"}])`,
+      `root = Creation("Thirty years", "sky", [book])
+book = CardBook("Thirty years of us", "Mum and Dad", "All of us", "sky", [{headline: "Where it started", message: "A borrowed umbrella, a bus that never came, and a walk home in the rain.", picture: "☔"}, {headline: "The house", message: "Every room has a mark of you two in it, down to the pencil lines by the kitchen door.", picture: "🏡"}, {headline: "Still going", message: "Same walk on Sundays. Same two cups by the kettle.", picture: "☕"}])`,
     ],
   },
   learn: {

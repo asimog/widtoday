@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 
 /**
- * The home signs: sixteen hand-drawn marks for the things a household keeps coming back to.
+ * The home signs: hand-drawn marks for the things a household keeps coming back to.
  * They are not controls. Lucide still draws every button and chevron. These are for More rows,
  * domain headers, section signs and the empty-state sign, and they take their colour from the
  * words beside them with `currentColor`.
+ *
+ * `SIGNS` is the pilot sixteen, kept as their own map so the pilot can still be compared with the
+ * emoji. `MORE_SIGNS` is every row More shows: the pilot marks, the seven added for rows that had
+ * none, and a single-person mark so Profile and People are not the same drawing.
  */
 
 type SignProps = { size?: number; className?: string };
@@ -193,6 +197,90 @@ export function HealthSign(props: SignProps) {
   );
 }
 
+export function PersonSign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <circle cx="12" cy="7.8" r="3.2" />
+      <path d="M5.6 20c0-3.6 2.9-6 6.4-6s6.4 2.4 6.4 6" />
+    </Sign>
+  );
+}
+
+export function FindSign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <circle cx="10.6" cy="10.6" r="5.4" />
+      <path d="m14.8 14.8 5 5" />
+      <path d="M8.4 10.6a2.2 2.2 0 0 1 2.2-2.2" />
+    </Sign>
+  );
+}
+
+export function DeviceSign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <rect x="7.2" y="2.8" width="9.6" height="18.4" rx="2.6" />
+      <path d="M10.8 5.4h2.4" />
+      <path d="M12 18.2h.01" />
+    </Sign>
+  );
+}
+
+export function ActivitySign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <path d="M4.9 9.2a7.6 7.6 0 1 1-.1 5.6" />
+      <path d="M4.6 5.2v4h4" />
+      <path d="M12 8.6v4l2.7 1.6" />
+    </Sign>
+  );
+}
+
+export function SettingsSign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <path d="M4 7.4h6.2M14.2 7.4h5.8" />
+      <circle cx="12.2" cy="7.4" r="2" />
+      <path d="M4 12h10.2M18.2 12h1.8" />
+      <circle cx="16.2" cy="12" r="2" />
+      <path d="M4 16.6h3.2M11.2 16.6h8.8" />
+      <circle cx="9.2" cy="16.6" r="2" />
+    </Sign>
+  );
+}
+
+export function ChildSign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <circle cx="12" cy="8" r="2.9" />
+      <path d="M8.4 20c0-3.6 1.6-5.9 3.6-5.9s3.6 2.3 3.6 5.9" />
+      <path d="M9.4 14.8 8 16.4M14.6 14.8 16 16.4" />
+    </Sign>
+  );
+}
+
+export function BoxSign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <path d="M4 7.6h16v12.2H4Z" />
+      <path d="M4 7.6 6.4 3.8h11.2L20 7.6" />
+      <path d="M4 11.3h16M12 7.6v3.7" />
+    </Sign>
+  );
+}
+
+export function DoveSign(props: SignProps) {
+  return (
+    <Sign {...props}>
+      <path d="M16 7.4h.01" />
+      <path d="M3.6 17.6H12a7.4 7.4 0 0 0 7.4-7.4V7.2a3.7 3.7 0 0 0-6.7-2.1L3 19" />
+      <path d="m19.4 7.2 2 .5-2 .5" />
+      <path d="M10 17.6v2.6M14 17.4v2.4" />
+      <path d="M7 17.6a5.6 5.6 0 0 0 3.6-9.9" />
+    </Sign>
+  );
+}
+
 /** The set in the order the words are written, so a reviewer can read it beside `ICON_NAMES`. */
 export const SIGNS = {
   home: HomeSign,
@@ -214,3 +302,27 @@ export const SIGNS = {
 } as const;
 
 export type SignName = keyof typeof SIGNS;
+
+/**
+ * Every row on More, by the word the page uses for it. Profile and People are deliberately
+ * different marks: one person, and the family together. The tint and the chevron stay on the row;
+ * the sign only draws the thing, in the row's own colour.
+ */
+export const MORE_SIGNS = {
+  profile: PersonSign,
+  find: FindSign,
+  call: WarningSign,
+  medicines: HealthSign,
+  knows: PaperSign,
+  planning: DoveSign,
+  made: GiftSign,
+  away: BoxSign,
+  devices: DeviceSign,
+  people: FamilySign,
+  features: SettingsSign,
+  children: ChildSign,
+  activity: ActivitySign,
+  money: MoneySign,
+} as const;
+
+export type MoreSignName = keyof typeof MORE_SIGNS;

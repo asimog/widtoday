@@ -14,6 +14,7 @@ import { arranging, moreParts } from "./layout";
 import { householdPieces } from "./household";
 import { PersonCard } from "./person-card";
 import { Gallery } from "./gallery";
+import { WeatherCard } from "./weather-card";
 import { Amount, Cover, Facts, Heading, Lines, Quote, Soon } from "./pieces";
 import { RollingNumber } from "@/vendor/cult-ui/rolling-number";
 
@@ -226,7 +227,7 @@ export const Item = defineComponent({
   ),
 });
 
-const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue, Soon, Quote, Lines, ...householdPieces, PersonCard, Gallery] as const;
+const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue, Soon, Quote, Lines, ...householdPieces, PersonCard, Gallery, WeatherCard] as const;
 /** Everything that holds nothing else. The experience libraries choose from these. */
 export const allParts: readonly (typeof parts)[number][] = parts;
 const { Row, Stack, Card, Section, Tab, Tabs, Tiles } = arranging(parts);
@@ -287,5 +288,14 @@ export const basicGroups = [
     name: "Made for running a home",
     components: ["Chore", "Bill", "Dose", "DateTile", "Goal", "Contact", "Paper", "Recipe"],
     notes: ["- Each is one row from a tool, made for one subject: a job is a Chore, an amount a Bill, a dose a Dose, a day a DateTile, something worked towards a Goal, someone to call a Contact, a paper a Paper, a family recipe a Recipe. Use the one made for the subject before composing your own. Make one for each row with @Each.", "- A Recipe with a photo or steps is a card; with neither it stays a quiet row."],
+  },
+  {
+    name: "Weather",
+    components: ["WeatherCard"],
+    notes: [
+      "- The weather is for one place at a time: WeatherCard with the weather tool's own place, now and rows. Never write a temperature, a condition or a forecast yourself.",
+      "- A weather screen also needs one thing to press, such as a Button that asks for another place. WeatherCard itself is not an action.",
+      "- Without a place in the request, show one TextBox for the place and a Button rather than guessing.",
+    ],
   },
 ];

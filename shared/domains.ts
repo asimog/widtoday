@@ -90,6 +90,18 @@ export const domains: Record<string, Domain> = {
   routines: { about: "a gentle shape for the day", capabilities: ["simple", "records"] },
   checkins: { about: "a simple how are you today", capabilities: ["checkins", "simple", "people"] },
 
+  weather: {
+    about: "the weather where the family lives",
+    capabilities: ["time"],
+    pieces: ["WeatherCard"],
+    notes: [
+      "The weather is for a place the request names, never where the device is. Never guess a temperature or a forecast.",
+      'Load it once with Query("weather", {place: "Pune"}, {place: "", now: null, rows: []}), then show WeatherCard(data.place, data.now, data.rows).',
+      "A weather screen also needs one thing to press, such as a Button that asks for another place. WeatherCard itself is not an action.",
+      "Without a place in the request, show one TextBox for the place and a Button that asks, rather than guessing.",
+    ],
+  },
+
   planning: { about: "what the family would need if one of the couple couldn't be there" },
   web: { about: "finding facts and pictures on the web", capabilities: ["records", "media"] },
 };

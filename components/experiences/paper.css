@@ -1,0 +1,603 @@
+/*
+ * Paper for Make: a diorama of standing cut-outs and a book-shaped card. The colours here are paper
+ * materials, the way the board and the greeting card already are, not a second theme.
+ */
+
+.wt-diorama,
+.wt-cardbook {
+  margin-inline: auto;
+  display: grid;
+  gap: 0.7rem;
+  inline-size: 100%;
+  color: #4c3f46;
+}
+
+.wt-diorama { inline-size: min(100%, 44rem); }
+.wt-cardbook { inline-size: min(100%, 33rem); }
+
+/* ---------- the diorama ---------- */
+
+.wt-diorama-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  inline-size: 100%;
+  min-inline-size: 0;
+  aspect-ratio: 4 / 3;
+  min-block-size: 14rem;
+  border-radius: 1.1rem;
+  background:
+    radial-gradient(ellipse at 50% 70%, rgb(255 255 255 / 26%), transparent 62%),
+    linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 62%, var(--ground-a) 62.5%, var(--ground-b) 100%);
+  box-shadow:
+    0 14px 30px rgb(var(--shade) / 26%),
+    inset 0 0 0 1px rgb(255 255 255 / 20%);
+  perspective: 1000px;
+  perspective-origin: 50% 34%;
+}
+
+/* The printed tabletop: a horizon, a fine grid and a soft edge under the front lip. */
+.wt-diorama-stage::before {
+  content: "";
+  position: absolute;
+  inset: 62% 0 0;
+  background:
+    radial-gradient(circle at 20% 35%, rgb(255 255 255 / 22%) 0 1px, transparent 2px) 0 0 / 13px 13px,
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 4%) 0 1px, transparent 1px 9%),
+    linear-gradient(180deg, rgb(255 255 255 / 16%), transparent 18%, rgb(0 0 0 / 12%));
+  border-block-start: 2px solid var(--horizon);
+  box-shadow: inset 0 16px 22px rgb(0 0 0 / 9%);
+}
+
+.wt-diorama[data-palette="warm"] {
+  --sky-a: #f8e5c6;
+  --sky-b: #f2c7a4;
+  --ground-a: #d9b183;
+  --ground-b: #c39264;
+  --horizon: #b07f52;
+}
+
+.wt-diorama[data-palette="garden"] {
+  --sky-a: #e2f1dc;
+  --sky-b: #f6edd8;
+  --ground-a: #b7d194;
+  --ground-b: #90b06f;
+  --horizon: #7f9d5f;
+}
+
+.wt-diorama[data-palette="sky"] {
+  --sky-a: #d7ebfb;
+  --sky-b: #f6eeda;
+  --ground-a: #bfd8e8;
+  --ground-b: #9cbfd6;
+  --horizon: #83aac6;
+}
+
+.wt-diorama[data-palette="night"] {
+  --sky-a: #23275a;
+  --sky-b: #3b3a7d;
+  --ground-a: #302e60;
+  --ground-b: #24234a;
+  --horizon: #545091;
+  color: #f4ead5;
+}
+
+.wt-diorama[data-palette="night"] .wt-diorama-stage::before {
+  background:
+    radial-gradient(circle at 20% 35%, rgb(255 255 255 / 16%) 0 1px, transparent 2px) 0 0 / 13px 13px,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 4%) 0 1px, transparent 1px 9%),
+    linear-gradient(180deg, rgb(255 255 255 / 10%), transparent 18%, rgb(0 0 0 / 22%));
+}
+
+.wt-diorama-strip {
+  justify-self: center;
+  margin: 0 auto -0.15rem;
+  max-inline-size: 90%;
+  padding: 0.45rem 1.5rem;
+  background: linear-gradient(180deg, #fffaf0, #f4e6c8);
+  color: #3a2d33;
+  font-weight: 800;
+  font-size: clamp(0.95rem, 2.8cqi, 1.2rem);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 18%);
+  rotate: -0.5deg;
+  clip-path: polygon(1% 9%, 4% 2%, 8% 7%, 13% 0, 21% 5%, 88% 1%, 95% 7%, 100% 15%, 99% 84%, 95% 92%, 91% 99%, 8% 97%, 3% 92%, 0 85%);
+}
+
+.wt-paper-slot {
+  position: absolute;
+  inset-inline-start: calc(var(--x) * 1%);
+  inset-block-end: calc(var(--base) * 1%);
+  inline-size: calc(var(--w) * 1%);
+  translate: -50% 0;
+  z-index: calc(var(--layer) * 10 + var(--order));
+  transition: inset-block-end 520ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.wt-paper-shadow {
+  position: absolute;
+  inset-inline: 6%;
+  inset-block-end: -2px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / 34%), transparent 72%);
+  filter: blur(1px);
+  opacity: 0.7;
+  transition: transform 520ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 520ms;
+}
+
+.wt-paper-piece {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  margin: 0;
+  transform-origin: 50% 100%;
+  transform: rotateX(0deg) rotateY(var(--turn, 0deg)) translateZ(calc(var(--layer) * 14px));
+  transition: transform 540ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 24%)) drop-shadow(0 6px 9px rgb(0 0 0 / 22%));
+  animation: none;
+}
+
+.wt-diorama-stage[data-standing="true"][data-settled="false"] .wt-paper-piece {
+  animation: wt-paper-stand 720ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.wt-diorama-stage[data-standing="false"] .wt-paper-slot {
+  inset-block-end: 12%;
+}
+
+/* Folded, it is a printed sheet lying on the table, not a tall scene with empty sky. */
+.wt-diorama-stage[data-standing="false"]::before {
+  inset: 0;
+  opacity: 0.95;
+}
+
+.wt-diorama-stage[data-standing="false"] .wt-paper-piece {
+  transform: rotateX(-76deg) rotateY(0deg) translateZ(calc(var(--layer) * 7px));
+}
+
+.wt-diorama-stage[data-standing="false"] .wt-paper-shadow {
+  transform: scale(1.6);
+  opacity: 0.3;
+}
+
+@keyframes wt-paper-stand {
+  0% {
+    opacity: 0;
+    transform: rotateX(-84deg) rotateY(0deg) translateZ(0);
+  }
+  18% {
+    opacity: 1;
+  }
+  74% {
+    transform: rotateX(5deg) rotateY(var(--turn, 0deg)) translateZ(calc(var(--layer) * 14px));
+  }
+  100% {
+    opacity: 1;
+    transform: rotateX(0deg) rotateY(var(--turn, 0deg)) translateZ(calc(var(--layer) * 14px));
+  }
+}
+
+.wt-paper-piece svg,
+.wt-paper-swatch svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+
+.wt-paper-piece svg :is(path, rect, circle, ellipse, polygon),
+.wt-paper-swatch svg :is(path, rect, circle, ellipse, polygon) {
+  stroke: var(--piece-edge);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.wt-paper-piece svg .shade,
+.wt-paper-swatch svg .shade { fill: var(--piece-deep); }
+
+.wt-paper-piece svg .light,
+.wt-paper-swatch svg .light { fill: var(--piece-light); }
+
+.wt-paper-piece svg .line,
+.wt-paper-swatch svg .line {
+  fill: none;
+  stroke: var(--piece-deep);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.wt-diorama-legend {
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem 0.4rem;
+  margin: -0.1rem 0 0;
+  max-inline-size: 94%;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.wt-diorama-legend span {
+  max-inline-size: 100%;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  background: #fbf3df;
+  color: #5a4a3c;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 14%);
+}
+
+.wt-diorama-tools,
+.wt-cardbook-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.wt-diorama-tools small { opacity: 0.75; }
+
+.wt-paper-tool {
+  min-height: 2.6rem;
+  padding: 0.4rem 1.1rem;
+  border: 2px solid #8b6b4a;
+  border-radius: 999px;
+  background: #fff8e8;
+  color: #3a2d33;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 16%);
+  transition: background 140ms, translate 140ms, box-shadow 140ms;
+}
+
+.wt-paper-tool[data-kind="next"] {
+  border-color: #3a2d33;
+  background: #3a2d33;
+  color: #fff8e8;
+}
+
+.wt-paper-tool:not(:disabled):hover { background: #fffdf4; }
+.wt-paper-tool[data-kind="next"]:not(:disabled):hover { background: #4b3c44; }
+.wt-paper-tool:not(:disabled):active { translate: 0 1px; box-shadow: none; }
+.wt-paper-tool:disabled { opacity: 0.5; }
+.wt-paper-tool:focus-visible,
+.wt-cardbook-cover:focus-visible { outline: 3px solid #2f3cf0; outline-offset: 3px; }
+
+.wt-paper-swatch {
+  display: block;
+  inline-size: 6.5rem;
+  filter: drop-shadow(0 4px 7px rgb(0 0 0 / 20%));
+}
+
+/* On the night board the words beside the paper need light ink. */
+.wt-creation[data-board="night"] :is(.wt-diorama-tools, .wt-cardbook-tools) { color: #f4ead5; }
+
+/* ---------- the card book ---------- */
+
+.wt-cardbook {
+  --book-leaf: #e9a2b5;
+  --book-deep: #b96a7c;
+  --book-ink: #3a2333;
+  /* The inside of a card is paper, whatever the room around it is. The same cream as GreetingCard. */
+  --book-page: #fbf2df;
+  --book-page-ink: #2d2440;
+  --book-page-edge: #d9c8a6;
+}
+
+.wt-cardbook[data-palette="lemon"] {
+  --book-leaf: #f2d06b;
+  --book-deep: #c39a35;
+  --book-ink: #3c3117;
+}
+
+.wt-cardbook[data-palette="mint"] {
+  --book-leaf: #a8d5b5;
+  --book-deep: #6ca383;
+  --book-ink: #1f3a2c;
+}
+
+.wt-cardbook[data-palette="sky"] {
+  --book-leaf: #a9cbe8;
+  --book-deep: #6995b8;
+  --book-ink: #1f3346;
+}
+
+.wt-cardbook[data-palette="lilac"] {
+  --book-leaf: #c2b0e3;
+  --book-deep: #8b76b4;
+  --book-ink: #322749;
+}
+
+.wt-cardbook[data-palette="peach"] {
+  --book-leaf: #f0b18d;
+  --book-deep: #bf7f5c;
+  --book-ink: #45281a;
+}
+
+.wt-cardbook-book {
+  position: relative;
+  inline-size: 100%;
+  min-inline-size: 0;
+  aspect-ratio: 4 / 3;
+  min-block-size: 19rem;
+  perspective: 1700px;
+  container-type: inline-size;
+}
+
+.wt-cardbook-pages {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0.45rem 0.9rem 0.9rem 0.45rem;
+  background: var(--book-page);
+  color: var(--book-page-ink);
+  box-shadow:
+    0 16px 34px rgb(var(--shade) / 30%),
+    0 2px 0 #fff8e8,
+    0 4px 0 var(--book-page-edge),
+    0 6px 0 #fff8e8,
+    0 8px 0 color-mix(in srgb, var(--book-page-edge) 72%, transparent);
+}
+
+.wt-cardbook-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 5cqi, 2rem);
+  border: 0;
+  border-radius: 0.45rem 0.9rem 0.9rem 0.45rem;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 34%), transparent 55%),
+    linear-gradient(155deg, color-mix(in srgb, var(--book-leaf) 72%, #fff), var(--book-leaf));
+  color: var(--book-ink);
+  text-align: center;
+  cursor: pointer;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  transform: rotateY(0deg);
+  transition: transform 860ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 240ms ease;
+  box-shadow:
+    0 14px 32px rgb(0 0 0 / 28%),
+    inset 0 0 0 1px rgb(255 255 255 / 36%),
+    inset 8px 0 18px -14px rgb(0 0 0 / 45%);
+}
+
+.wt-cardbook-cover::after {
+  content: "";
+  position: absolute;
+  inset: 6% 5%;
+  border: 1.5px dashed color-mix(in srgb, var(--book-ink) 28%, transparent);
+  border-radius: 0.35rem;
+  pointer-events: none;
+}
+
+.wt-cardbook-book[data-open="true"] .wt-cardbook-cover {
+  transform: rotateY(-168deg);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 860ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 240ms ease 520ms;
+}
+
+.wt-cardbook-cover-frame {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.55rem;
+  justify-items: center;
+}
+
+.wt-cardbook-cover small,
+.wt-cardbook-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.wt-cardbook-cover strong {
+  max-inline-size: 14ch;
+  font-size: clamp(1.45rem, 5.6cqi, 2.3rem);
+  font-weight: 800;
+  line-height: 1.08;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.wt-cardbook-cover em {
+  font-size: 0.85rem;
+  font-style: normal;
+  opacity: 0.75;
+}
+
+.wt-cardbook-spread {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 44% 56%;
+  background: var(--book-page);
+  color: var(--book-page-ink);
+  animation: wt-cardbook-next 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.wt-cardbook-spread[data-turn="back"] { animation-name: wt-cardbook-back; }
+
+.wt-cardbook-spread::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 43.8%;
+  inline-size: 2px;
+  background: linear-gradient(90deg, rgb(0 0 0 / 14%), transparent 72%);
+  pointer-events: none;
+}
+
+@keyframes wt-cardbook-next {
+  from { opacity: 0; transform: rotateY(-14deg) translateX(3%); }
+  to { opacity: 1; transform: rotateY(0deg) translateX(0); }
+}
+
+@keyframes wt-cardbook-back {
+  from { opacity: 0; transform: rotateY(14deg) translateX(-3%); }
+  to { opacity: 1; transform: rotateY(0deg) translateX(0); }
+}
+
+.wt-cardbook-art {
+  display: grid;
+  place-items: center;
+  padding: clamp(0.75rem, 4cqi, 1.5rem);
+  background:
+    radial-gradient(circle at 28% 22%, rgb(255 255 255 / 40%), transparent 58%),
+    color-mix(in srgb, var(--book-leaf) 30%, var(--book-page));
+  border-inline-end: 1px solid color-mix(in srgb, var(--book-page-ink) 12%, transparent);
+}
+
+.wt-cardbook-photo {
+  inline-size: 100%;
+  block-size: 100%;
+  max-block-size: 100%;
+  object-fit: cover;
+  border-radius: 0.3rem;
+  box-shadow: 0 5px 14px rgb(0 0 0 / 24%);
+}
+
+.wt-cardbook-art .wt-cardbook-emoji {
+  inline-size: min(78%, 8rem);
+  aspect-ratio: 1 / 1;
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--book-leaf) 36%, var(--book-page));
+}
+
+.wt-cardbook-art .wt-cardbook-emoji img { width: 64%; }
+
+.wt-cardbook-mark {
+  display: grid;
+  place-items: center;
+  inline-size: min(54%, 6.5rem);
+  aspect-ratio: 1 / 1;
+  border: 2px dashed color-mix(in srgb, var(--book-deep) 45%, transparent);
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--book-deep) 75%, var(--book-page-ink));
+  font-size: clamp(2rem, 9cqi, 3rem);
+  line-height: 1;
+}
+
+.wt-cardbook-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: clamp(0.9rem, 4cqi, 1.6rem);
+  overflow: auto;
+}
+
+.wt-cardbook-page h3,
+.wt-cardbook-signature h3 {
+  margin: 0;
+  font-size: clamp(1.15rem, 3.8cqi, 1.55rem);
+  font-weight: 800;
+  line-height: 1.14;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.wt-cardbook-page p {
+  margin: 0;
+  font-size: clamp(0.92rem, 2.7cqi, 1.05rem);
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.wt-cardbook-page h3:focus-visible,
+.wt-cardbook-signature h3:focus-visible {
+  outline: 3px solid #2f3cf0;
+  outline-offset: 3px;
+}
+
+.wt-cardbook-folio {
+  margin-block-start: auto;
+  font-size: 0.72rem;
+  text-align: end;
+  opacity: 0.55;
+}
+
+.wt-cardbook-signature {
+  grid-template-columns: 1fr;
+  place-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: clamp(1.25rem, 6cqi, 2.5rem);
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--book-leaf) 20%, transparent), transparent 65%),
+    var(--book-page);
+}
+
+.wt-cardbook-signature::after { display: none; }
+
+.wt-cardbook-signature strong {
+  font-size: clamp(1.1rem, 3.4cqi, 1.35rem);
+  font-style: italic;
+}
+
+.wt-cardbook-sign-off {
+  margin-block-start: 0.4rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.wt-cardbook-waiting {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+  padding: 1.5rem;
+  color: var(--book-page-ink);
+  text-align: center;
+}
+
+.wt-cardbook-tools span {
+  font-weight: 600;
+  text-align: center;
+}
+
+@container (max-width: 27rem) {
+  .wt-cardbook-spread {
+    grid-template-columns: 1fr;
+    grid-template-rows: 31% 1fr;
+  }
+
+  .wt-cardbook-art {
+    border-inline-end: 0;
+    border-block-end: 1px solid color-mix(in srgb, var(--book-page-ink) 12%, transparent);
+  }
+
+  .wt-cardbook-art .wt-cardbook-emoji { inline-size: min(30%, 4rem); }
+  .wt-cardbook-mark { inline-size: min(30%, 3.25rem); font-size: 1.7rem; }
+  .wt-cardbook-spread::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wt-paper-piece,
+  .wt-paper-slot,
+  .wt-paper-shadow,
+  .wt-cardbook-cover,
+  .wt-cardbook-spread {
+    animation: none !important;
+    transition: none !important;
+  }
+}

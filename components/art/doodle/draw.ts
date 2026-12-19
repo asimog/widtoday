@@ -112,7 +112,7 @@ function paperGrain() {
   if (grainTile) return grainTile;
   const size = 144;
   const canvas = typeof OffscreenCanvas === "undefined" ? Object.assign(document.createElement("canvas"), { width: size, height: size }) : new OffscreenCanvas(size, size);
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!ctx) return canvas;
   const image = ctx.createImageData(size, size);
   const random = seeded("storybook paper grain");

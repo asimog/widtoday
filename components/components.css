@@ -590,3 +590,23 @@ ol.wt-lines { list-style: decimal; }
 .wt-world3d { position: relative; aspect-ratio: 4 / 3; cursor: default; overflow: hidden; }
 .wt-world3d canvas { display: block; inline-size: 100% !important; block-size: 100% !important; }
 .wt-world3d .wt-waiting { margin: 0; padding: 1rem; }
+
+/* One place's weather: today large, then the next few days. Every value comes from the weather tool. */
+.wt-weather-card { gap: 0.5rem; }
+.wt-weather-head { display: flex; align-items: center; gap: 0.75rem; }
+.wt-weather-head > i { flex: none; display: grid; place-items: center; inline-size: 3rem; block-size: 3rem; border-radius: 1rem; background: color-mix(in srgb, var(--action) 12%, var(--card)); }
+.wt-weather-head > div { display: grid; gap: 0.125rem; min-inline-size: 0; }
+.wt-weather-head strong { font-size: 1.125rem; line-height: 1.25; text-wrap: balance; }
+.wt-weather-head small { color: var(--quiet); font-size: 0.9375rem; }
+.wt-weather-emoji { display: grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; }
+.wt-weather-emoji img { inline-size: 100%; block-size: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px rgb(var(--shade) / 30%)); }
+.wt-weather-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin: 0; }
+.wt-weather-now b { font-size: clamp(2.75rem, 2rem + 5cqi, 3.5rem); font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wt-weather-now span { color: var(--quiet); font-size: 0.9375rem; }
+.wt-weather-days { display: grid; margin: 0.25rem 0 0; padding: 0; border-block-start: 1px solid color-mix(in srgb, var(--sign) 16%, var(--card)); list-style: none; }
+.wt-weather-days li { display: grid; grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 1.6fr) auto; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-block-end: 1px solid color-mix(in srgb, var(--sign) 10%, var(--card)); }
+.wt-weather-days li:last-child { padding-block-end: 0.125rem; border-block-end: 0; }
+.wt-weather-days > li > span:first-child { font-weight: 600; }
+.wt-weather-day { display: inline-flex; align-items: center; gap: 0.375rem; min-inline-size: 0; color: var(--quiet); font-size: 0.9375rem; }
+.wt-weather-day .wt-weather-emoji { inline-size: 1.25rem; block-size: 1.25rem; }
+.wt-weather-days b { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
