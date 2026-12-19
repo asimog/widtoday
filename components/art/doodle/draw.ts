@@ -12,6 +12,9 @@ import { H, place, W, type PlaceName, type Time } from "./places";
 export const STYLES = ["storybook", "comic", "pixel", "ink", "scratchboard"] as const;
 export type Style = (typeof STYLES)[number];
 
+/** Which way the room is lit. The drawings keep their paper either way; the light and grain change. */
+export type Theme = "light" | "dark";
+
 export type Standing = {
   look: Look;
   pose?: PoseName;
@@ -46,6 +49,7 @@ function cast(people: Standing[], floor: number, plain: boolean) {
   const colours: Record<string, string> = {};
   const parts: Part[] = [];
   let shadow: P[] = [];
+  const shadows: P[][] = [];
   people.forEach((one, index) => {
     const scene = person(plain ? { ...one.look, glasses: false } : one.look, { pose: one.pose, feeling: one.feeling, yaw: YAW[one.faces ?? "us"] }, standing(one, floor), project);
     const own = (name: string) => `p${index}-${name}`;
@@ -62,9 +66,10 @@ function cast(people: Standing[], floor: number, plain: boolean) {
         seams: part.seams?.map((seam) => ({ ...seam, with: own(seam.with) })),
       })),
     );
+    if (scene.ground?.shadow.length) shadows.push(scene.ground.shadow);
     if (index === 0) shadow = scene.ground?.shadow ?? [];
   });
-  return { parts, colours, shadow };
+  return { parts, colours, shadow, shadows };
 }
 
 const all = <T>(colours: Record<string, string>, to: (colour: string) => T) =>
@@ -85,19 +90,136 @@ export function faceIn(age: Look["age"]) {
   return { x: 0.5, y: (feet - (tall - 0.12) * (560 / HEIGHT)) / H, size: 170 / W };
 }
 
+/**
+ * A drawing is kept finer than the box it is shown in, so it stays crisp on a 2x screen and while a
+ * story page turns. The largest pictures stop short of 2x so one page never holds a huge bitmap.
+ */
+const detailFor = (width: number) => Math.min(2, Math.max(1.25, 1680 / width));
+
+/**
+ * Ink and scratchboard are texture first: their brushes already look soft, and drawing them at 2x
+ * only makes a slow page slower. Storybook and comic, where clean edges are the point, take the
+ * full detail.
+ */
+const detailOf = (style: Style, width: number) =>
+  style === "pixel" ? 1 : style === "ink" ? Math.min(1.2, detailFor(width)) : style === "scratchboard" ? Math.min(1.25, detailFor(width)) : detailFor(width);
+
+/* ---------- the paper, the light and the grain on top ---------- */
+
+/** A tile of paper grain, made once. The same seed gives the same grain on every device. */
+let grainTile: HTMLCanvasElement | OffscreenCanvas | null = null;
+function paperGrain() {
+  if (grainTile) return grainTile;
+  const size = 144;
+  const canvas = typeof OffscreenCanvas === "undefined" ? Object.assign(document.createElement("canvas"), { width: size, height: size }) : new OffscreenCanvas(size, size);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const image = ctx.createImageData(size, size);
+  const random = seeded("storybook paper grain");
+  for (let pixel = 0; pixel < size * size; pixel++) {
+    // Mid grey is neutral under `overlay`; the light and dark specks are the paper.
+    const tone = 118 + random.whole(-46, 46);
+    const at = pixel * 4;
+    image.data[at] = tone;
+    image.data[at + 1] = tone;
+    image.data[at + 2] = tone;
+    image.data[at + 3] = random.chance(0.72) ? 255 : 0;
+  }
+  ctx.putImageData(image, 0, 0);
+  grainTile = canvas;
+  return canvas;
+}
+
+const warmPaper = (ctx: CanvasRenderingContext2D, theme: Theme) => {
+  // Both themes keep a light page: ink and coloured washes need it. The dark look only takes the glare off.
+  const paper = ctx.createLinearGradient(0, 0, 0, H);
+  paper.addColorStop(0, theme === "dark" ? "#f4ead8" : "#fdf9ef");
+  paper.addColorStop(0.62, theme === "dark" ? "#eee2cd" : "#fbf6ea");
+  paper.addColorStop(1, theme === "dark" ? "#e6d8bf" : "#f6eedc");
+  ctx.fillStyle = paper;
+  ctx.fillRect(-1, -1, W + 2, H + 2);
+};
+
+/** A soft shadow on the floor, made of a wide ambient pool and a closer one under the feet. */
+function contactShadow(ctx: CanvasRenderingContext2D, points: P[], theme: Theme) {
+  if (!points.length) return;
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of points) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const rx = Math.max(36, (x1 - x0) / 2);
+  const ry = Math.max(12, (y1 - y0) / 2);
+  const ink = theme === "dark" ? "rgba(34,27,52," : "rgba(80,64,104,";
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, Math.max(0.16, ry / rx));
+  const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  pool.addColorStop(0, `${ink}0.3)`);
+  pool.addColorStop(0.52, `${ink}0.15)`);
+  pool.addColorStop(1, `${ink}0)`);
+  ctx.fillStyle = pool;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  // A second, tighter shadow where a body meets the floor.
+  ctx.scale(1.9, 1);
+  const contact = ctx.createRadialGradient(0, 0, 0, 0, 0, rx * 0.48);
+  contact.addColorStop(0, `${ink}0.34)`);
+  contact.addColorStop(1, `${ink}0)`);
+  ctx.fillStyle = contact;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The last layer: a warm light from the upper left, a gentle vignette, and paper grain. */
+function finishPaper(ctx: CanvasRenderingContext2D, theme: Theme) {
+  ctx.save();
+  const light = ctx.createLinearGradient(0, 0, W, H);
+  light.addColorStop(0, theme === "dark" ? "rgba(255,238,206,0.1)" : "rgba(255,244,214,0.16)");
+  light.addColorStop(0.55, "rgba(255,255,255,0)");
+  light.addColorStop(1, theme === "dark" ? "rgba(62,50,78,0.1)" : "rgba(85,64,92,0.08)");
+  ctx.globalCompositeOperation = "soft-light";
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.globalCompositeOperation = "source-over";
+  const edge = ctx.createRadialGradient(W / 2, H * 0.44, W * 0.18, W / 2, H * 0.44, W * 0.74);
+  edge.addColorStop(0, "rgba(0,0,0,0)");
+  edge.addColorStop(1, theme === "dark" ? "rgba(38,30,50,0.18)" : "rgba(74,54,40,0.13)");
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.globalCompositeOperation = "overlay";
+  ctx.globalAlpha = theme === "dark" ? 0.075 : 0.055;
+  ctx.fillStyle = ctx.createPattern(paperGrain(), "repeat") ?? "transparent";
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
 /** Draws a picture. Only code, no service, and the same picture every time. */
-export function draw(canvas: HTMLCanvasElement | OffscreenCanvas, picture: Picture, width = W) {
+export function draw(canvas: HTMLCanvasElement | OffscreenCanvas, picture: Picture, width = W, theme: Theme = "light") {
   const { style, time, layer } = picture;
   // Pixels are whole squares, so a small pixel picture is drawn at a size its squares fit.
-  const scale = style === "pixel" ? Math.max(1, Math.round((width / W) * CELL)) / CELL : width / W;
+  const detail = detailOf(style, width);
+  const base = width / W;
+  const scale = style === "pixel" ? Math.max(1, Math.round(base * CELL)) / CELL : base * detail;
   canvas.width = Math.round(W * scale);
   canvas.height = Math.round(H * scale);
-  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | null;
+  if (!ctx) throw new Error("This canvas cannot be drawn on.");
   const where = place(picture.place, time, seeded(`place ${picture.place}`));
   const people = cast(picture.people, where.floor, style === "pixel");
   const withPlace = layer !== "people";
+  const withPeople = layer !== "place";
   const scene: Scene = {
-    parts: [...(withPlace ? where.parts : []), ...(layer === "place" ? [] : people.parts)],
+    parts: [...(withPlace ? where.parts : []), ...(withPeople ? people.parts : [])],
     light: [-0.62, -0.78],
     ground: layer !== "place" && people.shadow.length ? { y: 0, shadow: people.shadow } : null,
     px: 90,
@@ -107,14 +229,24 @@ export function draw(canvas: HTMLCanvasElement | OffscreenCanvas, picture: Pictu
   const env: Env = { W, H, scale, cache: new Map(), canvas: surface };
   const g = new Gfx(ctx, env, 0, PENCIL);
   const clear = "rgba(0,0,0,0)";
+
+  /** The parts one layer at a time, so a soft shadow can sit between the floor and the feet. */
+  const storybook = (parts: Part[]) => renderStorybook(g, { ...scene, parts, ground: null }, all(colours, (base) => ({ base: lighter(base, 0.07), shade: shadeOf(base, 0.22) })), { weight: 1, paintAlpha: 0.98 });
+
   switch (style) {
     case "storybook": {
-      if (withPlace) {
-        ctx.fillStyle = "#fbf6ea";
-        ctx.fillRect(0, 0, W, H);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      if (withPlace) warmPaper(ctx, theme);
+      if (withPlace) storybook(where.parts);
+      if (withPeople) {
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        people.shadows.forEach((points) => contactShadow(ctx, points, theme));
+        storybook(people.parts);
       }
-      renderStorybook(g, scene, all(colours, (base) => ({ base: withPlace ? lighter(base, 0.06) : base, shade: shadeOf(base, 0.2) })), { weight: 0.95 });
-      if (withPlace) g.paper("paper", 0.12);
+      if (withPlace) {
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        finishPaper(ctx, theme);
+      }
       return;
     }
     case "comic": {
@@ -136,9 +268,18 @@ export function draw(canvas: HTMLCanvasElement | OffscreenCanvas, picture: Pictu
       );
       return;
     }
-    case "ink":
+    case "ink": {
       renderSumi(g, env, scene, all(colours, (base) => [mix(base, "#8a8f98", 0.25), 0.5] as [string, number]), { horizon: where.floor });
+      // The ink has its own paper and seal. Only a little grain goes on top, so it belongs beside the storybook.
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.save();
+      ctx.globalCompositeOperation = "overlay";
+      ctx.globalAlpha = theme === "dark" ? 0.06 : 0.04;
+      ctx.fillStyle = ctx.createPattern(paperGrain(), "repeat") ?? "transparent";
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
       return;
+    }
     case "scratchboard":
       renderScratch(g, env, scene, all(colours, (base) => lighter(base, 0.25)), { horizon: where.floor });
   }

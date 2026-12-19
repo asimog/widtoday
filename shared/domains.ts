@@ -27,7 +27,7 @@ export const domains: Record<string, Domain> = {
     about: "memories, recordings, photos, albums, family recipes, the family tree and the family's history",
     capabilities: ["media", "history", "people"],
     pieces: ["Recipe"],
-    notes: ["Someone's own words are shown as they said them, with Quote. Never rewrite them.", "A family recipe is a Recipe, in the words it was given."],
+    notes: ["Someone's own words are shown as they said them, with Quote. Never rewrite them.", "A family recipe is a Recipe, in the words it was given.", "Several photos at once are a Gallery, laid out rows, grid or masonry; one photo is a Photo.", "A Recipe with a photo or steps is a card; with neither it stays a quiet row."],
     safety: ["Never say who a treasured thing goes to outside the private planner."],
   },
   collections: { about: "things someone has made, found or finished", capabilities: ["starting", "records"] },
@@ -69,11 +69,15 @@ export const domains: Record<string, Domain> = {
     about: "contacts, household facts, cards about people, who is responsible for what and who can step in, how things at home are done, and what was decided and why",
     capabilities: ["people", "records"],
     pieces: ["Contact", "Paper"],
-    notes: ["Someone to call is a Contact.", "A how-to's steps go in Lines with numbered true."],
+    notes: ["Someone to call is a Contact.", "A person with their facts or tags is a PersonCard; give their role in words and keep it one card.", "A how-to's steps go in Lines with numbered true."],
     safety: [SECRET],
   },
 
-  family: { about: "private chats, groups, votes, the family feed, what two people share, and the family storybook", capabilities: ["people", "deciding", "sharing", "media", "history", "starting", "simple"] },
+  family: {
+    about: "private chats, groups, votes, the family feed, what two people share, and the family storybook",
+    capabilities: ["people", "deciding", "sharing", "media", "history", "starting", "simple"],
+    notes: ["Someone in the family is a PersonCard, never a Card built from a Heading and Facts.", "Several photos at once are a Gallery; one photo is a Photo."],
+  },
 
   medicines: {
     about: "what to take and when, as it was recorded",

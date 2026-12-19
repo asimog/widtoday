@@ -104,6 +104,14 @@ cast = Mutation("cast_vote", {id: "${EXAMPLE_LIST}", option: $option})
 rows = @Each(vote.rows, "o", VoteRow(o.name, o.count, o.who, o.mine, Action([@Set($option, o.name), @Run(cast), @Run(vote)])))`,
   },
   {
+    name: "Everyone at home, one card for each person",
+    request: "Show me our family",
+    feature: "family",
+    program: `root = Panel("Our family", [cards])
+people = Query("list_people", {}, {rows: []})
+cards = @Each(people.rows, "person", PersonCard(person.name, person.role, null, null, null, null, @ToAssistant("Tell me about " + person.name)))`,
+  },
+  {
     name: "The family tree, where pressing a face shows that life, with a form to add a relative",
     request: "Show our family tree and our history",
     feature: "memories",

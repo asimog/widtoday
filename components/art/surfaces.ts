@@ -63,6 +63,12 @@ export const EMPTY_PLACES: Record<PlaceName, readonly string[]> = {
   river: ["🛶", "🐟"],
   sky: ["☁️", "🪁"],
   space: ["🌌", "🪐"],
+  balcony: ["🪴", "🌇"],
+  terrace: ["🍽️", "🌿"],
+  attic: ["📦", "🕯️"],
+  nursery: ["🧸", "🌙"],
+  workshop: ["🔨", "🪚"],
+  bus: ["🚌", "🎫"],
 };
 
 /** Nothing has been chosen yet, so the art is the first sign of what could be. */

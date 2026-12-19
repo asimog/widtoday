@@ -159,7 +159,7 @@ dp = DatePicker("Pick date", $when)
 chk = CheckItem("Milk", false, @ToAssistant("tick_milk"))
 rat = Rating("How was it?", $stars)`;
 
-const moduleCapabilitiesProgram = `root = Panel("All capability components", [hh, it, stp, tbl, mny, bar, line, parts, partsNamed, spark, prog, ppl, faces, cov, stand, rel, wk, cd, ph, phCard, alb, addPh, recV, rec, vn, ps, tl, vRow, vCard, appCard, pend, bigT, bigC, oneT, fRow, sCard, shf, fTree, fSto, chkCard, aud, nf])
+const moduleCapabilitiesProgram = `root = Panel("All capability components", [hh, it, stp, tbl, mny, bar, line, parts, partsNamed, spark, prog, ppl, faces, cov, stand, rel, wk, cd, ph, phCard, alb, addPh, recV, rec, vn, ps, tl, vRow, vCard, appCard, pend, bigT, bigC, oneT, fRow, sCard, shf, fTree, fSto, chkCard, aud, nf, pc, gall])
 $st = 0
 $chosen = "Sam"
 $day = "Mon"
@@ -209,7 +209,9 @@ fTree = FamilyTree(["${UUID_1}", "${UUID_2}"], ["Sam", "Leo"], [[], ["${UUID_1}"
 fSto = FamilyStories(["Garden day", "Winter walk"], ["Sunlight everywhere", "Snow on the roof"], ["${UUID_1}", "${UUID_2}"])
 chkCard = CheckInCard("How are you today?", ["Good", "Tired"], $cin, @ToAssistant("save_checkin"))
 aud = AudienceBadge("Sam and Maya")
-nf = NewFrom("Maya")`;
+nf = NewFrom("Maya")
+pc = PersonCard("Sam", "Partner", "Grows the tomatoes", "${UUID_1}", [{label: "Birthday", value: "4 May"}], ["Owner", "Gardener"], @ToAssistant("open_person"), false)
+gall = Gallery(["${UUID_1}", "${UUID_2}"], ["Garden bench", "First steps"], "rows", @ToAssistant("open_photo_album"), "Photos")`;
 
 const discoverAllProgram = `root = Discovery("How everything interacts", mainWorld, "Laws work out the motion.", WhatIf("Try without air", @ToAssistant("what_if")), [gu, sl, sw, ch, co, ph, mt, gr, di, fc])
 $g = 9.8

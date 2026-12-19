@@ -12,6 +12,8 @@ import { familyComponents } from "./family";
 import { familyParts } from "./family-parts";
 import { arranging, moreParts } from "./layout";
 import { householdPieces } from "./household";
+import { PersonCard } from "./person-card";
+import { Gallery } from "./gallery";
 import { Amount, Cover, Facts, Heading, Lines, Quote, Soon } from "./pieces";
 import { RollingNumber } from "@/vendor/cult-ui/rolling-number";
 
@@ -224,7 +226,7 @@ export const Item = defineComponent({
   ),
 });
 
-const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue, Soon, Quote, Lines, ...householdPieces] as const;
+const parts = [Text, Stat, Button, TextBox, CheckItem, Slider, BarChart, Item, Heading, Facts, Cover, Amount, ...familyComponents, ...familyParts, ...moreParts, ...catalogue, Soon, Quote, Lines, ...householdPieces, PersonCard, Gallery] as const;
 /** Everything that holds nothing else. The experience libraries choose from these. */
 export const allParts: readonly (typeof parts)[number][] = parts;
 const { Row, Stack, Card, Section, Tab, Tabs, Tiles } = arranging(parts);
@@ -272,9 +274,9 @@ export const basicGroups = [
   { name: "Things to press and change", components: ["Button", "TextBox", "Choice", "Switch", "Slider", "DatePicker", "CheckItem", "Rating"], notes: ["- One of a few answers: Choice. On or off: Switch. A number to try out: Slider. A number to record: TextBox with number. Ticked: CheckItem."] },
   { name: "Records", components: ["Item", "Steps", "Table", "MoneyRow"], notes: ["- Has details or its own buttons: Item. In a fixed order: Steps. Exact figures side by side: Table. Make one for each record with @Each."] },
   { name: "Charts", components: ["BarChart", "LineChart", "PartsChart", "Sparkline", "Progress"], notes: ["- Several to compare: BarChart. Parts of a whole: PartsChart. Change over time: LineChart. Only when the request asks for one."] },
-  { name: "People", components: ["People", "FamilyFaces", "Cover", "StandIn", "Relation"], notes: ["- Cover says who does something and who could step in. Pass a person's name, never their id."] },
+  { name: "People", components: ["People", "FamilyFaces", "Cover", "StandIn", "Relation", "PersonCard"], notes: ["- Cover says who does something and who could step in. Pass a person's name, never their id.", "- One person with facts or tags is a PersonCard, never a Card built from a Heading and Facts. Give their role in words; keep it one card and one place to press."] },
   { name: "Time", components: ["Week", "Countdown"] },
-  { name: "Photos and voices", components: ["Photo", "PhotoCard", "PhotoAlbum", "AddPhoto", "RecordVoice", "Recording", "VoiceNote", "PhotoStory", "Timeline"] },
+  { name: "Photos and voices", components: ["Photo", "PhotoCard", "PhotoAlbum", "Gallery", "AddPhoto", "RecordVoice", "Recording", "VoiceNote", "PhotoStory", "Timeline"], notes: ["- Several photos at once are a Gallery, laid out rows, grid or masonry. Leave it out when there is only one photo."] },
   { name: "Deciding together", components: ["VoteRow", "VoteCard", "ApprovalCard", "Pending"] },
   { name: "Simple, large and few", components: ["BigText", "BigChoice", "OneTap", "FaceRow"], notes: ["- For someone who wants it simple: one BigText, one or two BigChoice, nothing small."] },
   { name: "Starting things", components: ["StartCard", "Shelf"] },
@@ -284,6 +286,6 @@ export const basicGroups = [
   {
     name: "Made for running a home",
     components: ["Chore", "Bill", "Dose", "DateTile", "Goal", "Contact", "Paper", "Recipe"],
-    notes: ["- Each is one row from a tool, made for one subject: a job is a Chore, an amount a Bill, a dose a Dose, a day a DateTile, something worked towards a Goal, someone to call a Contact, a paper a Paper, a family recipe a Recipe. Use the one made for the subject before composing your own. Make one for each row with @Each."],
+    notes: ["- Each is one row from a tool, made for one subject: a job is a Chore, an amount a Bill, a dose a Dose, a day a DateTile, something worked towards a Goal, someone to call a Contact, a paper a Paper, a family recipe a Recipe. Use the one made for the subject before composing your own. Make one for each row with @Each.", "- A Recipe with a photo or steps is a card; with neither it stays a quiet row."],
   },
 ];

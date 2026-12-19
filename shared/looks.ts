@@ -4,8 +4,8 @@ import { z } from "zod/v4";
 export const AGES = ["child", "teen", "adult", "elder"] as const;
 export const HAIR = ["short", "bob", "long", "bun", "curly", "bald"] as const;
 export const CLOTHES = ["trousers", "shorts", "dress"] as const;
-export const POSES = ["stand", "wave", "walk", "reach", "crouch", "think", "cheer"] as const;
-export const FEELINGS = ["happy", "sad", "surprised", "worried", "cross", "calm"] as const;
+export const POSES = ["stand", "wave", "walk", "reach", "crouch", "think", "cheer", "sit", "kneel"] as const;
+export const FEELINGS = ["happy", "sad", "surprised", "worried", "cross", "calm", "thinking", "sleepy"] as const;
 
 const colour = z.string().regex(/^#[0-9a-f]{6}$/i).describe("like #e8604c");
 

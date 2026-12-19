@@ -26,7 +26,7 @@ export const listPeopleTool = defineTool({
   kind: "read",
   usedBy: "screen",
   input: z.object({}),
-  output: z.object({ rows: z.array(z.object({ id: z.uuid(), name: z.string(), me: z.boolean() })) }),
+  output: z.object({ rows: z.array(z.object({ id: z.uuid(), name: z.string(), role: z.string(), me: z.boolean() })) }),
 });
 
 /* Tasks */

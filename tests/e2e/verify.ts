@@ -40,6 +40,7 @@ type Surface = {
   checks: Check[];
   desktop?: string;
   mobile?: string;
+  threeD?: string;
 };
 const surfaces: Surface[] = [];
 
@@ -59,24 +60,33 @@ for (const name of ["Milk", "Bread"]) await addItem(nora, { list: groceries.id, 
 await addEvent(nora, { name: "Dentist", date: "2026-12-24", share_with: everyone });
 
 async function make(name: string, request: string, card?: "story" | "guided" | "discover" | "learn" | "make" | "memory", style?: string, who = nora) {
-  const events: AskEvent[] = [];
-  const traces: Trace[] = [];
-  const saved = await ask(who, { request, ...(card ? { card } : { makeNew: true }), ...(style ? { style } : {}) }, { send: (event) => void events.push(event), onTrace: (trace) => void traces.push(trace) });
+  let events: AskEvent[] = [];
+  let traces: Trace[] = [];
+  let saved: Awaited<ReturnType<typeof ask>> = null;
+  let last: AskEvent | undefined;
+  let turns = 0;
+  for (; turns < 2; turns++) {
+    events = [];
+    traces = [];
+    saved = await ask(who, { request, ...(card ? { card } : { makeNew: true }), ...(style ? { style } : {}) }, { send: (event) => void events.push(event), onTrace: (trace) => void traces.push(trace) });
+    last = events.at(-1);
+    if (saved || last?.type === "saved" || last?.type === "story") break;
+  }
   const trace = traces.at(-1);
-  const last = events.at(-1);
+  const savedModule = saved ?? (last?.type === "saved" ? last.module : null);
   const story = last?.type === "story" ? last : undefined;
   const shown = story ? (await openStory(who, { id: story.id })).part?.scene : null;
-  const source = shown ?? saved?.source ?? trace?.source ?? "";
+  const source = shown ?? savedModule?.source ?? trace?.source ?? "";
   const tools = trace?.steps.flatMap((step) => step.tools.map((each) => each.name)) ?? [];
   const entry: Surface = {
     name, request, kind: story ? "story" : "screen",
-    url: story ? `${address}/story/${story.id}` : saved ? `${address}/open/${saved.id}` : "",
-    title: story?.title ?? saved?.title ?? "nothing was made",
+    url: story ? `${address}/story/${story.id}` : savedModule ? `${address}/open/${savedModule.id}` : "",
+    title: story?.title ?? savedModule?.title ?? "nothing was made",
     source, tools, checks: [],
   };
   writeFileSync(`${programs}/${name}.openui`, source || "(nothing)");
   surfaces.push(entry);
-  console.log(`${source ? "ok  " : "WRONG"} ${name}: ${entry.title}${trace?.secondTry ? " (second try)" : ""}${trace?.repaired ? " (repaired)" : ""} tools ${tools.join(", ") || "none"}`);
+  console.log(`${source ? "ok  " : "WRONG"} ${name}: ${entry.title}${trace?.secondTry ? " (second try)" : ""}${trace?.repaired ? " (repaired)" : ""}${turns ? " (asked again)" : ""} tools ${tools.join(", ") || "none"}`);
   return entry;
 }
 
@@ -84,9 +94,12 @@ for (let run = 1; run <= runs; run++) {
   await make(`book-${run}`, "Tell me a picture book about a lost red kite, 10 pages, with my family in it", "story", "book");
   await make(`choices-${run}`, "A mystery in our house, with Papa as the detective", "guided", "retro");
   await make(`discover-${run}`, "Why do things fall slower on the Moon?", "discover");
+  await make(`drop-${run}`, "Drop a ball from the top of a tower on the Moon, and show what happens.", "discover");
   await make(`learn-${run}`, "Teach me why things float", "learn");
   await make(`make-${run}`, "A birthday card for Grandma with a garden on it", "make");
   await make(`memory-${run}`, "Keep the memory of the day we drove to the sea and it rained", "memory");
+  await make(`family-${run}`, "Show me our family, with a card for each person");
+  await make(`recipe-${run}`, "Our dal recipe: lentils and turmeric. Wash the lentils, then boil until soft. Show it as a recipe card.");
   await make(`list-${run}`, "What's left on the shopping list? Let me tick things off");
   await make(`search-${run}`, "Look up why Mars is red, and show me with a fact", "discover");
   if (run === 1) await make(`child-${run}`, "A page of my own stories and things I made", undefined, undefined, leo);
@@ -161,6 +174,28 @@ try {
     await mobile.context.close();
     console.log(`${surface.checks.every((each) => each.ok) ? "ok  " : "WRONG"} ${surface.name}: ${surface.checks.filter((each) => !each.ok).map((each) => `${each.name} (${each.detail})`).join("; ") || "every check passed"}`);
   }
+
+  // The falling-ball Discover world should offer its 3D view; press it and prove a Rapier canvas appears.
+  const fall = surfaces.find((surface) => surface.name.startsWith("drop")) ?? surfaces.find((surface) => surface.name.startsWith("discover"));
+  if (fall?.url) {
+    const three = await open({ width: 1180, height: 900 });
+    await three.page.goto(fall.url);
+    const button = three.page.getByRole("button", { name: "3D", exact: true });
+    const offered = await button.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    if (offered) {
+      await button.click();
+      const canvas = three.page.locator(".wt-world3d canvas");
+      const shown = await canvas.waitFor({ timeout: 30000 }).then(() => true, () => false);
+      await three.page.waitForTimeout(2500);
+      fall.threeD = `${shots}/${fall.name}-3d.png`;
+      await three.page.screenshot({ path: fall.threeD });
+      fall.checks.push({ name: "a 3D view", ok: shown, detail: shown ? "Rapier canvas appeared" : "the 3D view did not appear" });
+    } else {
+      fall.checks.push({ name: "a 3D view", ok: false, detail: "this world did not match the 3D subset" });
+    }
+    console.log(`${fall.checks.every((each) => each.ok) ? "ok  " : "WRONG"} ${fall.name} 3D: ${fall.checks.filter((each) => !each.ok).map((each) => each.detail).join("; ") || "shown"}`);
+    await three.context.close();
+  }
 } finally {
   await browser.close();
   server.kill();
@@ -188,6 +223,7 @@ const report = [
     "```",
     "",
     ...surface.checks.map((each) => `- ${each.ok ? "ok" : "WRONG"} ${each.name}: ${each.detail}`),
+    ...(surface.threeD ? ["", `[3D shot](${surface.threeD.replace(folder, ".")})`] : []),
     "",
   ]),
 ].join("\n");
