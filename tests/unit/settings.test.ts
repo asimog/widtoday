@@ -22,6 +22,7 @@ describe("settings", () => {
       repair: null,
       search: null,
       searchServer: null,
+      firecrawl: null,
     });
   });
 

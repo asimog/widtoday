@@ -104,7 +104,8 @@ const definitions = {
   aiRequestSeconds: limit("AI_REQUEST_SECONDS", 240, whole),
   /** How long the AI may send nothing before it is asked once more. */
   aiSilenceSeconds: limit("AI_SILENCE_SECONDS", 25, whole),
-  aiAnswerTokens: limit("AI_ANSWER_TOKENS", 8000, whole),
+  /** Long enough for a whole screen with many parts; short enough to stay within a model's answer. */
+  aiAnswerTokens: limit("AI_ANSWER_TOKENS", 12000, whole),
   aiRequestCharacters: limit("AI_REQUEST_CHARACTERS", 1000, whole),
   aiMonthlySpend: limit<number | null>("AI_MONTHLY_SPEND_LIMIT", null, amount),
   aiTestSpend: limit<number | null>("AI_TEST_SPEND_LIMIT", null, amount),

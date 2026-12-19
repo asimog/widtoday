@@ -7,10 +7,10 @@ import { z } from "zod/v4";
 import { keyed, shown, useCalm, usePress } from "@/components/kit";
 import { motion } from "motion/react";
 import { DrawnPicture } from "@/components/art/picture";
-import { PLACES } from "@/components/art/doodle/places";
+import { PLACES, type PlaceName } from "@/components/art/doodle/places";
 import { Face } from "./face";
 import { money, who } from "./bits";
-import { ACCENTS, ICON_NAMES, TONES, type IconName } from "@/components/tokens";
+import { ACCENTS, TONES, type IconName } from "@/components/tokens";
 
 /*
  * The small pieces a screen is built from. Each has one job, no outer margin and no background of its
@@ -18,7 +18,9 @@ import { ACCENTS, ICON_NAMES, TONES, type IconName } from "@/components/tokens";
  * or remove a prop here, only add at the end.
  */
 
-const tone = z.enum(TONES);
+const tone = z.string().describe("normal, good or bad; anything else is normal");
+const toneOf = (given: string | undefined) => ((TONES as readonly string[]).includes(given ?? "") ? given : "normal") as (typeof TONES)[number];
+const accentOf = (given: string | undefined) => ((ACCENTS as readonly string[]).includes(given ?? "") ? given : "plain");
 export { ACCENTS };
 const ICONS = {
   home: House,
@@ -48,16 +50,16 @@ export const Heading = defineComponent({
   props: z.object({
     title: z.string().max(120),
     under: z.string().max(160).optional().describe("a quiet line under the title, such as whose it was"),
-    icon: z.enum(ICON_NAMES).optional().describe("one of the named icons (home, money, food, care, family, etc., never \"shop\"); leave out for none"),
+    icon: z.string().optional().describe("one of the named icons (home, money, food, care, family, etc.); anything else shows nothing"),
     person: z.string().optional().describe("a family member's name, to show their face instead of an icon"),
     tone: tone.optional(),
   }),
   component: ({ props }) => {
     const title = shown(props.title).trim();
     if (!title) return null;
-    const Icon = props.icon ? ICONS[props.icon] : undefined;
+    const Icon = props.icon ? ICONS[props.icon as IconName] : undefined;
     return (
-      <header className="wt-heading" data-tone={props.tone ?? "normal"}>
+      <header className="wt-heading" data-tone={toneOf(props.tone)}>
         {shown(props.person) ? <Face name={shown(props.person)} /> : Icon ? <i aria-hidden><Icon /></i> : null}
         <div>
           <strong>{title}</strong>
@@ -161,10 +163,10 @@ export function cardOf(leaves: readonly { ref: unknown }[], holders: readonly { 
       action: action().optional(),
       doing: z.string().max(60).optional().describe("a button at the bottom instead of the whole card opening"),
       tone: tone.optional(),
-      accent: z.enum(ACCENTS).optional().describe("what the card is about, for its colour"),
+      accent: z.string().optional().describe("what the card is about, for its colour: plain, money, care, family, story, urgent or food"),
       label: z.string().max(120).optional().describe("what the card opens, for a keyboard and a screen reader"),
-      picture: z.enum(PLACES).optional().describe("a drawn place the card leads with, such as kitchen or garden; leave out for none"),
-      compact: z.boolean().optional().describe("true for a smaller card, for long lists of them"),
+      picture: z.string().optional().describe("a drawn place the card leads with, such as kitchen or garden; leave out for none"),
+      compact: z.union([z.boolean(), z.enum(["true", "false"])]).optional().describe("true for a smaller card, for long lists of them"),
     }),
     component: function CardView({ props, renderNode }) {
       const { press, busy } = usePress(shown(props.label) || "Open", props.action);
@@ -172,13 +174,15 @@ export function cardOf(leaves: readonly { ref: unknown }[], holders: readonly { 
       const given = [props.children].flat(3).filter(Boolean);
       if (!given.length) return null;
       const opens = Boolean(props.action) && !shown(props.doing);
+      const place = props.picture && (PLACES as readonly string[]).includes(props.picture) ? (props.picture as PlaceName) : null;
+      const compact = props.compact === true || props.compact === "true";
       return (
         <motion.article
-          className="wt-card wt-piece-card" data-kind="composed" data-tone={props.tone ?? "normal"} data-accent={props.accent ?? "plain"} data-opens={opens || undefined} data-compact={props.compact === true || undefined}
+          className="wt-card wt-piece-card" data-kind="composed" data-tone={toneOf(props.tone)} data-accent={accentOf(props.accent)} data-opens={opens || undefined} data-compact={compact || undefined}
           // Arrives gently, unless the person asked for less movement.
           initial={calm ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }}
         >
-          {props.picture && <DrawnPicture className="wt-card-picture" picture={{ style: "storybook", place: props.picture, time: "day", people: [], layer: "both" }} width={600} />}
+          {place && <DrawnPicture className="wt-card-picture" picture={{ style: "storybook", place, time: "day", people: [], layer: "both" }} width={600} />}
           {opens && <button type="button" className="wt-card-open" aria-label={shown(props.label) || "Open"} aria-busy={busy} onClick={() => void press()} />}
           <div className="wt-card-in" data-holds>{keyed(props.children, renderNode)}</div>
           {Boolean(props.action) && shown(props.doing) && <button type="button" className="wt-button" data-style="quiet" aria-busy={busy} onClick={() => void press()}>{shown(props.doing)}</button>}

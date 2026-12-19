@@ -79,6 +79,21 @@ empty = @Count(jobs.rows) == 0 ? Text("Nothing to do.") : null
 rows = @Each(jobs.rows, "j", Item(j.name, j.day, [Button(j.done ? "Not done" : "Done", Action([@Set($id, j.id), @Set($date, j.date), @Run(tick), @Run(jobs)]), "quiet")], "normal", j.who))`,
   },
   {
+    name: "A job with a round tick, and a way to add another",
+    request: "Chores, one tick for each job",
+    feature: "tasks",
+    program: `root = Panel("Chores", [empty, rows, addRow])
+$id = ""
+$date = ""
+$name = ""
+jobs = Query("list_tasks", {list: "${EXAMPLE_LIST}", period: "next_7_days"}, {rows: []})
+tick = Mutation("tick_task", {id: $id, date: $date})
+add = Mutation("add_task", {list: "${EXAMPLE_LIST}", name: $name})
+empty = @Count(jobs.rows) == 0 ? Text("Nothing to do.") : null
+rows = @Each(jobs.rows, "row", Chore(row.name, row.who, row.day, row.done, Action([@Set($id, row.id), @Set($date, row.date), @Run(tick), @Run(jobs)]), row.repeats, row.late))
+addRow = Row([TextBox("Add a job", $name), Button("Add", Action([@Run(add), @Run(jobs), @Reset($name)]))])`,
+  },
+  {
     name: "A family vote, after create_vote returned its id",
     request: "Let's vote on Sunday lunch",
     feature: "family",

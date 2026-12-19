@@ -120,6 +120,9 @@ const schema = z.object({
   SEARCH_MCP_COUNT: z.string().optional(),
   /** The argument that limits a search to some sites. Without one, a child's search never uses this server. */
   SEARCH_MCP_SITES: z.string().optional(),
+  /** Firecrawl reads the pages behind search results, and searches if the MCP server can't. */
+  FIRECRAWL_BASE_URL: httpAddress.optional(),
+  FIRECRAWL_API_KEY: z.string().optional(),
   PICTURE_BASE_URL: httpAddress.optional(),
   PICTURE_API_KEY: z.string().optional(),
   PICTURE_MODEL: z.string().optional(),
@@ -192,6 +195,9 @@ export function parseEnv(source: Source) {
       s.SEARCH_WITH === "mcp" && s.SEARCH_MCP_URL && s.SEARCH_MCP_TOOL
         ? { url: s.SEARCH_MCP_URL, key: s.SEARCH_MCP_KEY ?? null, tool: s.SEARCH_MCP_TOOL, query: s.SEARCH_MCP_QUERY, count: s.SEARCH_MCP_COUNT ?? null, sites: s.SEARCH_MCP_SITES ?? null }
         : null,
+    firecrawl: s.FIRECRAWL_API_KEY
+      ? { baseUrl: s.FIRECRAWL_BASE_URL ?? "https://api.firecrawl.dev", apiKey: s.FIRECRAWL_API_KEY }
+      : null,
     pictures:
       s.PICTURE_BASE_URL && s.PICTURE_API_KEY && s.PICTURE_MODEL
         ? { baseUrl: s.PICTURE_BASE_URL, apiKey: s.PICTURE_API_KEY, model: s.PICTURE_MODEL, price: s.PICTURE_PRICE }

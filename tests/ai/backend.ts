@@ -6,6 +6,7 @@ import { eq, isNotNull } from "drizzle-orm";
 import { gather } from "@/agent/context";
 import { failureFrom } from "@/agent/failures";
 import { ask } from "@/agent/run";
+import type { Trace } from "@/agent/run";
 import { understand } from "@/agent/understand";
 import { spendFromTestBudget, testSpent } from "@/server/jobs/test-budget";
 import { createHousehold, openSession, signIn, type Session } from "@/server/people";
@@ -16,7 +17,11 @@ import { checkModule } from "@/server/programs/check";
 import { recipes } from "@/agent/recipes";
 import { shares, things } from "@/server/permissions/tables";
 import { eventsIn } from "@/server/records/events";
+import { addEvent } from "@/server/records/events";
 import { entriesOfBook, moneySummary, myMoneyBooks } from "@/server/records/expenses";
+import { createMoneyBook } from "@/server/records/expenses";
+import { addItem, createList } from "@/server/records/lists";
+import { runAIRead, toolWork } from "@/agent/tools";
 import { lookUpFact } from "@/server/records/facts";
 import { myStories } from "@/server/records/stories";
 import { stories } from "@/server/records/stories/tables";
@@ -36,7 +41,7 @@ async function family() {
   });
   const session = async (name: string) =>
     (await openSession(db, (await signIn(db, home.people.find((each) => each.name === name)!.id, "Test")).secret))!;
-  return { nora: await session("Nora"), kabir: await session("Kabir"), leo: await session("Leo") };
+  return { nora: await session("Nora"), kabir: await session("Kabir"), leo: await session("Leo"), made: home };
 }
 let wrong = 0;
 const say = (ok: boolean, words: string) => {
@@ -118,6 +123,35 @@ for (let run = 1; run <= 2; run++) {
   const [row] = story ? await db.select().from(stories).where(eq(stories.id, story.id)) : [];
   const parts = row?.shape?.parts ?? [];
   say(story?.kind === "playable" && parts.filter((part) => part.ending).length >= 2, `story: "${story?.title}", ${parts.length} parts, ${parts.filter((part) => part.ending).length} endings, ${Object.keys(row?.shape?.items ?? {}).length} items, can always be finished`);
+}
+
+console.log("\nReading what is already in the records");
+{
+  const home = await family();
+  const everyone = [{ person: "everyone" as const, can: "add" as const }];
+  const list = await createList(home.nora, { name: "Shopping", share_with: everyone });
+  for (const name of ["Milk", "Rice"]) await addItem(home.nora, { list: list.id, name });
+  const today = new Date().toISOString().slice(0, 10);
+  await addEvent(home.nora, { name: "Dentist", date: "2026-12-24", share_with: everyone });
+  const book = await createMoneyBook(home.nora, { name: "Home", share_with: [], entries: [{ kind: "spending", name: "Groceries", amount: 3500, category: "Food", date: today, paid_by: home.made.people[0]!.id }] });
+
+  // The same reads the AI is given, run as Nora: they must return what is really in the database.
+  const readTool = (name: string) => toolWork.find(({ tool }) => tool.name === name)!.tool;
+  const options = { chat: null, safety: null, hiddenWords: [] };
+  const items = (await runAIRead(home.nora, readTool("list_items"), { list: list.id }, options)) as { rows: { name: string }[] };
+  say(items.rows.map((row) => row.name).join(", ") === "Milk, Rice", `the AI's list_items read: ${items.rows.map((row) => row.name).join(", ")}`);
+  const events = (await runAIRead(home.nora, readTool("list_events"), { period: "this_month" }, options)) as { rows: { name: string; date: string }[] };
+  say(events.rows.some((row) => row.name === "Dentist" && row.date === "2026-12-24"), `the AI's list_events read: ${events.rows.map((row) => `${row.name} on ${row.date}`).join("; ")}`);
+  const money = (await runAIRead(home.nora, readTool("list_money"), { book: book.id, period: "this_month" }, options)) as { rows: { name: string; amount: number }[] };
+  say(money.rows.some((row) => row.name === "Groceries" && row.amount === 3500), `the AI's list_money read: ${money.rows.map((row) => `${row.name} ${row.amount}`).join("; ")}`);
+  const peopleRead = (await runAIRead(home.nora, readTool("list_people"), {}, options)) as { rows: { name: string }[] };
+  say(peopleRead.rows.some((row) => row.name === "Leo"), `the AI's list_people read: ${peopleRead.rows.map((row) => row.name).join(", ")}`);
+
+  // And the AI itself calls a read: the screen it writes uses the list it was given, not a made-up one.
+  const traces: Trace[] = [];
+  const shopping = await ask(home.nora, { request: "What's left on the shopping list? Let me tick things off", makeNew: true }, { send: () => {}, onTrace: (trace) => void traces.push(trace) });
+  const tools = traces.at(-1)?.steps.flatMap((step) => step.tools.map((each) => each.name)) ?? [];
+  say(Boolean(shopping?.source.includes(list.id)) && tools.includes("read_list_items"), `a shopping screen read ${tools.join(", ")} and used ${list.id.slice(0, 8)}`);
 }
 
 console.log("\nJobs go to whoever the request names (8 tries)");

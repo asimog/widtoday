@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { z } from "zod/v4";
 import { TONES } from "@/components/tokens";
-import { PLACES } from "@/components/art/doodle/places";
+import { PLACES, type PlaceName } from "@/components/art/doodle/places";
 import { EmojiArt } from "@/components/art/emoji";
 import { ART, EMPTY_PLACES, NOTHING_YET } from "@/components/art/surfaces";
 import { Doing } from "@/components/doing";
@@ -32,12 +32,13 @@ const act = action().optional();
 export const Divider = defineComponent({ name: "Divider", description: "A quiet line between two parts.", props: z.object({}), component: () => <hr className="wt-divider" /> });
 export const Badge = defineComponent({ name: "Badge", description: "A small word about how something stands, such as Due today.", props: z.object({ text, tone }), component: ({ props }) => <span className="wt-badge" data-tone={props.tone ?? "normal"}>{shown(props.text)}</span> });
 export const Empty = defineComponent({
-  name: "Empty", description: "What belongs here when nothing does yet, and one way to begin.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.enum(PLACES).optional().describe("a place to recognise above the words, such as kitchen, shop, garden, park or street (never \"home\" or \"money\"); leave out for a sprout with a sparkle") }),
+  name: "Empty", description: "What belongs here when nothing does yet, and one way to begin.", props: z.object({ text, action: act, label: some.describe("what the button says"), picture: z.string().optional().describe("a place to recognise above the words, such as kitchen, shop, garden, park or street; anything else shows a sprout with a sparkle") }),
   component: function EmptyView({ props }) {
     const { press, busy } = usePress(props.label ?? "Begin", props.action);
+    const place = props.picture && (PLACES as readonly string[]).includes(props.picture) ? (props.picture as PlaceName) : null;
     return (
-      <div className="wt-empty" data-art={ART.empty} data-picture={props.picture ? true : undefined}>
-        <EmojiArt className="wt-empty-art" emoji={(props.picture ? EMPTY_PLACES[props.picture] : undefined) ?? NOTHING_YET} />
+      <div className="wt-empty" data-art={ART.empty} data-picture={place ? true : undefined}>
+        <EmojiArt className="wt-empty-art" emoji={place ? EMPTY_PLACES[place] : NOTHING_YET} />
         <p>{shown(props.text)}</p>
         {props.action && <button type="button" className="wt-button" aria-busy={busy} onClick={() => void press()}>{shown(props.label) || "Begin"}</button>}
       </div>

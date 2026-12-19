@@ -535,23 +535,6 @@ async function work(
             .find((name): name is string => Boolean(name && name in tools))
         : undefined;
 
-    if (!checked.program && checked.source && !createToolIn(checked.problems) && checked.problems.some((problem) => problem.from === "language")) {
-      send({ type: "state", state: "repairing" });
-      try {
-        const fixed = await repairProgram(spec, checked.source, signal);
-        if (fixed?.status === "fixed") repairs++;
-        if (fixed?.content) {
-          trace.repaired = true;
-          checked = await check(programIn(fixed.content) || fixed.content, checks, library);
-        } else if (fixed) {
-          note("The repair service couldn't mend the first try.");
-        }
-      } catch (error) {
-        if (signal.aborted) throw error;
-        note(`Repair didn't work: ${repairFailure(error)}`);
-      }
-    }
-
     if (!checked.program) {
       trace.secondTry = true;
       send({ type: "state", state: "retrying" });
@@ -601,6 +584,24 @@ async function work(
           ? { ...(await checksFor(session, screenTools)), allowed: checks.allowed, blocked: checks.blocked }
           : checks;
       checked = await judge(again.text, before, freshChecks, library);
+    }
+
+    // The model has had its second try. Only now is Autofix asked to mend the language once.
+    if (!checked.program && checked.source && !createToolIn(checked.problems) && checked.problems.some((problem) => problem.from === "language")) {
+      send({ type: "state", state: "repairing" });
+      try {
+        const fixed = await repairProgram(spec, checked.source, signal);
+        if (fixed?.status === "fixed") repairs++;
+        if (fixed?.content) {
+          trace.repaired = true;
+          checked = await check(programIn(fixed.content) || fixed.content, checks, library);
+        } else if (fixed) {
+          note("The repair service couldn't mend it.");
+        }
+      } catch (error) {
+        if (signal.aborted) throw error;
+        note(`Repair didn't work: ${repairFailure(error)}`);
+      }
     }
 
     trace.finalProblems = checked.problems;

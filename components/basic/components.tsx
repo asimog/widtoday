@@ -44,7 +44,7 @@ function Counted({ value }: { value: number }) {
 export const Stat = defineComponent({
   name: "Stat",
   description: "One important number or value with a label, such as how many are left.",
-  props: z.object({ label: z.string(), value: z.union([z.string(), z.number()]), tone: tone.optional() }),
+  props: z.object({ label: z.string(), value: z.union([z.string(), z.number()]).optional(), tone: tone.optional() }),
   component: ({ props }) => (
     <dl className="wt-stat" data-tone={props.tone ?? "normal"}>
       <dt>{shown(props.label)}{props.tone === "bad" && <TriangleAlert role="img" aria-label="needs care" />}{props.tone === "good" && <TrendingUp role="img" aria-label="going well" />}</dt>
@@ -174,7 +174,7 @@ export const Slider = defineComponent({
 export const BarChart = defineComponent({
   name: "BarChart",
   description: "Compares amounts. `labels` and `values` go together, one of each for every bar.",
-  props: z.object({ title: z.string(), labels: z.array(z.string()), values: z.array(z.number()) }),
+  props: z.object({ title: z.string(), labels: z.array(z.string()).optional(), values: z.array(z.number()).optional() }),
   component: ({ props }) => {
     const values = listOf(props.values).map((value) => Number(value) || 0);
     const most = Math.max(...values.map(Math.abs), 0);

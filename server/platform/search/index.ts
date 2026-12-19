@@ -56,10 +56,24 @@ type Page = z.infer<typeof pages>["results"][number];
 
 /** `sites` limits it to those addresses only. A server that can't limit sites never searches for them. */
 export async function searchPages(query: string, count: number, sites: string[] | null, signal?: AbortSignal): Promise<Page[]> {
-  const { searchServer } = env();
-  if (searchServer) return searchByServer(searchServer, query, count, sites, signal);
-  const { results } = await ask("web", { query, num_results: count, ...(sites ? { include_domains: sites } : {}) }, pages, signal);
-  return results;
+  const { searchServer, firecrawl } = env();
+  if (searchServer) {
+    try {
+      const found = await searchByServer(searchServer, query, count, sites, signal);
+      if (found.length || !firecrawl) return found;
+    } catch (error) {
+      if (signal?.aborted || !firecrawl) throw error;
+    }
+    // The search server is down or found nothing: Firecrawl searches, and reads the pages it finds.
+    return firecrawlPages(query, count, sites, signal);
+  }
+  try {
+    const { results } = await ask("web", { query, num_results: count, ...(sites ? { include_domains: sites } : {}) }, pages, signal);
+    return results;
+  } catch (error) {
+    if (signal?.aborted || !firecrawl) throw error;
+    return firecrawlPages(query, count, sites, signal);
+  }
 }
 
 type Server = NonNullable<ReturnType<typeof env>["searchServer"]>;
@@ -128,6 +142,56 @@ async function searchByServer(server: Server, query: string, count: number, site
   } finally {
     await client?.close().catch(() => {});
   }
+}
+
+/** Firecrawl answers in its own shape: search finds pages, and a scrape reads one in full. */
+const firecrawlSearch = z.object({
+  data: z
+    .object({ web: z.array(z.object({ url: z.string(), title: z.string().nullish(), description: z.string().nullish() })) })
+    .nullish(),
+});
+const firecrawlScrape = z.object({ data: z.object({ markdown: z.string().nullish() }).nullish() });
+
+async function onFirecrawl(path: string, body: object, signal?: AbortSignal): Promise<unknown> {
+  const { firecrawl } = env();
+  if (!firecrawl) throw new LookupsOff("Looking things up on the web isn't set up.");
+  let response: Response;
+  try {
+    response = await fetch(`${firecrawl.baseUrl.replace(/\/+$/, "")}${path}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${firecrawl.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]),
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new LookupFailed("Web search", undefined);
+  }
+  if (!response.ok) throw new LookupFailed("Web search", response.status, Object.fromEntries(response.headers));
+  return response.json();
+}
+
+async function readPage(url: string, signal?: AbortSignal): Promise<string | null> {
+  const read = firecrawlScrape.safeParse(await onFirecrawl("/v2/scrape", { url, formats: ["markdown"], onlyMainContent: true }, signal));
+  return read.success ? (read.data.data?.markdown ?? null) : null;
+}
+
+/**
+ * Pages from Firecrawl, used when the search server answers with nothing or fails. It reads the
+ * first few pages in full, so a fact isn't lost to a one-line snippet.
+ */
+async function firecrawlPages(query: string, count: number, sites: string[] | null, signal?: AbortSignal): Promise<Page[]> {
+  const found = firecrawlSearch
+    .parse(await onFirecrawl("/v2/search", { query, limit: Math.max(count * 2, 6) }, signal))
+    .data?.web?.map((each) => ({ title: each.title ?? hostOf(each.url) ?? each.url, url: each.url, text: each.description ?? null, published_date: null }));
+  if (!found?.length) return [];
+  const allowed = sites ? found.filter((each) => allowedSite(each.url, sites)) : found;
+  const kept = allowed.slice(0, count);
+  // Two full pages are enough to answer, and they are read at the same time.
+  const read = await Promise.all(
+    kept.slice(0, 2).map(async (page) => ({ ...page, text: (await readPage(page.url, signal).catch(() => null)) ?? page.text })),
+  );
+  return [...read, ...kept.slice(2)];
 }
 
 export async function searchPictures(query: string, count: number, signal?: AbortSignal) {

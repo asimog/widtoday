@@ -8,7 +8,7 @@ export const TONES = ["normal", "good", "bad"] as const;
 export type Tone = (typeof TONES)[number];
 
 /** What a card is about, for its colour. Each is a colour token in `app/globals.css`. */
-export const ACCENTS = ["plain", "money", "care", "family", "story", "urgent"] as const;
+export const ACCENTS = ["plain", "money", "care", "family", "story", "urgent", "food"] as const;
 export type Accent = (typeof ACCENTS)[number];
 
 /** The named icons a Heading may show. New ones go at the end. */

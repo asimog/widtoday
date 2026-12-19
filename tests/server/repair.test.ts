@@ -58,27 +58,40 @@ const write = (model: ChosenModel, signal = new AbortController().signal) =>
 describe("repairing a broken program", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("sends only the program, and uses the mended one without asking twice", async () => {
+  it("asks the AI again first, and doesn't repair when the second try is right", async () => {
     repair.mockResolvedValue({ status: "fixed", content: fixed });
     const model = modelOf([broken, fixed]);
     const program = await write(model);
     expect(program).toBe(fixed);
-    expect(repair).toHaveBeenCalledTimes(1);
-    expect((repair.mock.calls[0] as unknown[])[1]).toContain("FancyBox");
-    expect((repair.mock.calls[0] as unknown[])[1]).not.toContain("SECRET_REQUEST");
+    // The model gets the reasons before Autofix is asked at all.
+    expect(repair).not.toHaveBeenCalled();
     const most = mostItCanCost(model.price, "Be brief.Make it, and do not send these words: SECRET_REQUEST".length + limits().aiAnswerTokens * 2, limits().aiAnswerTokens);
     expect(reserve).toHaveBeenCalledWith(expect.objectContaining({ dollars: most * 2 + 0.25 }));
     expect(settled).toHaveBeenCalled();
   });
 
-  it("asks the AI again when the service couldn't mend it", async () => {
-    repair.mockResolvedValue({ status: "not_fixed", content: null });
+  it("sends only the second broken program, and uses the mended one", async () => {
+    repair.mockResolvedValue({ status: "fixed", content: fixed });
     const notes: string[] = [];
-    const model = modelOf([broken, fixed]);
+    const model = modelOf([broken, broken]);
     const program = await writeExperience({
       householdId: "h", jobId: "j", model, library: "module", system: "Be brief.", prompt: "Make it", checks, signal: new AbortController().signal, note: (words) => notes.push(words),
     });
     expect(program).toBe(fixed);
+    expect(repair).toHaveBeenCalledTimes(1);
+    expect((repair.mock.calls[0] as unknown[])[1]).toContain("FancyBox");
+    expect((repair.mock.calls[0] as unknown[])[1]).not.toContain("SECRET_REQUEST");
+  });
+
+  it("stops with the reasons when neither the second try nor the service could mend it", async () => {
+    repair.mockResolvedValue({ status: "not_fixed", content: null });
+    const notes: string[] = [];
+    const model = modelOf([broken, broken]);
+    await expect(
+      writeExperience({
+        householdId: "h", jobId: "j", model, library: "module", system: "Be brief.", prompt: "Make it", checks, signal: new AbortController().signal, note: (words) => notes.push(words),
+      }),
+    ).rejects.toThrow("We couldn't make that");
     expect(repair).toHaveBeenCalledTimes(1);
     expect(notes.join(" ")).toContain("couldn't mend");
   });
@@ -86,11 +99,12 @@ describe("repairing a broken program", () => {
   it("carries on when the service fails", async () => {
     repair.mockRejectedValue(new Error("not reachable"));
     const notes: string[] = [];
-    const model = modelOf([broken, fixed]);
-    const program = await writeExperience({
-      householdId: "h", jobId: "j", model, library: "module", system: "Be brief.", prompt: "Make it", checks, signal: new AbortController().signal, note: (words) => notes.push(words),
-    });
-    expect(program).toBe(fixed);
+    const model = modelOf([broken, broken]);
+    await expect(
+      writeExperience({
+        householdId: "h", jobId: "j", model, library: "module", system: "Be brief.", prompt: "Make it", checks, signal: new AbortController().signal, note: (words) => notes.push(words),
+      }),
+    ).rejects.toThrow("We couldn't make that");
     expect(notes.join(" ")).toContain("Repair didn't work");
   });
 

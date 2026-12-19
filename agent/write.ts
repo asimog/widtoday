@@ -103,9 +103,8 @@ export async function writeExperience({ householdId, jobId, model, library, syst
       wrong = program ? (also?.(program) ?? []) : reasonsIn(problems);
       if (program && !wrong.length) return program;
 
-      // The language is broken, so the repair service sees the program and nothing else. If it can
-      // mend it, that is the answer. If it isn't set up, fails or is stopped, carry on as before.
-      if (attempt === 1 && problems.some((problem) => problem.from === "language")) {
+      // The model has had its second try. Only now is Autofix asked to mend the language once.
+      if (attempt === 2 && problems.some((problem) => problem.from === "language")) {
         try {
           const fixed = await repairProgram(specs[library], source, signal);
           if (fixed) {

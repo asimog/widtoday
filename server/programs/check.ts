@@ -340,8 +340,34 @@ function unsafeWords(words: string[], source: string, statements: Statement[], b
   return found;
 }
 
+export /** Drops statements that can never be shown from root. A helper left behind is safe to remove. */
+function mendOrphans(source: string, id: LibraryId): string {
+  let mended = source;
+  for (let turn = 0; turn < 6; turn++) {
+    const { schema, root } = specs[id];
+    let left: string[];
+    try {
+      left = createParser(schema, root).parse(mended).meta.orphaned;
+    } catch {
+      return mended;
+    }
+    if (!left.length) break;
+    const names = new Set(left);
+    let dropped = false;
+    for (const each of statementsOf(mended)) {
+      if (!names.has(each.name)) continue;
+      mended = mended.replace(each.text, () => "");
+      dropped = true;
+    }
+    if (!dropped) break;
+    mended = mended.replace(/\n{3,}/g, "\n\n").trim();
+  }
+  return mended;
+}
+
 export async function checkProgram(source: string, { tools, mayUse, trackerFields, hiddenWords, allowed, blocked }: CheckWith, id: LibraryId): Promise<Checked> {
   const library = libraryOf(id);
+  source = mendOrphans(source, id);
   const { components, root: ROOT } = library;
   const problems: Problem[] = [];
   const parsed = library.parser.parse(source);

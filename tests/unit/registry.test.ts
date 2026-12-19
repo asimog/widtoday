@@ -34,17 +34,24 @@ describe("the registry", () => {
     }
   });
 
-  it("defines tone, accent and icon names once, and every library uses those", () => {
+  it("takes free tone, accent and icon words, and still knows the named ones", () => {
     for (const id of screens) {
       for (const [name, def] of Object.entries(specs[id].schema.$defs ?? {})) {
-        const tone = (def as { properties?: { tone?: { enum?: string[] } } }).properties?.tone?.enum;
-        if (tone) expect(tone, `${id} ${name}`).toEqual([...TONES]);
+        const tone = (def as { properties?: { tone?: { type?: string } } }).properties?.tone;
+        if (tone) expect(tone.type, `${id} ${name}`).toBe("string");
       }
     }
-    const card = specs.module.schema.$defs!.Card as { properties: { accent: { enum: string[] } } };
-    expect(card.properties.accent.enum).toEqual([...ACCENTS]);
-    const heading = specs.module.schema.$defs!.Heading as { properties: { icon: { enum: string[] } } };
-    expect(heading.properties.icon.enum).toEqual([...ICON_NAMES]);
+    const card = specs.module.schema.$defs!.Card as { properties: { accent: { type?: string }; tone: { type?: string }; icon?: unknown } };
+    // Anything the model writes is accepted and falls back to a plain colour, so a screen is never
+    // rejected over a word like "food" or "Story".
+    expect(card.properties.accent.type).toBe("string");
+    expect(card.properties.tone.type).toBe("string");
+    const heading = specs.module.schema.$defs!.Heading as { properties: { icon: { type?: string } } };
+    expect(heading.properties.icon.type).toBe("string");
+    // The names still exist, for the prompt and the colours.
+    expect(ACCENTS).toContain("food");
+    expect(ICON_NAMES).toContain("food");
+    expect(TONES).toEqual(["normal", "good", "bad"]);
   });
 });
 

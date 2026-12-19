@@ -27,6 +27,7 @@
     "owner-link": "node --env-file-if-exists=.env.local --import tsx scripts/owner-link.ts",
     "test:postgres": "node scripts/need-postgres.mjs && vitest run tests/server",
     "test:browser": "npm run build --silent && node --env-file=.env.local --import tsx tests/browser/people.ts",
+    "test:ui": "npm run build --silent && node --env-file=.env.local --import tsx tests/browser/ui.ts",
     "test:ai:lab": "node --env-file=.env.local --import tsx tests/ai/lab.ts",
     "test:ai:experiences": "node --env-file=.env.local --import tsx tests/ai/experiences.ts",
     "test:ai:domains": "node --env-file=.env.local --import tsx tests/ai/domains.ts",

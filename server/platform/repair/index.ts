@@ -34,7 +34,8 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
  */
 export async function repairProgram(library: Spec, program: string, signal?: AbortSignal) {
   const { repair } = env();
-  if (!repair || !repairable(program) || Date.now() < quietUntil) return null;
+  // The endpoint refuses a generation over 100,000 characters; leave room for its own wrapper.
+  if (!repair || !repairable(program) || program.length > 95_000 || Date.now() < quietUntil) return null;
   const { origin } = new URL(repair.baseUrl);
   try {
     const result = await oneAtATime(() => {
